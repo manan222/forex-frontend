@@ -124,6 +124,7 @@ export const masters = {
     "Opening balance": "amount",
     usdRate: "number",
     "Display on reports": ["Yes", "No"],
+    "Operating unit": "text",
     Status: "lov:Status",
   },
   Companies: {

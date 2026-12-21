@@ -87,6 +87,7 @@ export const status = (s) => <span className={"badge " + s}>{s}</span>;
 export const Req = () => <span className="req" aria-hidden="true" />;
 
 export const pageSizes = [10, 25, 50, 100];
+export const userPageSizes = [2, 10, 25, 50, 100];
 // Page numbers with gaps, e.g. 1 … 4 5 6 … 20.
 function pageList(page, pages) {
   const keep = new Set([1, pages, page - 1, page, page + 1]);
@@ -105,6 +106,7 @@ export function Pager({
   setPage,
   setSize,
   label = "records",
+  sizes = pageSizes,
 }) {
   const pages = Math.max(1, Math.ceil(total / size));
   if (!total) return null;
@@ -119,7 +121,7 @@ export function Pager({
       <label className="pager-size">
         Rows
         <select value={size} onChange={(e) => setSize(+e.target.value)}>
-          {pageSizes.map((n) => (
+          {sizes.map((n) => (
             <option key={n}>{n}</option>
           ))}
         </select>

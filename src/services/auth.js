@@ -1,5 +1,12 @@
 import { dateKey } from "../demo/data.js";
 import { roleNames } from "../domain/access.js";
+import { ApiError } from "./api.js";
+import {
+  currentUserRequest,
+  signInRequest,
+  signOutRequest,
+} from "./deltaApi.js";
+import { sessionUser } from "./mappers.js";
 
 // Demo sign-in against the users stored in this browser. Each user keeps a
 // salted SHA-256 hash, never the password itself. This is only a demo gate:
@@ -9,6 +16,7 @@ import { roleNames } from "../domain/access.js";
 // with a slow algorithm such as Argon2 on the server, lock out repeated
 // failures and enforce roles on every request.
 const KEY = "delta-session";
+const API_KEY = "delta-api-session";
 
 // Synchronous SHA-256 so hashing also works where crypto.subtle is missing
 // (plain http on a LAN address).
@@ -105,7 +113,7 @@ export function canSignIn(user, today = dateKey(), now = clock()) {
   );
 }
 
-export function signIn(data, login, password) {
+function localSignIn(data, login, password) {
   const name = login.trim().toLowerCase();
   if (!name || !password)
     throw Error("Enter your email or username and password.");
@@ -123,13 +131,106 @@ export function signIn(data, login, password) {
       "This account is inactive, outside its access dates or login hours, or has no active role. Contact an administrator.",
     );
   sessionStorage.setItem(KEY, user.Username);
+  sessionStorage.removeItem(API_KEY);
   return user.Username;
+}
+
+function storeApiSession(user) {
+  sessionStorage.setItem(KEY, user.Username);
+  sessionStorage.setItem(API_KEY, JSON.stringify(user));
+}
+
+export function currentApiUser() {
+  try {
+    return JSON.parse(sessionStorage.getItem(API_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+export function isApiSession() {
+  return !!currentApiUser();
+}
+
+function named(raw) {
+  return !!(raw && (raw.userName || raw.username || raw.email));
+}
+
+async function apiProfile(login, data) {
+  let raw = { userName: login.trim() };
+  try {
+    const current = await currentUserRequest();
+    if (named(current)) raw = current;
+  } catch {
+    // Sign-in already succeeded; keep the typed username if CurrentUser is late.
+  }
+  const user = sessionUser(raw, data);
+  if (!user.Username) user.Username = login.trim();
+  if (!user["First name"]) user["First name"] = user.Username;
+  if (!user["Last name"]) user["Last name"] = "";
+  storeApiSession(user);
+  return user;
+}
+
+export async function restoreSession(data) {
+  try {
+    const raw = await currentUserRequest();
+    if (!named(raw)) return null;
+    const user = sessionUser(raw, data);
+    if (!user.Username) return null;
+    if (!user["First name"]) user["First name"] = user.Username;
+    if (!user["Last name"]) user["Last name"] = "";
+    storeApiSession(user);
+    return user;
+  } catch {
+    if (isApiSession()) {
+      sessionStorage.removeItem(API_KEY);
+      sessionStorage.removeItem(KEY);
+    }
+    return null;
+  }
+}
+
+export async function signIn(data, login, password) {
+  const name = login.trim();
+  if (!name || !password)
+    throw Error("Enter your email or username and password.");
+  try {
+    await signInRequest(name, password);
+    const user = await apiProfile(name, data);
+    if (!canSignIn(user)) {
+      sessionStorage.removeItem(KEY);
+      sessionStorage.removeItem(API_KEY);
+      throw Error(
+        "This account is inactive, outside its access dates or login hours, or has no active role. Contact an administrator.",
+      );
+    }
+    return user.Username;
+  } catch (err) {
+    const status = err instanceof ApiError ? err.status : err.status;
+    if (status && ![400, 401, 500, 0].includes(status)) throw err;
+    try {
+      return localSignIn(data, login, password);
+    } catch (local) {
+      if (status === 500)
+        throw Error(
+          err.message && err.message !== "The request could not be completed."
+            ? err.message
+            : "The server could not complete sign-in for this account.",
+        );
+      if (status === 0) throw local;
+      throw err instanceof Error ? err : local;
+    }
+  }
 }
 
 export function currentSession() {
   return sessionStorage.getItem(KEY) || "";
 }
 
-export function signOut() {
+export async function signOut() {
+  const remote = isApiSession();
   sessionStorage.removeItem(KEY);
+  sessionStorage.removeItem(API_KEY);
+  if (remote) await signOutRequest();
 }

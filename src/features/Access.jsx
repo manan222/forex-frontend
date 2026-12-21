@@ -587,9 +587,17 @@ export function UserEditor({ row, data, save, close }) {
     e.preventDefault();
     const name = v.Username.trim();
     if (
-      data.Users.some(
-        (u) => u !== row && u.Username.toLowerCase() === name.toLowerCase(),
-      )
+      data.Users.some((u) => {
+        if (u === row) return false;
+        if (row.id && u.id === row.id) return false;
+        if (
+          editing &&
+          row.Username &&
+          u.Username?.toLowerCase() === row.Username.toLowerCase()
+        )
+          return false;
+        return u.Username.toLowerCase() === name.toLowerCase();
+      })
     )
       return error("Username must be unique.");
     if (v.Until && v.From > v.Until)
@@ -604,8 +612,9 @@ export function UserEditor({ row, data, save, close }) {
       delete next.StartTime;
       delete next.EndTime;
     }
-    // Store only a salted hash, never the password itself.
-    save(Password ? { ...next, ...setPassword(Password) } : next);
+    Promise.resolve(
+      save(Password ? { ...next, Password, ...setPassword(Password) } : next),
+    ).catch((err) => error(err.message));
   }
   return (
     <Modal

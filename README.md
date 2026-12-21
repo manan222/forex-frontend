@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite and sign in with the demo test account: `mustafa@example.org` (or username `mustafa`) with password `Delta@2026`. It holds the Workspace, Management and Administration Sysadmin roles, so it can add users, roles and accounts. This account exists only in the local demo data. To reuse records from an earlier session, use the same browser, hostname and port. For example, use `npm run dev -- --port 5174 --strictPort` for a workspace created at `http://localhost:5174`.
+The backend base URL is `VITE_API_BASE_URL` in `.env` (see `.env.example`). Axios calls `https://demo1.hateemtech.com/api/` for login, users, banks and registered forms. The Users list uses `UsersController/GetAll` with `pageNumber` and `pageSize` from the pager. Add user posts `UsersController/Create`. Edit user puts `UsersController/UpdateById/${id}`. Sign in with a server account, or use the demo test account `mustafa@example.org` (or username `mustafa`) with password `Delta@2026` when the API rejects the credentials. It holds the Workspace, Management and Administration Sysadmin roles, so it can add users, roles and accounts. This account exists only in the local demo data. To reuse records from an earlier session, use the same browser, hostname and port. For example, use `npm run dev -- --port 5174 --strictPort` for a workspace created at `http://localhost:5174`.
 
 ## Checks
 
@@ -32,7 +32,7 @@ Install Chromium once with `npx playwright install chromium` before browser chec
 | `src/features/` | Dashboard, trading, transfers, payments, companies, beneficiaries, administration and reports |
 | `src/components/`, `src/style.css` | Shared form controls, dialogs and design system |
 | `src/domain/` | Posting rules, USD conversions, journal, TT stages, ageing, role access (`access.js`) and chart codes (`chart.js`) |
-| `src/services/` | Browser storage, company attachments and bank directory lookup |
+| `src/services/` | Axios API client, browser storage, company attachments and bank directory lookup |
 | `src/demo/` | Sample records, currency lists, permissions and legacy demo upgrades |
 | `src/documents/` | Letterhead, customer PDFs and report exports |
 | `tests/unit/`, `tests/browser/` | Accounting tests and end-to-end workflows |

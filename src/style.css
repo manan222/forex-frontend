@@ -130,6 +130,7 @@ nav {
   overflow: auto;
   scrollbar-width: thin;
   flex: 1;
+  min-height: 0;
 }
 h4 {
   font-size: 11px;
@@ -176,6 +177,7 @@ nav em {
   height: 77px;
   gap: 11px;
   font-size: 13px;
+  flex-shrink: 0;
 }
 .profile svg,
 .option > :last-child {
@@ -268,6 +270,17 @@ header,
 }
 .heading {
   margin-bottom: 26px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.heading .flex {
+  flex-wrap: wrap;
+}
+main,
+.content,
+section,
+dialog {
+  min-width: 0;
 }
 .date {
   color: #595c55;
@@ -479,6 +492,7 @@ section:not(.rates, .volume) > header {
 }
 .scroll {
   overflow: auto;
+  max-width: 100%;
 }
 table {
   border-collapse: collapse;
@@ -3363,7 +3377,7 @@ dialog .level > .scroll {
     grid-template-rows: none;
   }
 }
-@media (max-width: 720px) {
+@media (max-width: 850px) {
   .fields.three,
   .user-head {
     grid-template-columns: minmax(0, 1fr);
@@ -3371,6 +3385,11 @@ dialog .level > .scroll {
   .access-form .fields .spacer {
     display: none;
   }
+  .login-timing .fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
   .coa-bar {
     flex-direction: column;
     align-items: stretch;

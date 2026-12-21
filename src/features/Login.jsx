@@ -8,13 +8,17 @@ export function Login({ data, onSignIn }) {
   const [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
     [visible, setVisible] = useState(false),
+    [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
+    setBusy(true);
     try {
-      onSignIn(signIn(data, username, password));
+      await onSignIn(await signIn(data, username, password));
     } catch (err) {
       setError(err.message);
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -51,9 +55,9 @@ export function Login({ data, onSignIn }) {
             </button>
           </div>
           {error && <p role="alert">{error}</p>}
-          <button className="primary">
+          <button className="primary" disabled={busy}>
             <LogIn />
-            Sign in
+            {busy ? "Signing in…" : "Sign in"}
           </button>
         </form>
         <footer>Delta Forex Bureau Limited · Demo</footer>

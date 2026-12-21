@@ -68,7 +68,26 @@ import { permits, reportLabel, roleNames, prompt } from "./domain/access.js";
 import { Editor, Directory } from "./features/Directory.jsx";
 import { loadWorkspace, saveWorkspace } from "./services/workspace.js";
 import { Login } from "./features/Login.jsx";
-import { canSignIn, currentSession, signOut } from "./services/auth.js";
+import {
+  canSignIn,
+  currentApiUser,
+  currentSession,
+  restoreSession,
+  signOut,
+} from "./services/auth.js";
+import {
+  createBank,
+  createForm,
+  createUser,
+  getBank,
+  getForm,
+  getUser,
+  loadMasters,
+  updateBank,
+  updateForm,
+  updateUser,
+} from "./services/deltaApi.js";
+import { mergeBanks, mergeForms, mergeUsers } from "./services/mappers.js";
 
 const icons = [
   LayoutDashboard,
@@ -120,9 +139,12 @@ export function App() {
     [query, search] = useState(""),
     [collapsed, collapse] = useState(false),
     [user, login] = useState(currentSession),
+    [remote, setRemote] = useState(currentApiUser),
     [toast, tell] = useState(""),
     [mobile, menu] = useState(false);
-  let current = data.Users.find((u) => u.Username === user && canSignIn(u)),
+  let current =
+      (remote?.Username === user && canSignIn(remote) && remote) ||
+      data.Users.find((u) => u.Username === user && canSignIn(u)),
     name = modules[view],
     pending = data.rows.filter((r) => pendingTT(r));
   let can = (m, a = "View") => permits(data, current, m, a);
@@ -148,6 +170,26 @@ export function App() {
     window.addEventListener("hashchange", route);
     return () => window.removeEventListener("hashchange", route);
   }, []);
+  useEffect(() => {
+    let live = true;
+    restoreSession(data).then(async (profile) => {
+      if (!live) return;
+      if (profile) {
+        setRemote(profile);
+        login(profile.Username);
+      }
+      if (profile || currentSession()) {
+        try {
+          await syncMasters();
+        } catch (err) {
+          tell(err.message);
+        }
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   function go(i) {
     if (routeIndex() || links[i])
       history.replaceState(
@@ -166,6 +208,99 @@ export function App() {
     store(next);
     if (!keepOpen) close();
     tell(message);
+  }
+  async function syncMasters(source = data) {
+    const masters = await loadMasters();
+    const next = {
+      ...source,
+      Users: mergeUsers(source.Users, masters.Users),
+      Banks: mergeBanks(source.Banks, masters.Banks),
+      "Registered forms": mergeForms(
+        source["Registered forms"],
+        masters.forms,
+      ),
+    };
+    saveWorkspace(next);
+    store(next);
+    return next;
+  }
+  async function openRecord(row) {
+    if (row?.id) {
+      try {
+        if (name === "Banks") row = { ...row, ...(await getBank(row.id)) };
+        if (name === "Users") {
+          const remote = await getUser(row.id);
+          row = {
+            ...row,
+            ...remote,
+            Roles: remote.Roles?.length ? remote.Roles : row.Roles || [],
+          };
+        }
+        if (name === "Registered forms")
+          row = { ...row, ...(await getForm(row.id)) };
+      } catch (err) {
+        tell(err.message);
+      }
+    }
+    show({ row });
+  }
+  async function saveMaster(record) {
+    const sameRow = (row) =>
+      row === modal.row || (modal.row?.id && row.id === modal.row.id);
+    const editing = data[name]?.some(sameRow) || !!modal.row?.id;
+    const remote = ["Users", "Banks", "Registered forms"].includes(name);
+    const { Password, ...safe } = record;
+    const list = data[name] || [];
+    const nextList =
+      editing && list.some(sameRow)
+        ? list.map((o) => (sameRow(o) ? safe : o))
+        : [safe, ...list];
+    const savedMessage =
+      name === "Users"
+        ? "User " + record.Username + " saved"
+        : name === "Banks"
+          ? "Bank account saved"
+          : name === "Registered forms"
+            ? "Form saved"
+            : "Changes saved";
+    if (remote) {
+      const userId = current?.id || current?.userId || 0;
+      try {
+        if (name === "Users") {
+          const payload = { ...record, userId };
+          if (modal.row?.id)
+            await updateUser({ ...payload, id: modal.row.id }, data);
+          else await createUser(payload, data);
+        } else if (name === "Banks") {
+          if (modal.row?.id)
+            await updateBank({ ...record, id: modal.row.id }, userId);
+          else await createBank(record, userId);
+        } else if (modal.row?.id)
+          await updateForm({ ...record, id: modal.row.id }, userId);
+        else await createForm(record, userId);
+      } catch (err) {
+        // User edits keep the server message, including a uniqueness conflict.
+        // Banks and forms can still keep a local copy when the server is down
+        // or rejects an update. New creates must reach the API.
+        const offline = err.status === 0 || err.status >= 500;
+        const localEdit =
+          editing &&
+          (offline || (name !== "Users" && err.status === 409));
+        if (!localEdit) throw err;
+      }
+    }
+    const next = { ...data, [name]: nextList };
+    saveWorkspace(next);
+    store(next);
+    if (remote) {
+      try {
+        await syncMasters(next);
+      } catch (err) {
+        tell(err.message);
+      }
+    }
+    close();
+    tell(savedMessage);
   }
   function create(type) {
     show({
@@ -213,17 +348,24 @@ export function App() {
     return (
       <Login
         data={data}
-        onSignIn={(name) => {
-          login(name);
-          go(routeIndex());
+        onSignIn={async (signedIn) => {
+          login(signedIn);
+          const profile = currentApiUser();
+          setRemote(profile);
+          go(0);
+          try {
+            await syncMasters();
+          } catch (err) {
+            tell(err.message);
+          }
         }}
       />
     );
   let profile = (
     <>
       <span className="avatar">
-        {current["First name"][0]}
-        {current["Last name"][0]}
+        {(current["First name"] || current.Username || "?")[0]}
+        {(current["Last name"] || "")[0]}
       </span>
       <div>
         <b>
@@ -451,7 +593,7 @@ export function App() {
           ) : view === 17 ? (
             <ListsOfValues {...{ data, can, update }} />
           ) : view === 16 ? (
-            <RegisterForms {...{ data, can }} edit={(row) => show({ row })} />
+            <RegisterForms {...{ data, can }} edit={openRecord} />
           ) : view === 8 ? (
             <Companies data={data} can={can} edit={(row) => show({ row })} />
           ) : (
@@ -459,7 +601,7 @@ export function App() {
               <Directory
                 key={view}
                 {...{ name, data, can, update }}
-                edit={(row) => show({ row })}
+                edit={openRecord}
               />
               {view === 7 && can("Transfers") && (
                 <div className="bank-history">
@@ -537,27 +679,22 @@ export function App() {
             row: modal.row,
             readOnly: !!modal.row.locked || !can(name, "Edit"),
             save: (v) =>
-              update(
-                {
-                  [name]: data[name].includes(modal.row)
-                    ? data[name].map((o) => (o === modal.row ? v : o))
-                    : [v, ...data[name]],
-                },
-                (name === "Roles" ? "Role " + v.Name : "User " + v.Username) +
-                  " saved",
-              ),
+              name === "Users"
+                ? saveMaster(v)
+                : update(
+                    {
+                      [name]: data[name].includes(modal.row)
+                        ? data[name].map((o) => (o === modal.row ? v : o))
+                        : [v, ...data[name]],
+                    },
+                    "Role " + v.Name + " saved",
+                  ),
           })
         ) : (
           <Editor
             {...{ name, data, close }}
             row={modal.row}
-            save={(v) =>
-              update({
-                [name]: data[name].includes(modal.row)
-                  ? data[name].map((o) => (o === modal.row ? v : o))
-                  : [v, ...data[name]],
-              })
-            }
+            save={(v) => saveMaster(v)}
           />
         ))
       )}
@@ -604,9 +741,10 @@ export function App() {
               </p>
               <button
                 className="outline"
-                onClick={() => {
+                onClick={async () => {
                   close();
-                  signOut();
+                  await signOut();
+                  setRemote(null);
                   login("");
                 }}
               >

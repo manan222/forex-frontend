@@ -1,6 +1,6 @@
 import { usdCents, cents } from "../domain/usd.js";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import {
   dateKey,
@@ -21,7 +21,8 @@ import { roleNames } from "../domain/access.js";
 import { postingAccounts } from "../domain/chart.js";
 import { lov } from "../domain/lists.js";
 import { balances, journal } from "../domain/ledger.js";
-import { Modal, Field, status } from "../components/Form.jsx";
+import { Modal, Field, Pager, status, userPageSizes } from "../components/Form.jsx";
+import { listUsersPage } from "../services/deltaApi.js";
 
 export function Editor({ name, row, data, save, close }) {
   const newBank = name === "Banks" && !row.Name;
@@ -36,11 +37,19 @@ export function Editor({ name, row, data, save, close }) {
             "Opening balance": 0,
             usdRate: 1,
             "Display on reports": "Yes",
+            "Operating unit": "Head office",
             Status: "Active",
           }
         : opening
           ? {
               ...row,
+              ...(name === "Banks"
+                ? {
+                    "Operating unit": row["Operating unit"] || "Head office",
+                    "Opening date": row["Opening date"] || dateKey(),
+                    "GL code": row["GL code"] || "0000",
+                  }
+                : {}),
               usdRate:
                 row.Currency === "USD"
                   ? 1
@@ -152,7 +161,7 @@ export function Editor({ name, row, data, save, close }) {
         return error("Use the same nature as the parent account.");
       v.Level = (parent?.Level || 0) + 1;
     }
-    save(v);
+    Promise.resolve(save(v)).catch((err) => error(err.message));
   }
   return (
     <Modal
@@ -213,9 +222,55 @@ export function Editor({ name, row, data, save, close }) {
     </Modal>
   );
 }
+function withLocalUser(user, local) {
+  const match = local.find(
+    (row) =>
+      (user.id && row.id === user.id) ||
+      row.Username?.toLowerCase() === user.Username.toLowerCase(),
+  );
+  return {
+    ...match,
+    ...user,
+    Roles: user.Roles?.length ? user.Roles : match?.Roles || [],
+  };
+}
 export function Directory({ data, name, edit, can, update }) {
   let [q, set] = useState(""),
-    [year, yearSet] = useState(new Date().getFullYear());
+    [year, yearSet] = useState(new Date().getFullYear()),
+    [page, setPage] = useState(1),
+    [size, setSize] = useState(2),
+    [remote, setRemote] = useState(null),
+    [busy, setBusy] = useState(name === "Users"),
+    [loadError, setLoadError] = useState("");
+  const knownTotal = useRef(0);
+  useEffect(() => {
+    if (name !== "Users") return;
+    let live = true;
+    setBusy(true);
+    listUsersPage({ pageNumber: page, pageSize: size })
+      .then((result) => {
+        if (!live) return;
+        const grew =
+          knownTotal.current > 0 && result.totalRecords > knownTotal.current;
+        knownTotal.current = result.totalRecords;
+        setRemote(result);
+        setLoadError("");
+        if (grew && page !== result.totalPages) setPage(result.totalPages);
+        else if (result.pageNumber && result.pageNumber !== page)
+          setPage(result.pageNumber);
+      })
+      .catch((err) => {
+        if (!live) return;
+        setRemote(null);
+        setLoadError(err.message);
+      })
+      .finally(() => {
+        if (live) setBusy(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [name, page, size, data.Users]);
   if (name === "Calendar")
     return (
       <section>
@@ -274,9 +329,25 @@ export function Directory({ data, name, edit, can, update }) {
         : name === "Roles"
           ? ["Name", "Application", "Description", "Forms", "Reports", "Users"]
           : Object.keys(masters[name]).slice(0, 5);
-  let list = data[name].filter((o) =>
+  const source =
+    name === "Users"
+      ? remote
+        ? remote.users.map((user) => withLocalUser(user, data.Users))
+        : loadError
+          ? data.Users.slice((page - 1) * size, page * size)
+          : []
+      : data[name];
+  let list = source.filter((o) =>
     JSON.stringify(o).toLowerCase().includes(q.toLowerCase()),
   );
+  const total =
+    name === "Users"
+      ? remote
+        ? remote.totalRecords
+        : loadError
+          ? data.Users.length
+          : 0
+      : data[name].length;
   return (
     <section>
       <header>
@@ -286,8 +357,11 @@ export function Directory({ data, name, edit, can, update }) {
           value={q}
           onChange={(e) => set(e.target.value)}
         />
-        {list.length} records
+        {busy && name === "Users" ? "Loading…" : total + " records"}
       </header>
+      {name === "Users" && loadError && (
+        <p role="alert">{loadError}</p>
+      )}
       <div className="scroll">
         <table>
           <thead>
@@ -300,7 +374,7 @@ export function Directory({ data, name, edit, can, update }) {
           </thead>
           <tbody>
             {list.map((o, i) => (
-              <tr key={i}>
+              <tr key={o.id || o.Username || o.Name || i}>
                 {columns.map((c) => (
                   <td key={c}>
                     {c === "usdRate" ? (
@@ -352,9 +426,32 @@ export function Directory({ data, name, edit, can, update }) {
                 </td>
               </tr>
             ))}
+            {!list.length && (
+              <tr>
+                <td colSpan={columns.length + 1} className="empty">
+                  {busy && name === "Users"
+                    ? "Loading users…"
+                    : "No records"}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
+      {name === "Users" && (
+        <Pager
+          total={total}
+          page={page}
+          size={size}
+          setPage={setPage}
+          setSize={(n) => {
+            setSize(n);
+            setPage(1);
+          }}
+          label="users"
+          sizes={userPageSizes}
+        />
+      )}
     </section>
   );
 }
