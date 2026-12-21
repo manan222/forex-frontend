@@ -1,0 +1,63 @@
+import React, { useState } from "react";
+import { Eye, EyeOff, LogIn } from "lucide-react";
+import { Logo } from "../documents/Letterhead.jsx";
+import { Field } from "../components/Form.jsx";
+import { signIn } from "../services/auth.js";
+
+export function Login({ data, onSignIn }) {
+  const [username, setUsername] = useState(""),
+    [password, setPassword] = useState(""),
+    [visible, setVisible] = useState(false),
+    [error, setError] = useState("");
+  function submit(e) {
+    e.preventDefault();
+    try {
+      onSignIn(signIn(data, username, password));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+  return (
+    <main className="login">
+      <section>
+        <Logo />
+        <h2>Sign in</h2>
+        <form onSubmit={submit} onChange={() => setError("")}>
+          <Field
+            label="Email or username"
+            value={username}
+            onChange={setUsername}
+            autoComplete="username"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            autoFocus
+          />
+          <div className="password">
+            <Field
+              label="Password"
+              type={visible ? "text" : "password"}
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+            />
+            <button
+              type="button"
+              aria-label={visible ? "Hide password" : "Show password"}
+              aria-pressed={visible}
+              onClick={() => setVisible(!visible)}
+            >
+              {visible ? <EyeOff /> : <Eye />}
+            </button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          <button className="primary">
+            <LogIn />
+            Sign in
+          </button>
+        </form>
+        <footer>Delta Forex Bureau Limited · Demo</footer>
+      </section>
+    </main>
+  );
+}

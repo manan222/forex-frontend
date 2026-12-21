@@ -1,0 +1,5 @@
+SWIFT/BIC directory snapshot from ListBase.org, release v2026.08
+https://github.com/listbase-org/swift-bic-codes-databases/releases/tag/v2026.08
+MIT license included in LICENSE.txt. The app searches the snapshot by code and bank name.
+Live details by https://bicswiftcode.com/en/api/
+Reference only. Confirm routing details with the receiving bank.

@@ -1,0 +1,39 @@
+import {
+  Send,
+  ArrowRightLeft,
+  ReceiptText,
+  Landmark,
+  ArrowUpRight,
+  ArrowDownLeft,
+  HandCoins,
+} from "lucide-react";
+import { kinds, fmt, modules } from "../demo/data.js";
+
+// Transaction kinds each screen lists, by module index. Screens that list
+// no transactions have an empty entry.
+export const types = Array.from({ length: modules.length }, () => []);
+Object.assign(types, {
+  0: [0, 1, 2, 3, 4, 5, 6],
+  1: [0, 1, 2, 3, 4, 5, 6],
+  2: [0, 1],
+  3: [2],
+  4: [3, 6],
+  5: [4],
+  6: [2],
+  18: [5],
+});
+export const typeIcons = [
+  ArrowDownLeft,
+  ArrowUpRight,
+  Send,
+  ArrowRightLeft,
+  ReceiptText,
+  HandCoins,
+  Landmark,
+];
+export const money = (r) => r.currency + " " + fmt(r.amount);
+export const moduleFor = (t) =>
+  modules[types.findIndex((a, i) => i >= 2 && a.includes(kinds.indexOf(t)))];
+export function nextId(rows) {
+  return "DF-" + (1 + Math.max(...rows.map((r) => +r.id.slice(3))));
+}
