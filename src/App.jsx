@@ -132,7 +132,6 @@ import {
   mergeJournals,
   mergeRoles,
   mergeTTPayments,
-  mergeUsers,
   flattenLookups,
 } from "./services/mappers.js";
 import { journal } from "./domain/ledger.js";
@@ -217,7 +216,8 @@ export function App() {
     [listedDesks, setListedDesks] = useState([]),
     [listedCalendars, setListedCalendars] = useState([]),
     [listedRoles, setListedRoles] = useState([]),
-    [listedForms, setListedForms] = useState([]);
+    [listedForms, setListedForms] = useState([]),
+    [listedUsers, setListedUsers] = useState([]);
   let current =
       (remote?.Username === user && canSignIn(remote) && remote) ||
       data.Users.find((u) => u.Username === user && canSignIn(u)),
@@ -421,11 +421,12 @@ export function App() {
             journals: mergeJournals(current.journals, journals),
           }));
         }
+        if (users) setListedUsers(users);
         if (roles) setListedRoles(roles);
         if (forms) setListedForms(forms);
         if (users || roles || forms) {
           patchWorkspace((current) => ({
-            ...(users ? { Users: mergeUsers(current.Users, users) } : {}),
+            ...(users ? { Users: users } : {}),
             ...(roles ? { Roles: roles } : {}),
             ...(forms ? { "Registered forms": forms } : {}),
           }));
@@ -451,6 +452,7 @@ export function App() {
         if (needCalendars) setListedCalendars([]);
         if (needRoles) setListedRoles([]);
         if (needForms) setListedForms([]);
+        if (needUsers) setListedUsers([]);
         notifyError(err.message);
       } finally {
         if (live) setLoading(false);
@@ -713,7 +715,9 @@ export function App() {
           : data.Banks
         : name === "Registered forms" && isApiSession()
           ? listedForms
-          : data[name] || [];
+          : name === "Users" && isApiSession()
+            ? listedUsers
+            : data[name] || [];
     const editing = source.some(sameRow) || !!modal.row?.id;
     const remote =
       isApiSession() &&
@@ -788,6 +792,7 @@ export function App() {
         ? list.map((o) => (sameRow(o) ? safe : o))
         : [safe, ...list];
     if (name === "Registered forms" && isApiSession()) setListedForms(nextList);
+    if (name === "Users" && isApiSession()) setListedUsers(nextList);
     const next = { ...data, [name]: nextList };
     saveWorkspace(next);
     store(next);
@@ -1476,6 +1481,8 @@ export function App() {
                       }
                     : view === 13 && isApiSession()
                       ? { ...data, Roles: listedRoles, Users: [] }
+                    : view === 12 && isApiSession()
+                      ? { ...data, Users: listedUsers }
                       : data
                 }
                 edit={view === 9 ? editBeneficiary : openRecord}
@@ -1669,7 +1676,10 @@ export function App() {
         modal?.row &&
         (name === "Roles" || name === "Users" ? (
           React.createElement(name === "Roles" ? RoleEditor : UserEditor, {
-            data,
+            data:
+              name === "Users" && isApiSession()
+                ? { ...data, Users: listedUsers }
+                : data,
             close,
             row: modal.row,
             readOnly: !!modal.row.locked || !can(name, "Edit"),
