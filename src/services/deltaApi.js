@@ -44,7 +44,12 @@ import {
   beneficiaryPayload,
   mapCompanyFile,
   filePayload,
+  mapCalendar,
+  mapCalendarLine,
+  calendarPayload,
+  calendarLinePayload,
 } from "./mappers.js";
+import { buildPeriods, periodMap } from "../domain/calendar.js";
 import { lookupRows, lookupSeeds } from "../domain/lists.js";
 import { PAGE_SIZE } from "../domain/pages.js";
 
@@ -201,6 +206,7 @@ export function createdId(created) {
     nested?.fileId ||
     nested?.roleId ||
     nested?.userId ||
+    nested?.calendarId ||
     nested?.lineId ||
     0
   );
@@ -1108,4 +1114,130 @@ export async function saveBeneficiary(row, data, userId) {
     companyId,
   };
 }
+
+export async function listCalendarLines(headerId, calendar = {}) {
+  return listRows(await apiGet("Calendar/GetLines/" + headerId)).map((row) =>
+    mapCalendarLine(row, calendar.FiscalYear),
+  );
+}
+
+function fillCalendarLines(calendar, lines) {
+  const generated = buildPeriods(
+    calendar.FiscalYear,
+    calendar.StartDate,
+    calendar.EndDate,
+  );
+  const source = lines.length ? lines : generated;
+  return source.map((line) => {
+    const match =
+      generated.find((row) => row.Period === line.Period) ||
+      generated.find(
+        (row) => row.Period.slice(0, 3) === String(line.Period || "").slice(0, 3),
+      );
+    return {
+      ...match,
+      ...line,
+      "Start date": line["Start date"] || match?.["Start date"] || "",
+      "End date": line["End date"] || match?.["End date"] || "",
+      Quarter: line.Quarter || match?.Quarter || "",
+      key: line.key || match?.key || "",
+    };
+  });
+}
+
+async function withCalendarLines(calendar) {
+  if (!calendar.id) return calendar;
+  if ((calendar.lines || []).length)
+    return { ...calendar, lines: fillCalendarLines(calendar, calendar.lines) };
+  try {
+    const lines = await listCalendarLines(calendar.id, calendar);
+    return { ...calendar, lines: fillCalendarLines(calendar, lines) };
+  } catch {
+    return { ...calendar, lines: fillCalendarLines(calendar, []) };
+  }
+}
+
+export async function listCalendars({ lines = false } = {}) {
+  const rows = (await apiGetAll("Calendar/GetAll")).map(mapCalendar);
+  if (!lines) return rows;
+  return Promise.all(rows.map((row) => withCalendarLines(row)));
+}
+
+export async function getCalendar(id) {
+  const mapped = mapCalendar(unwrap(await apiGet("Calendar/GetById/" + id)));
+  return withCalendarLines(mapped);
+}
+
+export async function createCalendar(calendar, userId) {
+  return unwrap(
+    await apiPost("Calendar/Create", {
+      ...calendarPayload(calendar, userId),
+      calendarId: 0,
+    }),
+  );
+}
+
+export async function updateCalendar(calendar, userId) {
+  const id = calendar.id || calendar.calendarId;
+  return unwrap(
+    await apiPut("Calendar/UpdateById/" + id, {
+      ...calendarPayload(calendar, userId),
+      calendarId: id,
+    }),
+  );
+}
+
+export async function updateCalendarLine(line, userId) {
+  return unwrap(
+    await apiPut(
+      "Calendar/UpdateLineById/" + (line.lineId || line.id),
+      calendarLinePayload(line),
+      { userId },
+    ),
+  );
+}
+
+async function resolveCalendarId(calendar, created) {
+  const id = calendar.id || calendar.calendarId || createdId(created);
+  if (id) return id;
+  const match = (await listCalendars()).find(
+    (row) =>
+      row.FiscalYear === String(calendar.FiscalYear) &&
+      row.Description === calendar.Description,
+  );
+  return match?.id || 0;
+}
+
+export async function saveCalendar(calendar, userId) {
+  const created = calendar.id
+    ? await updateCalendar(calendar, userId)
+    : await createCalendar(calendar, userId);
+  const id = await resolveCalendarId(calendar, created);
+  let saved = id
+    ? await getCalendar(id)
+    : {
+        ...calendar,
+        ...mapCalendar(typeof created === "object" && created ? created : {}),
+        id,
+      };
+  const wanted = calendar.lines || [];
+  const nextLines = [];
+  for (const line of saved.lines || []) {
+    const match =
+      wanted.find((row) => row.lineId && row.lineId === line.lineId) ||
+      wanted.find((row) => row.Period === line.Period);
+    const next = match ? { ...line, Status: match.Status } : line;
+    if (next.lineId && match && match.Status !== line.Status)
+      await updateCalendarLine(next, userId);
+    nextLines.push(next);
+  }
+  saved = {
+    ...saved,
+    Description: calendar.Description,
+    lines: nextLines.length ? nextLines : wanted,
+  };
+  return saved;
+}
+
+export { periodMap };
 

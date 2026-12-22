@@ -476,6 +476,7 @@ export const seed = {
   chartVersion: 2,
   accessVersion: 6,
   Calendar: {},
+  Calendars: [],
   rows: initial,
 };
 seed.Banks.push(

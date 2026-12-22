@@ -3653,8 +3653,29 @@ button .spinner {
     grid-template-columns: 1fr;
   }
 }
+.calendar-form .check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+}
+.calendar-periods {
+  margin-top: 22px;
+}
+.calendar-periods select {
+  width: auto;
+  min-width: 132px;
+}
+.calendar-form input:read-only,
+.calendar-form input:disabled {
+  background: #f8f9f6;
+  color: var(--ink);
+}
 @media (max-width: 715px) {
   .fields > .grid-spacer {
     display: none;
+  }
+  .calendar-form .fields {
+    grid-template-columns: 1fr;
   }
 }

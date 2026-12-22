@@ -63,6 +63,7 @@ import { Trade } from "./features/Trade.jsx";
 import { RoleEditor, UserEditor } from "./features/Access.jsx";
 import { ChartOfAccounts } from "./features/ChartOfAccounts.jsx";
 import { ListsOfValues } from "./features/ListsOfValues.jsx";
+import { CalendarList, CalendarForm } from "./features/Calendar.jsx";
 import { RegisterForms } from "./features/RegisterForms.jsx";
 import { permits, reportLabel, roleNames, prompt } from "./domain/access.js";
 import {
@@ -123,6 +124,9 @@ import {
   saveCompany,
   saveBeneficiary,
   saveLookupList,
+  listCalendars,
+  getCalendar,
+  saveCalendar,
 } from "./services/deltaApi.js";
 import {
   mergeForms,
@@ -134,6 +138,7 @@ import {
 } from "./services/mappers.js";
 import { journal } from "./domain/ledger.js";
 import { markLookupRows } from "./domain/lists.js";
+import { newCalendarDraft, periodMap } from "./domain/calendar.js";
 
 const icons = [
   LayoutDashboard,
@@ -210,7 +215,8 @@ export function App() {
     [opening, setOpening] = useState(false),
     [listedCompanies, setListedCompanies] = useState([]),
     [listedBanks, setListedBanks] = useState([]),
-    [listedDesks, setListedDesks] = useState([]);
+    [listedDesks, setListedDesks] = useState([]),
+    [listedCalendars, setListedCalendars] = useState([]);
   let current =
       (remote?.Username === user && canSignIn(remote) && remote) ||
       data.Users.find((u) => u.Username === user && canSignIn(u)),
@@ -286,6 +292,9 @@ export function App() {
     const needRoles = view === 13;
     const needForms = view === 16;
     const needLookups = view === 17;
+    const needCalendarList = view === 14;
+    const needCalendarPeriods = [2, 3, 4, 5, 6, 15, 18].includes(view);
+    const needCalendars = needCalendarList || needCalendarPeriods;
     if (
       !needCompanies &&
       !needBanks &&
@@ -295,14 +304,15 @@ export function App() {
       !needUsers &&
       !needRoles &&
       !needForms &&
-      !needLookups
+      !needLookups &&
+      !needCalendars
     )
       return;
     let live = true;
     setLoading(true);
     (async () => {
       try {
-        const [companies, banks, users, roles, forms, lookups] =
+        const [companies, banks, users, roles, forms, lookups, calendars] =
           await Promise.all([
             needCompanies
               ? listCompanies(companyParts)
@@ -347,6 +357,9 @@ export function App() {
                       row.id === detail.id ? detail : row,
                     );
                   })
+              : Promise.resolve(null),
+            needCalendars
+              ? listCalendars({ lines: needCalendarPeriods })
               : Promise.resolve(null),
           ]);
         if (!live) return;
@@ -427,11 +440,19 @@ export function App() {
             "Lists of values": markLookupRows(flattenLookups(lookups)),
           });
         }
+        if (calendars) {
+          setListedCalendars(calendars);
+          patchWorkspace({
+            Calendars: calendars,
+            ...(needCalendarPeriods ? { Calendar: periodMap(calendars) } : {}),
+          });
+        }
       } catch (err) {
         if (!live) return;
         if (needCompanies) setListedCompanies([]);
         if (needBanks) setListedBanks([]);
         if (needDesks) setListedDesks([]);
+        if (needCalendars) setListedCalendars([]);
         notifyError(err.message);
       } finally {
         if (live) setLoading(false);
@@ -637,6 +658,49 @@ export function App() {
     }
     show({ row });
   }
+  async function editCalendar(row) {
+    if (row?.id && isApiSession()) {
+      setOpening(true);
+      try {
+        row = await getCalendar(row.id);
+      } catch (err) {
+        notifyError(err.message);
+      } finally {
+        setOpening(false);
+      }
+    } else if (row && !(row.lines || []).length) {
+      row = {
+        ...newCalendarDraft(row.FiscalYear),
+        ...row,
+        lines: row.lines || newCalendarDraft(row.FiscalYear).lines,
+      };
+    }
+    show({ row });
+  }
+  async function saveCalendarRecord(record) {
+    const userId = current?.id || current?.userId || 0;
+    const saved = isApiSession()
+      ? await saveCalendar(record, userId)
+      : {
+          ...record,
+          id: record.id || Date.now(),
+          Code:
+            record.Code ||
+            "CC-C" + String((data.Calendars || []).length + 1).padStart(2, "0"),
+        };
+    const source = isApiSession() ? listedCalendars : data.Calendars || [];
+    const next = record.id
+      ? source.map((row) => (row.id === saved.id ? { ...row, ...saved } : row))
+      : [saved, ...source.filter((row) => row.id !== saved.id)];
+    setListedCalendars(next);
+    update(
+      {
+        Calendars: next,
+        Calendar: { ...data.Calendar, ...periodMap(next) },
+      },
+      record.id ? "Calendar updated" : "Calendar saved",
+    );
+  }
   async function saveMaster(record) {
     const sameRow = (row) =>
       row === modal.row || (modal.row?.id && row.id === modal.row.id);
@@ -828,7 +892,8 @@ export function App() {
         return;
       }
     }
-    if (!transactionViews.includes(view)) show({ row: {} });
+    if (view === 14) show({ row: newCalendarDraft() });
+    else if (!transactionViews.includes(view)) show({ row: {} });
     else if (allowedTypes.length === 1) create(allowedTypes[0]);
     else show("new");
   };
@@ -1180,7 +1245,6 @@ export function App() {
                 )}
                 {view !== 2 &&
                   view !== 10 &&
-                  view !== 14 &&
                   view !== 17 &&
                   view !== 6 &&
                   (transactionViews.includes(view)
@@ -1211,7 +1275,9 @@ export function App() {
                                         ? "Add role"
                                         : view === 16
                                           ? "Register form or report"
-                                          : "Add record"}
+                                          : view === 14
+                                            ? "Add calendar"
+                                            : "Add record"}
                     </button>
                   )}
               </div>
@@ -1326,6 +1392,15 @@ export function App() {
             />
           ) : view === 16 ? (
             <RegisterForms {...{ data, can }} edit={openRecord} busy={loading} />
+          ) : view === 14 ? (
+            <CalendarList
+              rows={
+                isApiSession() ? listedCalendars : data.Calendars || []
+              }
+              can={can}
+              edit={editCalendar}
+              busy={loading || opening}
+            />
           ) : view === 8 ? (
             <Companies
               data={{
@@ -1520,7 +1595,19 @@ export function App() {
           }}
         />
       )}
-      {modal?.row && name === "Beneficiaries" ? (
+      {modal?.row && name === "Calendar" ? (
+        <Modal
+          wide
+          title={modal.row.id || modal.row.calendarId ? "Edit calendar" : "Add calendar"}
+          close={close}
+        >
+          <CalendarForm
+            {...{ Field, close }}
+            row={modal.row}
+            save={saveCalendarRecord}
+          />
+        </Modal>
+      ) : modal?.row && name === "Beneficiaries" ? (
         <Modal
           wide
           title={
