@@ -755,6 +755,7 @@ export default function Reports({
   userId,
   reportLabel = (title) => title,
   busy,
+  prepareVoucher,
 }) {
   const initialMode = () =>
     location.pathname.includes("/ageing")
@@ -946,7 +947,17 @@ export default function Reports({
             <ReceiptText />
             Double-entry voucher
           </h2>
-          <button className="primary" onClick={() => show(true)}>
+          <button
+            className="primary"
+            onClick={async () => {
+              try {
+                await prepareVoucher?.();
+                show(true);
+              } catch {
+                // The reports screen already shows the load error.
+              }
+            }}
+          >
             <Plus />
             New voucher
           </button>

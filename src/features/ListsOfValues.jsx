@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Plus,
   Pencil,
@@ -22,17 +22,42 @@ import {
 } from "../domain/lists.js";
 
 // Lists of values: pick a list on the left, manage its dropdown values on the right.
-export function ListsOfValues({ data, can, update, save: persist, busy }) {
+export function ListsOfValues({
+  data,
+  can,
+  update,
+  save: persist,
+  openList,
+  busy,
+}) {
   const allow = (a) => can("Lists of values", a);
   const [draft, setDraft] = useState(""),
     [newList, setNewList] = useState(null),
     [pick, setPick] = useState(null),
     [edit, setEdit] = useState(null),
     [problem, setProblem] = useState(""),
+    [valuesBusy, setValuesBusy] = useState(false),
     warn = toastOnFail(setProblem);
   const names = [...listNames(data), ...(draft ? [draft] : [])];
   const list = names.includes(pick) ? pick : names[0];
   const values = valuesOf(data, list);
+  const headerFor = (name) =>
+    (data.Lookups || []).find(
+      (row) => String(row.code || "").toLowerCase() === String(name || "").toLowerCase(),
+    );
+  useEffect(() => {
+    if (busy || !list || !openList) return;
+    let live = true;
+    setValuesBusy(true);
+    Promise.resolve(openList(list))
+      .catch((err) => warn(err.message))
+      .finally(() => {
+        if (live) setValuesBusy(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [list, busy]);
   const { rows: listPage, pager: listPager, reset: resetLists } = usePages(names);
   const {
     rows: valuePage,
@@ -313,9 +338,12 @@ export function ListsOfValues({ data, can, update, save: persist, busy }) {
                   </tr>
                 )}
                 {listPage.map((n) => {
-                  const count = valuesOf(data, n).filter(
-                    (x) => x.Status !== "Inactive",
-                  ).length;
+                  const header = headerFor(n);
+                  const count = header && !header.detailed
+                    ? "—"
+                    : valuesOf(data, n).filter(
+                        (x) => x.Status !== "Inactive",
+                      ).length;
                   return (
                     <tr
                       key={n}
@@ -336,7 +364,7 @@ export function ListsOfValues({ data, can, update, save: persist, busy }) {
                         </button>
                       </td>
                       <td className="muted">{listUse(n)}</td>
-                      <td>{count} active</td>
+                      <td>{count === "—" ? "—" : count + " active"}</td>
                     </tr>
                   );
                 })}
@@ -380,7 +408,7 @@ export function ListsOfValues({ data, can, update, save: persist, busy }) {
                 </tr>
               </thead>
               <tbody>
-                {busy ? (
+                {busy || valuesBusy ? (
                   <TableBusy columns={5} />
                 ) : (
                 <>

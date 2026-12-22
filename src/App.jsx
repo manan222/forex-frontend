@@ -100,7 +100,9 @@ import {
   listUsers,
   listRoles,
   listTTPayments,
-  listLookups,
+  listLookupHeaders,
+  getLookup,
+  getLookupByCode,
   ensureLookupSeeds,
   listJournals,
   getTTPayment,
@@ -270,20 +272,20 @@ export function App() {
   }
   useEffect(() => {
     if (!ready || !isApiSession()) return;
-    const needCompanies = [0, 3, 4, 6, 8, 9, 15].includes(view);
+    const needCompanies = [3, 6, 8, 9, 15].includes(view);
     const companyParts = {
-      currencies: [4, 8, 9, 15].includes(view),
+      currencies: view === 8,
       files: view === 8,
-      beneficiaries: [8, 9].includes(view),
+      beneficiaries: view === 9,
     };
-    const needBanks = [0, 2, 4, 7, 15].includes(view);
+    const needBanks = [2, 7, 15].includes(view);
     const needDesks = [0, 1, 2, 15].includes(view);
     const needPayments = [0, 1, 3, 6, 15].includes(view);
     const needJournals = view === 15;
     const needUsers = view === 12;
     const needRoles = view === 13;
     const needForms = view === 16;
-    const needLookups = [0, 7, 8, 17].includes(view);
+    const needLookups = view === 17;
     if (
       !needCompanies &&
       !needBanks &&
@@ -310,12 +312,41 @@ export function App() {
             needRoles ? listRoles() : Promise.resolve(null),
             needForms ? listForms() : Promise.resolve(null),
             needLookups
-              ? listLookups().then((rows) =>
-                  ensureLookupSeeds(
-                    rows,
-                    current?.id || current?.userId || 0,
-                  ),
-                )
+              ? listLookupHeaders()
+                  .then((rows) =>
+                    ensureLookupSeeds(
+                      rows,
+                      current?.id || current?.userId || 0,
+                      false,
+                    ),
+                  )
+                  .then(async (rows) => {
+                    const preferred = [
+                      "Account type",
+                      "Bank type",
+                      "Payment mode",
+                      "Status",
+                      "Country",
+                      "City",
+                      "Gender",
+                      "gender",
+                    ];
+                    const first =
+                      preferred
+                        .map((code) =>
+                          rows.find(
+                            (row) =>
+                              String(row.code || "").toLowerCase() ===
+                              code.toLowerCase(),
+                          ),
+                        )
+                        .find(Boolean) || rows[0];
+                    if (!first?.id) return rows;
+                    const detail = await getLookup(first.id);
+                    return rows.map((row) =>
+                      row.id === detail.id ? detail : row,
+                    );
+                  })
               : Promise.resolve(null),
           ]);
         if (!live) return;
@@ -439,11 +470,7 @@ export function App() {
           })
         : Promise.resolve(null),
       listBanks(),
-      tt
-        ? listLookups().then((rows) =>
-            ensureLookupSeeds(rows, current?.id || current?.userId || 0),
-          )
-        : Promise.resolve(null),
+      tt ? getLookupByCode("Payment mode") : Promise.resolve(null),
     ]);
     const beneficiaries = companies
       ? companies.flatMap((company) =>
@@ -456,23 +483,84 @@ export function App() {
       : data.Beneficiaries;
     if (companies) setListedCompanies(companies);
     setListedBanks(banks);
-    patchWorkspace({
-      ...(companies
-        ? { Companies: companies, Beneficiaries: beneficiaries }
-        : {}),
-      Banks: banks,
-      ...(lookups
-        ? {
-            Lookups: lookups,
-            "Lists of values": markLookupRows(flattenLookups(lookups)),
-          }
-        : {}),
+    patchWorkspace((current) => {
+      const headers = [...(current.Lookups || [])];
+      if (lookups) {
+        const index = headers.findIndex(
+          (row) =>
+            String(row.code || "").toLowerCase() ===
+            String(lookups.code || "").toLowerCase(),
+        );
+        if (index >= 0) headers[index] = lookups;
+        else headers.push(lookups);
+      }
+      return {
+        ...(companies
+          ? { Companies: companies, Beneficiaries: beneficiaries }
+          : {}),
+        Banks: banks,
+        ...(lookups
+          ? {
+              Lookups: headers,
+              "Lists of values": markLookupRows(flattenLookups(headers)),
+            }
+          : {}),
+      };
     });
     return {
       Companies: companies || data.Companies,
       Beneficiaries: beneficiaries,
       Banks: banks,
     };
+  }
+  async function loadLookupCodes(codes) {
+    const lookups = await Promise.all(codes.map((code) => getLookupByCode(code)));
+    patchWorkspace((current) => {
+      const headers = [...(current.Lookups || [])];
+      for (const lookup of lookups) {
+        const index = headers.findIndex(
+          (row) =>
+            String(row.code || "").toLowerCase() ===
+            String(lookup.code || "").toLowerCase(),
+        );
+        if (index >= 0) headers[index] = lookup;
+        else headers.push(lookup);
+      }
+      return {
+        Lookups: headers,
+        "Lists of values": markLookupRows(flattenLookups(headers)),
+      };
+    });
+  }
+  async function openLookupList(name) {
+    if (!isApiSession() || !name) return;
+    const header = (data.Lookups || []).find(
+      (row) => String(row.code || "").toLowerCase() === name.toLowerCase(),
+    );
+    if (header?.detailed && (header.lines || []).length) return;
+    const remote = header?.id
+      ? await getLookup(header.id)
+      : await getLookupByCode(name);
+    patchWorkspace((current) => {
+      const headers = [...(current.Lookups || [])];
+      const index = headers.findIndex(
+        (row) =>
+          String(row.code || "").toLowerCase() ===
+          String(remote.code || name).toLowerCase(),
+      );
+      if (index >= 0) headers[index] = remote;
+      else headers.push(remote);
+      return {
+        Lookups: headers,
+        "Lists of values": markLookupRows(flattenLookups(headers)),
+      };
+    });
+  }
+  async function loadBankLookups() {
+    await loadLookupCodes(["Bank type", "Status"]);
+  }
+  async function loadCompanyLookups() {
+    await loadLookupCodes(["Account type", "Country"]);
   }
   function update(changes, message = "Changes saved", keepOpen = false) {
     let next = { ...data, ...changes };
@@ -486,7 +574,10 @@ export function App() {
       setOpening(true);
       try {
         if (name === "Banks") {
-          const remote = await getBank(row.id);
+          const [remote] = await Promise.all([
+            getBank(row.id),
+            loadBankLookups(),
+          ]);
           row = {
             ...row,
             ...remote,
@@ -497,22 +588,16 @@ export function App() {
           };
         }
         if (name === "Users") {
-          const [roles, lookups] = await Promise.all([
+          const [roles] = await Promise.all([
             listRoles(),
-            listLookups(),
+            loadLookupCodes(["Status"]),
           ]);
           patchWorkspace({
             Roles: mergeRoles(data.Roles, roles),
-            Lookups: lookups,
-            "Lists of values": markLookupRows(flattenLookups(lookups)),
           });
         }
         if (name === "Registered forms") {
-          const lookups = await listLookups();
-          patchWorkspace({
-            Lookups: lookups,
-            "Lists of values": markLookupRows(flattenLookups(lookups)),
-          });
+          await loadLookupCodes(["Status"]);
         }
         if (name === "Roles") {
           const [remote, forms] = await Promise.all([
@@ -524,16 +609,26 @@ export function App() {
           });
           row = { ...row, ...remote, locked: row.locked };
         }
-        if (name === "Beneficiaries") {
-          const remote = await getCompanyBeneficiary(row.id, row.Company);
-          row = {
-            ...row,
-            ...remote,
-            id: remote.id || row.id,
-            Company: row.Company || remote.Company,
-            companyId: remote.companyId || row.companyId,
-          };
-        }
+      } catch (err) {
+        notifyError(err.message);
+      } finally {
+        setOpening(false);
+      }
+    }
+    show({ row });
+  }
+  async function editBeneficiary(row) {
+    if (row?.id && isApiSession()) {
+      setOpening(true);
+      try {
+        const remote = await getCompanyBeneficiary(row.id, row.Company);
+        row = {
+          ...row,
+          ...remote,
+          id: remote.id || row.id,
+          Company: row.Company || remote.Company,
+          companyId: remote.companyId || row.companyId,
+        };
       } catch (err) {
         notifyError(err.message);
       } finally {
@@ -671,7 +766,7 @@ export function App() {
   }
   async function create(type) {
     let banks = isApiSession() ? listedBanks : data.Banks;
-    if (isApiSession() && (view === 1 || view === 3)) {
+    if (isApiSession()) {
       try {
         banks = (await loadTradeCatalogs(type)).Banks;
       } catch (err) {
@@ -694,6 +789,22 @@ export function App() {
     });
   }
   let start = async () => {
+    if (isApiSession() && view === 7) {
+      try {
+        await loadBankLookups();
+      } catch (err) {
+        notifyError(err.message);
+        return;
+      }
+    }
+    if (isApiSession() && view === 8) {
+      try {
+        await loadCompanyLookups();
+      } catch (err) {
+        notifyError(err.message);
+        return;
+      }
+    }
     if (isApiSession() && (view === 12 || view === 13 || view === 16)) {
       try {
         if (view === 13) {
@@ -702,21 +813,15 @@ export function App() {
             "Registered forms": mergeForms(data["Registered forms"], forms),
           });
         } else if (view === 12) {
-          const [roles, lookups] = await Promise.all([
+          const [roles] = await Promise.all([
             listRoles(),
-            listLookups(),
+            loadLookupCodes(["Status"]),
           ]);
           patchWorkspace({
             Roles: mergeRoles(data.Roles, roles),
-            Lookups: lookups,
-            "Lists of values": markLookupRows(flattenLookups(lookups)),
           });
         } else {
-          const lookups = await listLookups();
-          patchWorkspace({
-            Lookups: lookups,
-            "Lists of values": markLookupRows(flattenLookups(lookups)),
-          });
+          await loadLookupCodes(["Status"]);
         }
       } catch (err) {
         notifyError(err.message);
@@ -792,12 +897,11 @@ export function App() {
   let open = async (r) => {
     const fetching =
       ((r?.type === "Forex buy" || r?.type === "Forex sell") && r.apiId) ||
-      (r?.type === "TT payment" &&
-        (r.apiId || view === 6 || view === 1 || view === 3)) ||
-      (isApiSession() && (view === 1 || view === 3));
+      (r?.type === "TT payment" && r.apiId) ||
+      (isApiSession() && r);
     if (fetching) setOpening(true);
     let mapped = data;
-    if (isApiSession() && (view === 1 || view === 3 || view === 6) && r) {
+    if (isApiSession() && r) {
       try {
         mapped = { ...data, ...(await loadTradeCatalogs(r.type)) };
       } catch (err) {
@@ -1049,7 +1153,17 @@ export function App() {
                   can("Companies", "Create") && (
                     <button
                       className="outline"
-                      onClick={() => show({ company: true })}
+                      onClick={async () => {
+                        if (isApiSession()) {
+                          try {
+                            await loadCompanyLookups();
+                          } catch (err) {
+                            notifyError(err.message);
+                            return;
+                          }
+                        }
+                        show({ company: true });
+                      }}
                     >
                       <Building2 />
                       Create company account
@@ -1110,7 +1224,25 @@ export function App() {
               {...{ data, can, update, Modal, Field }}
               userId={current?.id || current?.userId || 0}
               reportLabel={(title) => reportLabel(data, current, title)}
-              busy={loading}
+              busy={loading || opening}
+              prepareVoucher={async () => {
+                if (!isApiSession()) return;
+                setOpening(true);
+                try {
+                  const companies = await listCompanies({
+                    currencies: true,
+                    files: false,
+                    beneficiaries: false,
+                  });
+                  setListedCompanies(companies);
+                  patchWorkspace({ Companies: companies });
+                } catch (err) {
+                  notifyError(err.message);
+                  throw err;
+                } finally {
+                  setOpening(false);
+                }
+              }}
             />
           ) : view === 2 ? (
             <ForexDesk
@@ -1189,6 +1321,7 @@ export function App() {
             <ListsOfValues
               {...{ data, can, update }}
               save={saveLookupRecord}
+              openList={openLookupList}
               busy={loading}
             />
           ) : view === 16 ? (
@@ -1204,7 +1337,14 @@ export function App() {
                 if (row?.id) {
                   setOpening(true);
                   try {
-                    const remote = await getCompany(row.id);
+                    const [remote] = await Promise.all([
+                      getCompany(row.id, {
+                        currencies: true,
+                        files: true,
+                        beneficiaries: false,
+                      }),
+                      isApiSession() ? loadCompanyLookups() : Promise.resolve(),
+                    ]);
                     row = {
                       ...row,
                       ...remote,
@@ -1245,7 +1385,7 @@ export function App() {
                       }
                     : data
                 }
-                edit={openRecord}
+                edit={view === 9 ? editBeneficiary : openRecord}
                 busy={loading}
               />
               {view === 7 && can("Transfers") && (

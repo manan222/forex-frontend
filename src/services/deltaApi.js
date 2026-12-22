@@ -249,15 +249,7 @@ export async function listJournals(data) {
 }
 
 export async function getJournal(id, data) {
-  const journal = mapJournal(
-    unwrap(await apiGet("Journals/GetById/" + id)),
-    data,
-  );
-  if (journal.lines.length) return journal;
-  const lines = listOf(await apiGet("Journals/GetLines/" + id)).map((line) =>
-    mapJournalLine(line, data),
-  );
-  return { ...journal, lines: lines.length ? lines : journal.lines };
+  return mapJournal(unwrap(await apiGet("Journals/GetById/" + id)), data);
 }
 
 export async function getJournalLine(lineId, data) {
@@ -607,22 +599,22 @@ async function readList(path) {
   }
 }
 
-async function withLookupLines(header) {
-  if (!header.id || header.lines.length) return header;
-  const lines = listRows(await apiGet("Lookup/GetLines/" + header.id)).map(
-    (line, i) => mapLookupLine(line, header.code, i + 1),
-  );
-  return { ...header, lines };
+export async function listLookupHeaders() {
+  return (await apiGetAll("Lookup/GetAll")).map(mapLookup);
 }
 
 export async function listLookups() {
-  const headers = (await apiGetAll("Lookup/GetAll")).map(mapLookup);
-  return Promise.all(headers.map(withLookupLines));
+  const headers = await listLookupHeaders();
+  return Promise.all(
+    headers.map((header) =>
+      header.id ? getLookup(header.id) : Promise.resolve(header),
+    ),
+  );
 }
 
 let lookupSeedRun = null;
 
-async function seedLookups(existing, userId) {
+async function seedLookups(existing, userId, fillEmpty = true) {
   const rows = existing || [];
   let changed = false;
   for (const seed of lookupSeeds) {
@@ -639,7 +631,7 @@ async function seedLookups(existing, userId) {
           userId,
         );
         changed = true;
-      } else if (!(match.lines || []).length) {
+      } else if (fillEmpty && !(match.lines || []).length) {
         await updateLookup(
           {
             id: match.id,
@@ -655,33 +647,28 @@ async function seedLookups(existing, userId) {
       // Keep the lists already loaded if a seed write is refused.
     }
   }
-  return changed ? listLookups() : rows;
+  return changed ? listLookupHeaders() : rows;
 }
 
-export async function ensureLookupSeeds(existing, userId) {
+export async function ensureLookupSeeds(existing, userId, fillEmpty = true) {
   if (lookupSeedRun) return lookupSeedRun;
-  lookupSeedRun = seedLookups(existing, userId).finally(() => {
+  lookupSeedRun = seedLookups(existing, userId, fillEmpty).finally(() => {
     lookupSeedRun = null;
   });
   return lookupSeedRun;
 }
 
 export async function getLookup(id) {
-  const header = mapLookup(unwrap(await apiGet("Lookup/GetById/" + id)));
-  return withLookupLines(header);
+  return { ...mapLookup(unwrap(await apiGet("Lookup/GetById/" + id))), detailed: true };
 }
 
 export async function getLookupByCode(code) {
-  const header = mapLookup(
-    unwrap(await apiGet("Lookup/GetByCode/" + encodeURIComponent(code))),
-  );
-  return withLookupLines(header);
-}
-
-export async function getLookupLines(headerId) {
-  return listRows(await apiGet("Lookup/GetLines/" + headerId)).map((line, i) =>
-    mapLookupLine(line, "", i + 1),
-  );
+  return {
+    ...mapLookup(
+      unwrap(await apiGet("Lookup/GetByCode/" + encodeURIComponent(code))),
+    ),
+    detailed: true,
+  };
 }
 
 export async function getLookupLine(lineId) {
@@ -727,7 +714,7 @@ export async function deleteLookupLine(lineId) {
 async function resolveLookupId(header, created) {
   const id = header.id || createdId(created) || created?.id || 0;
   if (id) return id;
-  const match = (await listLookups()).find(
+  const match = (await listLookupHeaders()).find(
     (row) => row.code.toLowerCase() === String(header.code || "").toLowerCase(),
   );
   return match?.id || 0;
@@ -757,7 +744,7 @@ export async function saveLookupList(list, rows, data, userId) {
       : { id, code: list, lines: active },
   );
   let lines = remote.lines.length ? remote.lines : [];
-  if (id && !lines.length) lines = await getLookupLines(id);
+  if (id && !lines.length) lines = (await getLookup(id)).lines;
   if (id) {
     let dirty = false;
     for (const row of rows) {
@@ -783,7 +770,7 @@ export async function saveLookupList(list, rows, data, userId) {
         dirty = true;
       }
     }
-    if (dirty) lines = await getLookupLines(id);
+    if (dirty) lines = (await getLookup(id)).lines;
   }
   const saved = rows.map((row, i) => {
     const line =
@@ -806,7 +793,13 @@ export async function saveLookupList(list, rows, data, userId) {
     };
   });
   return {
-    header: { id, code: list, application: header.application, lines: saved },
+    header: {
+      id,
+      code: list,
+      application: header.application,
+      lines: saved,
+      detailed: true,
+    },
     rows: saved,
   };
 }
@@ -872,10 +865,10 @@ export async function listCompanies(options = {}) {
   );
 }
 
-export async function getCompany(id) {
+export async function getCompany(id, options) {
   const raw = unwrap(await apiGet("Companies/GetById/" + id));
   const mapped = mapCompany(raw);
-  return companyHasParts(raw) ? mapped : withCompanyParts(mapped);
+  return companyHasParts(raw) ? mapped : withCompanyParts(mapped, options);
 }
 
 export async function createCompany(company, userId) {

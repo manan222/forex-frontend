@@ -362,10 +362,10 @@ export function Directory({ data, name, edit, can, update, busy }) {
                 ))}
                 <td>
                   {name === "Roles" && (o.locked || !can(name, "Edit")) ? (
-                    <button onClick={() => edit(o)}>View</button>
+                    <button type="button" onClick={() => edit(o)}>View</button>
                   ) : can(name, "Edit") &&
                     !(name === "Users" && o.Username === "mustafa") ? (
-                    <button onClick={() => edit(o)}>Edit</button>
+                    <button type="button" onClick={() => edit(o)}>Edit</button>
                   ) : (
                     "—"
                   )}

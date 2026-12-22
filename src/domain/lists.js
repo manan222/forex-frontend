@@ -145,20 +145,35 @@ export function upgradeLists(data) {
 const sameList = (a, b) =>
   String(a || "").toLowerCase() === String(b || "").toLowerCase();
 
-export const listNames = (data) => [
-  ...new Set(
-    Array.isArray(data.Lookups)
-      ? [
-          ...(data.Lookups || []).map((x) => x.code || x.List).filter(Boolean),
-          ...(data["Lists of values"] || []).map((x) => x.List),
-        ]
-      : [
-          ...Object.keys(systemValues),
-          ...Object.keys(starterValues),
-          ...(data["Lists of values"] || []).map((x) => x.List),
-        ],
-  ),
+const preferredLists = [
+  ...Object.keys(systemValues),
+  ...Object.keys(starterValues),
 ];
+
+export const listNames = (data) => {
+  const names = [
+    ...new Set(
+      Array.isArray(data.Lookups)
+        ? [
+            ...(data.Lookups || []).map((x) => x.code || x.List).filter(Boolean),
+            ...(data["Lists of values"] || []).map((x) => x.List),
+          ]
+        : [
+            ...preferredLists,
+            ...(data["Lists of values"] || []).map((x) => x.List),
+          ],
+    ),
+  ];
+  return names.sort((a, b) => {
+    const rank = (name) => {
+      const index = preferredLists.findIndex(
+        (item) => item.toLowerCase() === String(name || "").toLowerCase(),
+      );
+      return index === -1 ? preferredLists.length : index;
+    };
+    return rank(a) - rank(b) || String(a).localeCompare(String(b));
+  });
+};
 
 export const valuesOf = (data, list) =>
   (data["Lists of values"] || [])
