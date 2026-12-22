@@ -43,9 +43,21 @@ export function userRoles(data, user, today = dateKey()) {
   return data.Roles.filter((r) => names.includes(r.Name) && inForce(r, today));
 }
 
+export function loginFunctions(user) {
+  return (user?.Roles || [])
+    .filter((role) => typeof role !== "string" && role.Status !== "Revoked")
+    .flatMap((role) => role.Functions || []);
+}
+
 export function permits(data, user, form, right = "View", today = dateKey()) {
   if (!user) return false;
   if (form === "Dashboard" && user.Dashboard === false) return false;
+  const assigned = loginFunctions(user);
+  if (assigned.length)
+    return assigned.some(
+      (f) =>
+        f.Form === form && f.Status !== "Inactive" && f.Rights?.includes(right),
+    );
   if (!registered(data, "Form", form)) return false;
   return userRoles(data, user, today).some((r) =>
     r.Forms?.some(
@@ -74,6 +86,7 @@ export function roleProblem(role, data, original) {
     data.Roles.some(
       (r) =>
         r !== original &&
+        !(original?.id && r.id === original.id) &&
         r.Name.trim().toLowerCase() === role.Name.trim().toLowerCase(),
     )
   )

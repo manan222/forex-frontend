@@ -314,7 +314,7 @@ console.log("Roles, users, chart codes, migrations and login timing passed.");
   ];
   upgradeLists(old);
   assert.deepEqual(lov(old, "Status"), ["Active", "Inactive"]);
-  assert.equal(lov(old, "Country").length, 9);
+  assert.equal(lov(old, "Country").length, 8);
   // A list the user already edited keeps only their values.
   assert.deepEqual(lov(old, "City"), ["Mbarara"]);
 }
@@ -332,7 +332,7 @@ console.log("Roles, users, chart codes, migrations and login timing passed.");
   );
   assert.deepEqual(
     valuesOf(data, "City").map((x) => x.Code),
-    ["KLA", "LHE", "ISB", "KHI"],
+    ["LHE", "ISB", "KHI"],
   );
   assert.match(
     valueProblem(data, "Country", { Code: "ug", Value: "Uganda East" }),

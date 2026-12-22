@@ -35,5 +35,8 @@ export const money = (r) => r.currency + " " + fmt(r.amount);
 export const moduleFor = (t) =>
   modules[types.findIndex((a, i) => i >= 2 && a.includes(kinds.indexOf(t)))];
 export function nextId(rows) {
-  return "DF-" + (1 + Math.max(...rows.map((r) => +r.id.slice(3))));
+  const nums = rows
+    .map((r) => +String(r.id || "").replace(/^DF-/, ""))
+    .filter((n) => Number.isFinite(n));
+  return "DF-" + (1 + Math.max(0, ...nums));
 }

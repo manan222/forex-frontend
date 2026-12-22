@@ -55,9 +55,10 @@ try {
           .equals(fs.readFileSync("output/pdf/Delta-client-statement.pdf")),
       );
     }
-    await btn("Edit accounts").first().click();
+    await btn("Edit account").first().click();
+    await d.getByRole("heading", { name: "Edit Company Account" }).waitFor();
     await d.getByLabel("Add currency").selectOption("CAD");
-    await btn("Save changes").click();
+    await btn("Edit account").click();
     await p.getByText("(CAD) " + name, { exact: true }).waitFor();
   }
   await p.setViewportSize({ width: 1360, height: 930 });

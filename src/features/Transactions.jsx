@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { kinds, day } from "../demo/data.js";
 import { status, Pager, usePages } from "../components/Form.jsx";
+import { TableBusy } from "../components/Loaders.jsx";
 import { types, typeIcons, money } from "./transactionConfig.js";
 
 const approvalStatuses = ["Pending", "Approved", "Cancelled"];
@@ -19,13 +20,15 @@ const statusNames = [
   "Approved",
   "Cancelled",
 ];
-export function Transactions({ rows, view, open, go, exportable }) {
+
+export function Transactions({ rows, view, open, go, exportable, busy }) {
   const approvals = view === 6;
   let [q, search] = useState(""),
     [filter, set] = useState(approvals ? "Pending" : ""),
     [show, toggle] = useState(false);
   const home = view === 0;
-  let filtered = rows.filter(
+  const source = rows;
+  let filtered = source.filter(
     (r) =>
       types[view].includes(kinds.indexOf(r.type)) &&
       (approvals && filter === "Pending"
@@ -134,7 +137,10 @@ export function Transactions({ rows, view, open, go, exportable }) {
             </tr>
           </thead>
           <tbody>
-            {(home ? filtered.slice(0, 6) : visible).map((r) => {
+            {busy ? (
+              <TableBusy columns={6} />
+            ) : (
+            (home ? filtered.slice(0, 6) : visible).map((r) => {
               let i = kinds.indexOf(r.type),
                 Icon = typeIcons[i];
               return (
@@ -164,11 +170,12 @@ export function Transactions({ rows, view, open, go, exportable }) {
                   </td>
                 </tr>
               );
-            })}
+            })
+            )}
           </tbody>
         </table>
       </div>
-      {!filtered.length && <p>No matching transactions</p>}
+      {!busy && !filtered.length && <p>No matching transactions</p>}
       {!home && <Pager {...pager} label="transactions" />}
     </section>
   );

@@ -1,12 +1,15 @@
 import React, { useRef, useEffect, useLayoutEffect, useState } from "react";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import { groupDigits, plainAmount } from "./amount.js";
+import { PAGE_SIZE, pageSizes } from "../domain/pages.js";
+import { raiseToastLayer } from "./ToastHost.jsx";
 
 export function Modal({ title, close, children, wide }) {
   let ref = useRef();
   useEffect(() => {
     let el = ref.current;
     el.showModal();
+    raiseToastLayer();
     return () => el.close();
   }, []);
   return (
@@ -86,8 +89,7 @@ export const status = (s) => <span className={"badge " + s}>{s}</span>;
 // The asterisk is drawn in CSS so it stays out of the label text.
 export const Req = () => <span className="req" aria-hidden="true" />;
 
-export const pageSizes = [10, 25, 50, 100];
-export const userPageSizes = [2, 10, 25, 50, 100];
+export { PAGE_SIZE, pageSizes };
 // Page numbers with gaps, e.g. 1 … 4 5 6 … 20.
 function pageList(page, pages) {
   const keep = new Set([1, pages, page - 1, page, page + 1]);
@@ -165,7 +167,7 @@ export function Pager({
   );
 }
 // Slice a list for the current page and keep the page in range as the list shrinks.
-export function usePages(list, initialSize = 25) {
+export function usePages(list, initialSize = PAGE_SIZE) {
   const [page, setPage] = useState(1),
     [size, resize] = useState(initialSize);
   const pages = Math.max(1, Math.ceil(list.length / size));

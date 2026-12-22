@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { codes, rates, dateKey, fmt, accountLabel } from "../demo/data.js";
 import { journal, balances, clientName } from "../domain/ledger.js";
+import { CardSkeleton } from "../components/Loaders.jsx";
+import { notifyError, toastOnFail } from "../components/notify.js";
 
 const frequent = ["USD", "UGX", "AED", "EUR", "GBP", "CNY", "JPY"];
 const names = new Intl.DisplayNames(["en"], { type: "currency" });
@@ -25,7 +27,7 @@ async function download(attachment) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   } catch {
-    alert("This PDF is unavailable in this browser.");
+    notifyError("This PDF is unavailable in this browser.");
   }
 }
 function nextCode(list) {
@@ -39,8 +41,16 @@ function nextCode(list) {
     n++;
   return "DELTA-CUST-" + String(n).padStart(3, "0");
 }
-export function CompanyForm({ data, row = {}, Modal, Field, close, update }) {
-  const editing = !!row.Name;
+export function CompanyForm({
+  data,
+  row = {},
+  Modal,
+  Field,
+  close,
+  update,
+  save,
+}) {
+  const editing = !!(row.id || row.companyId || row.Name);
   const [v, set] = useState(() => ({
     ...row,
     Type: row.Type === "Business" ? "Company" : row.Type,
@@ -57,7 +67,8 @@ export function CompanyForm({ data, row = {}, Modal, Field, close, update }) {
     Currencies: row.Currencies || [],
   }));
   const [file, attach] = useState(null),
-    [error, warn] = useState(""),
+    [error, setError] = useState(""),
+    warn = toastOnFail(setError),
     [busy, wait] = useState(false);
   function change(k, value) {
     set({ ...v, [k]: value });
@@ -128,23 +139,28 @@ export function CompanyForm({ data, row = {}, Modal, Field, close, update }) {
         await documentStore("put", id, file);
         company.attachment = { id, name: file.name };
       }
-      update(
-        {
-          Companies: editing
-            ? data.Companies.map((c) => (c === row ? company : c))
-            : [company, ...data.Companies],
-        },
-        editing
-          ? "Account updated"
-          : company.Currencies.length === 1
-            ? "Account created"
-            : company.Currencies.length + " currency accounts created",
-      );
+      if (save) await save({ ...row, ...company }, editing);
+      else
+        update(
+          {
+            Companies: editing
+              ? data.Companies.map((c) => (c === row ? company : c))
+              : [company, ...data.Companies],
+          },
+          editing
+            ? "Account updated"
+            : company.Currencies.length === 1
+              ? "Account created"
+              : company.Currencies.length + " currency accounts created",
+        );
       if (row.attachment && row.attachment.id !== company.attachment?.id)
         documentStore("delete", row.attachment.id).catch(() => {});
-    } catch {
+    } catch (err) {
       if (id) documentStore("delete", id).catch(() => {});
-      warn("Unable to save locally. Check browser storage and try again.");
+      warn(
+        err.message ||
+          "Unable to save locally. Check browser storage and try again.",
+      );
     } finally {
       wait(false);
     }
@@ -153,7 +169,7 @@ export function CompanyForm({ data, row = {}, Modal, Field, close, update }) {
   return (
     <Modal
       wide
-      title={editing ? "Edit customer account" : "Create company account"}
+      title={editing ? "Edit Company Account" : "Create company account"}
       close={() => !busy && close()}
     >
       <form className="company-form" onSubmit={submit}>
@@ -285,7 +301,7 @@ export function CompanyForm({ data, row = {}, Modal, Field, close, update }) {
             {busy
               ? "Saving…"
               : editing
-                ? "Save changes"
+                ? "Edit account"
                 : v.Currencies.length > 1
                   ? "Create " + v.Currencies.length + " accounts"
                   : "Create account"}
@@ -295,21 +311,23 @@ export function CompanyForm({ data, row = {}, Modal, Field, close, update }) {
     </Modal>
   );
 }
-export function Companies({ data, can, edit }) {
+export function Companies({ data, can, edit, busy }) {
   const [query, search] = useState(""),
     [currency, filter] = useState("");
   const sums = useMemo(
     () => balances(journal(data).filter((l) => l.date <= dateKey())),
     [data],
   );
+  const q = query.trim().toLowerCase();
   const list = data.Companies.map((c) => ({
     ...c,
     profile: c,
-    wallets: c.Currencies.filter(
+    wallets: (c.Currencies || []).filter(
       (x) =>
         (!currency || currency === x.currency) &&
         [
           c.Code,
+          c.Name,
           c.Customer || c.Director,
           c.Mobile,
           c.Email,
@@ -318,9 +336,18 @@ export function Companies({ data, can, edit }) {
         ]
           .join(" ")
           .toLowerCase()
-          .includes(query.trim().toLowerCase()),
+          .includes(q),
     ),
-  })).filter((c) => c.wallets.length);
+  })).filter(
+    (c) =>
+      c.wallets.length ||
+      (!currency &&
+        !(c.Currencies || []).length &&
+        [c.Code, c.Name, c.Customer || c.Director, c.Mobile, c.Email, c.Country]
+          .join(" ")
+          .toLowerCase()
+          .includes(q)),
+  );
   return (
     <section className="company-list">
       <header>
@@ -342,8 +369,11 @@ export function Companies({ data, can, edit }) {
           ))}
         </select>
       </header>
-      {list.map((c) => (
-        <div className="company-card" key={c.Code}>
+      {busy ? (
+        <CardSkeleton />
+      ) : (
+      list.map((c) => (
+        <div className="company-card" key={c.id || c.Code}>
           <div className="company-info">
             <span className="company-icon">
               {c.Type === "Individual" ? <UserRound /> : <Building2 />}
@@ -371,15 +401,16 @@ export function Companies({ data, can, edit }) {
               )}
               {can("Companies", "Edit") && (
                 <button className="outline" onClick={() => edit(c.profile)}>
-                  Edit accounts
+                  Edit account
                 </button>
               )}
             </div>
           </div>
           <Wallets key={query + currency} company={c} sums={sums} />
         </div>
-      ))}
-      {!list.length && <p>No matching accounts.</p>}
+      ))
+      )}
+      {!busy && !list.length && <p>No matching accounts.</p>}
     </section>
   );
 }

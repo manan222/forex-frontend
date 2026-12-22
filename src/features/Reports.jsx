@@ -21,6 +21,11 @@ import {
 } from "lucide-react";
 import { fmt, day, dateKey, codes, rates, CASH_ACCOUNT } from "../demo/data.js";
 import { csv } from "../documents/csv.js";
+import { Pager, usePages } from "../components/Form.jsx";
+import {
+  notifySuccess,
+  toastOnFail,
+} from "../components/notify.js";
 import { postingAccounts } from "../domain/chart.js";
 import {
   scenario,
@@ -34,6 +39,10 @@ import {
 } from "../domain/ledger.js";
 
 import Receivables from "./Receivables.jsx";
+import { saveJournal } from "../services/deltaApi.js";
+import { isApiSession } from "../services/auth.js";
+import { TableBusy } from "../components/Loaders.jsx";
+import { journalLinesFrom } from "../services/mappers.js";
 import { ageingBook } from "../domain/ageing.js";
 const cards = [
   [
@@ -117,7 +126,16 @@ function Select({ title, value, change, items }) {
     </label>
   );
 }
-function ReportPage({ index, data, lines, back, print, example }) {
+function ReportPage({
+  index,
+  data,
+  lines,
+  back,
+  print,
+  example,
+  journals,
+  busy,
+}) {
   const [from, start] = useState(""),
     [to, end] = useState(dateKey()),
     [account, pick] = useState(""),
@@ -125,22 +143,39 @@ function ReportPage({ index, data, lines, back, print, example }) {
     [country, locate] = useState(""),
     [q, search] = useState(""),
     [mode, setMode] = useState("Combined");
-  const [pdfError, setPdfError] = useState("");
+  const [pdfError, setPdfError] = useState(""),
+    failPdf = toastOnFail(setPdfError);
   const title = cards[index][0],
     party = index === 2 || index === 3,
     trial = index === 1,
     ledger = index === 0 || index === 5,
     activity = ledger || index === 4 || index === 6;
+  const journalLines = (journals || []).flatMap((entry) =>
+    (entry.lines || []).map((line) => ({
+      id: entry.id,
+      date: entry.date,
+      type: entry.type,
+      note: entry.note,
+      party: "",
+      account: line.account,
+      currency: line.currency,
+      units: line.units,
+      usd: line.usd,
+      rate: line.rate,
+    })),
+  );
   const source =
-    index === 6
-      ? lines.filter((l) => l.stage === 1 || l.stage === 2)
-      : index === 5
-        ? lines.filter(
-            (l) =>
-              /^(Desk · |Bank · )/.test(l.account) ||
-              l.account.startsWith(CASH_ACCOUNT + " · "),
-          )
-        : lines;
+    index === 4 && journalLines.length
+      ? journalLines
+      : index === 6
+        ? lines.filter((l) => l.stage === 1 || l.stage === 2)
+        : index === 5
+          ? lines.filter(
+              (l) =>
+                /^(Desk · |Bank · )/.test(l.account) ||
+                l.account.startsWith(CASH_ACCOUNT + " · "),
+            )
+          : lines;
   const countries = new Map(
     data.Companies.map((c) => [clientName(c.Name), c.Country || "Unspecified"]),
   );
@@ -353,6 +388,25 @@ function ReportPage({ index, data, lines, back, print, example }) {
   const period =
     (activity ? (from ? day(from) : "Opening") + " – " : "As of ") +
     (to ? day(to) : "Latest entry");
+  const { rows: pageRows, pager, reset } = usePages(rows);
+  const reportRow = (row, i) => (
+    <tr key={i} className={trial && !row[1] ? "subtotal" : ""}>
+      {row.map((v, j) => (
+        <td
+          key={j}
+          className={
+            /^(Debit|Credit|Value|Amount|Movement|Foreign|Outstanding|Avg|Units|Balance)/.test(
+              header[j],
+            )
+              ? "num"
+              : ""
+          }
+        >
+          {v}
+        </td>
+      ))}
+    </tr>
+  );
 
   return (
     <>
@@ -396,7 +450,7 @@ function ReportPage({ index, data, lines, back, print, example }) {
                 className="primary"
                 onClick={async () => {
                   try {
-                    setPdfError("");
+                    failPdf("");
                     const { downloadTrial } =
                       await import("../documents/documentPDF.js");
                     await downloadTrial({
@@ -407,8 +461,9 @@ function ReportPage({ index, data, lines, back, print, example }) {
                       footer,
                       difference,
                     });
+                    notifySuccess("Trial balance downloaded");
                   } catch {
-                    setPdfError(
+                    failPdf(
                       "Could not prepare the trial balance. Please try again.",
                     );
                   }
@@ -444,7 +499,10 @@ function ReportPage({ index, data, lines, back, print, example }) {
               <input
                 type="date"
                 value={from}
-                onChange={(e) => start(e.target.value)}
+                onChange={(e) => {
+                  start(e.target.value);
+                  reset();
+                }}
               />
             </label>
           )}
@@ -453,7 +511,10 @@ function ReportPage({ index, data, lines, back, print, example }) {
             <input
               type="date"
               value={to}
-              onChange={(e) => end(e.target.value)}
+                onChange={(e) => {
+                  end(e.target.value);
+                  reset();
+                }}
             />
           </label>
           {ledger && (
@@ -461,7 +522,10 @@ function ReportPage({ index, data, lines, back, print, example }) {
               title="Account"
               items={uniq(source.map((l) => l.account))}
               value={account}
-              change={pick}
+              change={(v) => {
+                pick(v);
+                reset();
+              }}
             />
           )}
           {!trial && index !== 6 && (
@@ -469,7 +533,10 @@ function ReportPage({ index, data, lines, back, print, example }) {
               title="Currency"
               items={uniq(source.map((l) => l.currency))}
               value={currency}
-              change={select}
+              change={(v) => {
+                select(v);
+                reset();
+              }}
             />
           )}
           {party && (
@@ -477,13 +544,22 @@ function ReportPage({ index, data, lines, back, print, example }) {
               title="Country"
               items={uniq([...countries.values(), "Unspecified"])}
               value={country}
-              change={locate}
+              change={(v) => {
+                locate(v);
+                reset();
+              }}
             />
           )}
           {ledger && (
             <label>
               Display
-              <select value={mode} onChange={(e) => setMode(e.target.value)}>
+              <select
+                value={mode}
+                onChange={(e) => {
+                  setMode(e.target.value);
+                  reset();
+                }}
+              >
                 {["Combined", "USD only", "Original currency"].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
@@ -497,7 +573,10 @@ function ReportPage({ index, data, lines, back, print, example }) {
                 type="search"
                 placeholder="Reference or name"
                 value={q}
-                onChange={(e) => search(e.target.value)}
+                onChange={(e) => {
+                  search(e.target.value);
+                  reset();
+                }}
               />
             </label>
           )}
@@ -530,26 +609,14 @@ function ReportPage({ index, data, lines, back, print, example }) {
                     ))}
                   </tr>
                 </thead>
-                <tbody>
-                  {rows.map((row, i) => (
-                    <tr key={i} className={trial && !row[1] ? "subtotal" : ""}>
-                      {row.map((v, j) => (
-                        <td
-                          key={j}
-                          className={
-                            /^(Debit|Credit|Value|Amount|Movement|Foreign|Outstanding|Avg|Units|Balance)/.test(
-                              header[j],
-                            )
-                              ? "num"
-                              : ""
-                          }
-                        >
-                          {v}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
+                <tbody className="screen-rows">
+                  {busy ? (
+                    <TableBusy columns={header.length} />
+                  ) : (
+                    pageRows.map(reportRow)
+                  )}
                 </tbody>
+                <tbody className="print-rows">{rows.map(reportRow)}</tbody>
                 {footer.length > 0 && (
                   <tfoot>
                     <tr>
@@ -563,16 +630,18 @@ function ReportPage({ index, data, lines, back, print, example }) {
                 )}
               </table>
             </div>
-            {!rows.length && <p>No matching entries.</p>}
+            {!busy && !rows.length && <p>No matching entries.</p>}
+            <Pager {...pager} label="report rows" />
           </>
         )}
       </section>
     </>
   );
 }
-function Voucher({ data, Modal, Field, close, update }) {
+function Voucher({ data, Modal, Field, close, update, userId }) {
   const [v, set] = useState({ date: dateKey(), currency: "USD", rate: 1 });
-  const [error, warn] = useState("");
+  const [error, setError] = useState(""),
+    warn = toastOnFail(setError);
   const accounts = uniq([
     ...postingAccounts(data).map((a) => a.Code + " · " + a.Name),
     ...data.Banks.map((b) => bankName(b.Name)),
@@ -599,7 +668,7 @@ function Voucher({ data, Modal, Field, close, update }) {
       {...props}
     />
   );
-  function post(e) {
+  async function post(e) {
     e.preventDefault();
     if (!accounts.includes(v.debit) || !accounts.includes(v.credit))
       return warn("Select accounts in this currency.");
@@ -610,11 +679,32 @@ function Voucher({ data, Modal, Field, close, update }) {
       return warn("Check the amount and narration.");
     const vouchers = data.vouchers || [];
     const id = "JV-" + String(vouchers.length + 1).padStart(5, "0");
-    update(
-      { vouchers: [...vouchers, { ...v, id, usdRate: +v.rate }] },
-      id + " · Posted",
-    );
-    close();
+    const record = {
+      ...v,
+      id,
+      usdRate: +v.rate,
+      type: "Voucher",
+      status: "Posted",
+    };
+    try {
+      const saved = isApiSession()
+        ? await saveJournal(
+            { ...record, lines: journalLinesFrom(record, data) },
+            data,
+            userId,
+          )
+        : record;
+      update(
+        {
+          vouchers: [...vouchers, { ...record, journalId: saved.apiId }],
+          journals: [saved, ...(data.journals || [])],
+        },
+        (saved.id || id) + " · Posted",
+      );
+      close();
+    } catch (err) {
+      warn(err.message);
+    }
   }
   return (
     <Modal title="Double-entry voucher" close={close}>
@@ -662,18 +752,20 @@ export default function Reports({
   update,
   Modal,
   Field,
+  userId,
   reportLabel = (title) => title,
+  busy,
 }) {
   const initialMode = () =>
-    location.hash.includes("ageing")
+    location.pathname.includes("/ageing")
       ? 2
-      : location.hash.includes("example")
+      : location.pathname.includes("/example")
         ? 1
         : 0;
   const initialPage = () =>
-    location.hash.endsWith("/receivables")
+    location.pathname.endsWith("/receivables")
       ? 2
-      : location.hash.endsWith("/tt")
+      : location.pathname.endsWith("/tt")
         ? 6
         : null;
   const modes = ["Workspace", "Worked example", "Ageing example"];
@@ -685,15 +777,16 @@ export default function Reports({
       toggle(initialMode());
       open(initialPage());
     }
-    window.addEventListener("hashchange", route);
-    return () => window.removeEventListener("hashchange", route);
+    window.addEventListener("popstate", route);
+    return () => window.removeEventListener("popstate", route);
   }, []);
   const example = mode !== 0;
   const label = (i) => reportLabel(cards[i][0]);
   if (page !== null && !label(page)) open(null);
   const book = [data, scenario, ageingBook][mode];
-  const base = ["#reports", "#reports/example", "#reports/ageing"][mode];
+  const base = ["/reports", "/reports/example", "/reports/ageing"][mode];
   const lines = useMemo(() => journal(book), [book]);
+  const journals = data.journals || [];
   const print = can("Reports", "Print");
   const change = (i) => {
     history.replaceState(
@@ -717,7 +810,7 @@ export default function Reports({
     return (
       <div className="reports">
         <ReportPage
-          {...{ lines, print }}
+          {...{ lines, print, journals, busy }}
           example={modes[mode]}
           data={book}
           index={page}
@@ -763,7 +856,7 @@ export default function Reports({
                 history.replaceState(
                   null,
                   "",
-                  ["#reports", "#reports/example", "#reports/ageing"][i],
+                  ["/reports", "/reports/example", "/reports/ageing"][i],
                 );
                 toggle(i);
               }}
@@ -873,7 +966,7 @@ export default function Reports({
       </details>
       {voucher && (
         <Voucher
-          {...{ Modal, Field, data, update }}
+          {...{ Modal, Field, data, update, userId }}
           close={() => show(false)}
         />
       )}

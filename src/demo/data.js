@@ -186,7 +186,7 @@ export const masters = {
   },
   "Registered forms": {
     Type: ["Form", "Report"],
-    Name: "registrable",
+    Name: "text",
     Prompt: "text",
     "Trans type": "transtypes",
     Application: "applications",

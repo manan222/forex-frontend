@@ -12,14 +12,14 @@ export const starterValues = {
     "Uganda",
     "Pakistan",
     "United Kingdom",
-    "United Arab Emirates",
     "Kenya",
     "Japan",
     "China",
     "India",
     "America",
   ],
-  City: ["Kampala", "Lahore", "Islamabad", "Karachi"],
+  City: ["Lahore", "Islamabad", "Karachi"],
+  Gender: ["Male", "Female"],
 };
 // Where each list is used, shown on the Lists of values screen.
 export const listUses = {
@@ -28,6 +28,8 @@ export const listUses = {
   "Payment mode": "TT payments",
   Status: "Users, banks and form register",
   Country: "Company accounts",
+  City: "Addresses",
+  Gender: "Not used yet",
 };
 
 // Short codes for seeded values: ISO country codes, airport-style city codes.
@@ -40,15 +42,59 @@ export const seedCodes = {
     Uganda: "UG",
     Pakistan: "PK",
     "United Kingdom": "GB",
-    "United Arab Emirates": "AE",
     Kenya: "KE",
     Japan: "JP",
     China: "CN",
     India: "IN",
     America: "USA",
   },
-  City: { Kampala: "KLA", Lahore: "LHE", Islamabad: "ISB", Karachi: "KHI" },
+  City: { Lahore: "LHE", Islamabad: "ISB", Karachi: "KHI" },
+  Gender: { Male: "MALE", Female: "FEMALE" },
 };
+
+export const lookupSeeds = [
+  ...Object.entries(systemValues).map(([code, values]) => ({
+    code,
+    aliases: [code],
+    application: "Management",
+    values,
+  })),
+  ...Object.entries(starterValues).map(([code, values]) => ({
+    code,
+    aliases: code === "Gender" ? ["Gender", "gender"] : [code],
+    application: "Management",
+    values,
+  })),
+];
+
+export const listUse = (name) =>
+  listUses[name] ||
+  listUses[
+    Object.keys(listUses).find(
+      (key) => key.toLowerCase() === String(name || "").toLowerCase(),
+    )
+  ] ||
+  "Not used yet";
+
+export function markLookupRows(rows = []) {
+  return rows.map((row) => {
+    const list = Object.keys(systemValues).find(
+      (name) => name.toLowerCase() === String(row.List || "").toLowerCase(),
+    );
+    return list && systemValues[list].includes(row.Value)
+      ? { ...row, system: true }
+      : row;
+  });
+}
+
+export const lookupRows = (code, values) =>
+  values.map((Value, i) => ({
+    List: code,
+    Code: seedCodes[code]?.[Value] || suggestCode({ "Lists of values": [] }, code, Value),
+    Value,
+    Order: i + 1,
+    Status: "Active",
+  }));
 // Code for a value without one: the seeded code, else its first letters,
 // numbered if that code is already taken in the list.
 export function suggestCode(data, list, value) {
@@ -96,17 +142,27 @@ export function upgradeLists(data) {
   return data;
 }
 
+const sameList = (a, b) =>
+  String(a || "").toLowerCase() === String(b || "").toLowerCase();
+
 export const listNames = (data) => [
-  ...new Set([
-    ...Object.keys(systemValues),
-    ...Object.keys(starterValues),
-    ...(data["Lists of values"] || []).map((x) => x.List),
-  ]),
+  ...new Set(
+    Array.isArray(data.Lookups)
+      ? [
+          ...(data.Lookups || []).map((x) => x.code || x.List).filter(Boolean),
+          ...(data["Lists of values"] || []).map((x) => x.List),
+        ]
+      : [
+          ...Object.keys(systemValues),
+          ...Object.keys(starterValues),
+          ...(data["Lists of values"] || []).map((x) => x.List),
+        ],
+  ),
 ];
 
 export const valuesOf = (data, list) =>
   (data["Lists of values"] || [])
-    .filter((x) => x.List === list)
+    .filter((x) => sameList(x.List, list))
     .sort((a, b) => a.Order - b.Order);
 
 // Active options for a dropdown. A record's current value stays selectable
@@ -115,7 +171,7 @@ export function lov(data, list, current) {
   let values = valuesOf(data, list)
     .filter((x) => x.Status !== "Inactive")
     .map((x) => x.Value);
-  if (!values.length)
+  if (!values.length && !Array.isArray(data.Lookups))
     values = [...(systemValues[list] || starterValues[list] || [])];
   if (current && !values.includes(current)) values.push(current);
   return values;

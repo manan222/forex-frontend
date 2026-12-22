@@ -5,6 +5,7 @@ import { available, roleProblem } from "../domain/access.js";
 import { lov } from "../domain/lists.js";
 import { setPassword } from "../services/auth.js";
 import { csv } from "../documents/csv.js";
+import { toastOnFail, toastOnNote } from "../components/notify.js";
 import {
   Modal,
   Field,
@@ -12,6 +13,8 @@ import {
   TabPanel,
   revealInvalid,
   status,
+  Pager,
+  usePages,
 } from "../components/Form.jsx";
 
 const strip = (list) => list.map(({ _new, ...x }) => x);
@@ -35,8 +38,10 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
         },
   );
   const [tab, select] = useState("forms"),
-    [err, error] = useState(""),
-    [note, tell] = useState("");
+    [err, setError] = useState(""),
+    error = toastOnFail(setError),
+    [note, setNote] = useState(""),
+    tell = toastOnNote(setNote);
   const change = (k, x) => {
     error("");
     set((o) => ({ ...o, [k]: x }));
@@ -45,6 +50,10 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
     reports = v.Application ? available(data, "Report", v.Application) : [];
   const freeForms = forms.filter((f) => !v.Forms.some((x) => x.Form === f)),
     freeReports = reports.filter((r) => !v.Reports.some((x) => x.Report === r));
+  const { rows: formPage, pager: formPager } = usePages(v.Forms);
+  const formStart = (formPager.page - 1) * formPager.size;
+  const { rows: reportPage, pager: reportPager } = usePages(v.Reports);
+  const reportStart = (reportPager.page - 1) * reportPager.size;
   function application(app) {
     const keepForms = available(data, "Form", app),
       keepReports = available(data, "Report", app);
@@ -98,7 +107,7 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
       else if (/form/i.test(problem)) select("forms");
       return error(problem);
     }
-    save(next);
+    Promise.resolve(save(next)).catch((err) => error(err.message));
   }
   const activeForms = v.Forms.filter(isOn).length,
     activeReports = v.Reports.filter(isOn).length;
@@ -247,7 +256,8 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {v.Forms.map((f, i) => {
+                  {formPage.map((f, j) => {
+                    const i = formStart + j;
                     const name = f.Form || "Form " + (i + 1);
                     const all = rights.every((r) => f.Rights?.includes(r));
                     return (
@@ -344,6 +354,7 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
                 </tbody>
               </table>
             </div>
+            <Pager {...formPager} label="role forms" />
             <p className="hint small">
               Ticking any right also grants View. Set a row inactive to withdraw
               it and keep its history.
@@ -431,7 +442,8 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {v.Reports.map((r, i) => {
+                  {reportPage.map((r, j) => {
+                    const i = reportStart + j;
                     const name = r.Report || "Report " + (i + 1);
                     return (
                       <tr key={i} className={isOn(r) ? "" : "off"}>
@@ -516,6 +528,7 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
                 </tbody>
               </table>
             </div>
+            <Pager {...reportPager} label="role reports" />
             <p className="hint small">
               Display name is the label users of this role see on the Reports
               page. Leave it blank to use the report name.
@@ -563,7 +576,8 @@ export function UserEditor({ row, data, save, close }) {
         },
   );
   const [tab, select] = useState("info"),
-    [err, error] = useState("");
+    [err, setError] = useState(""),
+    error = toastOnFail(setError);
   const confirmRef = useRef();
   const change = (k, x) => {
     if (k !== "Roles" || err !== "Assign at least one active role.") error("");
@@ -577,6 +591,8 @@ export function UserEditor({ row, data, save, close }) {
   const assigned = v.Roles.map((r) => r.Role),
     free = data.Roles.map((r) => r.Name).filter((n) => !assigned.includes(n)),
     active = v.Roles.filter((r) => r.Status !== "Revoked" && r.Role).length;
+  const { rows: rolePage, pager: rolePager } = usePages(v.Roles);
+  const roleStart = (rolePager.page - 1) * rolePager.size;
   const roleRow = (i, patch) =>
     change(
       "Roles",
@@ -805,7 +821,8 @@ export function UserEditor({ row, data, save, close }) {
                 </tr>
               </thead>
               <tbody>
-                {v.Roles.map((r, i) => {
+                {rolePage.map((r, j) => {
+                  const i = roleStart + j;
                   const role = data.Roles.find((x) => x.Name === r.Role),
                     revoked = r.Status === "Revoked",
                     name = r.Role || "Role " + (i + 1);
@@ -900,6 +917,7 @@ export function UserEditor({ row, data, save, close }) {
               </tbody>
             </table>
           </div>
+          <Pager {...rolePager} label="user roles" />
           {missing && (
             <p role="alert" className="inline-alert">
               Assign at least one active role.

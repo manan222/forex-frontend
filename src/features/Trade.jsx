@@ -8,6 +8,7 @@ import { deskBalance } from "../domain/ledger.js";
 import { Letterhead } from "../documents/Letterhead.jsx";
 import { Modal, Field, status } from "../components/Form.jsx";
 import { money, moduleFor, nextId } from "./transactionConfig.js";
+import { toastOnFail } from "../components/notify.js";
 
 const labels = [
   "bank",
@@ -35,7 +36,8 @@ function initial(record) {
 }
 export function Trade({ data, record, commit, can, close }) {
   let [r, set] = useState(() => initial(record)),
-    [err, error] = useState("");
+    [err, setError] = useState(""),
+    error = toastOnFail(setError);
   const summed = breakdown(r.type);
   // Updates build on the latest state, so a blur and a click landing
   // together cannot overwrite each other.
@@ -96,7 +98,7 @@ export function Trade({ data, record, commit, can, close }) {
     ),
     ben = data.Beneficiaries.filter((b) => b.Company === r.company),
     b = ben.find((b) => b.Name === r.beneficiary);
-  function save(s) {
+  async function save(s) {
     if (!allowed(r.id ? "Edit" : "Create") && edit)
       return error("Insufficient permissions");
     if (
@@ -127,11 +129,15 @@ export function Trade({ data, record, commit, can, close }) {
       return error("Choose a different destination bank.");
     if (edit && [2, 3].includes(idx) && !b)
       return error("Select a registered beneficiary.");
-    commit({
-      ...r,
-      id: r.id || nextId(data.rows),
-      status: s,
-    });
+    try {
+      await commit({
+        ...r,
+        id: r.id || nextId(data.rows),
+        status: s,
+      });
+    } catch (err) {
+      error(err.message);
+    }
   }
   return (
     <Modal title={r.type + (r.id ? " · " + r.id : "")} close={close}>

@@ -1,14 +1,12 @@
 import { usdCents, cents } from "../domain/usd.js";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 
 import {
   dateKey,
   fmt,
   masters,
-  modules,
   applications,
-  reportNames,
   formApplication,
   kinds,
 } from "../demo/data.js";
@@ -21,8 +19,15 @@ import { roleNames } from "../domain/access.js";
 import { postingAccounts } from "../domain/chart.js";
 import { lov } from "../domain/lists.js";
 import { balances, journal } from "../domain/ledger.js";
-import { Modal, Field, Pager, status, userPageSizes } from "../components/Form.jsx";
-import { listUsersPage } from "../services/deltaApi.js";
+import {
+  Modal,
+  Field,
+  Pager,
+  status,
+  usePages,
+} from "../components/Form.jsx";
+import { TableBusy } from "../components/Loaders.jsx";
+import { toastOnFail } from "../components/notify.js";
 
 export function Editor({ name, row, data, save, close }) {
   const newBank = name === "Banks" && !row.Name;
@@ -62,7 +67,8 @@ export function Editor({ name, row, data, save, close }) {
             ? { Type: "Form", Status: "Active", Linked: "No" }
             : row,
     ),
-    [err, error] = useState("");
+    [err, setError] = useState(""),
+    error = toastOnFail(setError);
   let change = (k, value) =>
     set({
       ...v,
@@ -94,15 +100,6 @@ export function Editor({ name, row, data, save, close }) {
     accounts: postingAccounts(data).map((a) => a.Code),
     applications,
     transtypes: kinds,
-    registrable: [
-      ...(row.Name ? [row.Name] : []),
-      ...(v.Type === "Report" ? reportNames : modules).filter(
-        (n) =>
-          !(data["Registered forms"] || []).some(
-            (x) => x.Type === v.Type && x.Name === n,
-          ),
-      ),
-    ],
   };
   function submit(e) {
     e.preventDefault();
@@ -119,6 +116,7 @@ export function Editor({ name, row, data, save, close }) {
         data[name].some(
           (o) =>
             o !== row &&
+            !(row.id && o.id === row.id) &&
             o[key]?.trim().toLowerCase() === v[key].trim().toLowerCase() &&
             (name !== "Beneficiaries" ||
               key !== "Name" ||
@@ -222,55 +220,14 @@ export function Editor({ name, row, data, save, close }) {
     </Modal>
   );
 }
-function withLocalUser(user, local) {
-  const match = local.find(
-    (row) =>
-      (user.id && row.id === user.id) ||
-      row.Username?.toLowerCase() === user.Username.toLowerCase(),
-  );
-  return {
-    ...match,
-    ...user,
-    Roles: user.Roles?.length ? user.Roles : match?.Roles || [],
-  };
-}
-export function Directory({ data, name, edit, can, update }) {
+export function Directory({ data, name, edit, can, update, busy }) {
   let [q, set] = useState(""),
-    [year, yearSet] = useState(new Date().getFullYear()),
-    [page, setPage] = useState(1),
-    [size, setSize] = useState(2),
-    [remote, setRemote] = useState(null),
-    [busy, setBusy] = useState(name === "Users"),
-    [loadError, setLoadError] = useState("");
-  const knownTotal = useRef(0);
-  useEffect(() => {
-    if (name !== "Users") return;
-    let live = true;
-    setBusy(true);
-    listUsersPage({ pageNumber: page, pageSize: size })
-      .then((result) => {
-        if (!live) return;
-        const grew =
-          knownTotal.current > 0 && result.totalRecords > knownTotal.current;
-        knownTotal.current = result.totalRecords;
-        setRemote(result);
-        setLoadError("");
-        if (grew && page !== result.totalPages) setPage(result.totalPages);
-        else if (result.pageNumber && result.pageNumber !== page)
-          setPage(result.pageNumber);
-      })
-      .catch((err) => {
-        if (!live) return;
-        setRemote(null);
-        setLoadError(err.message);
-      })
-      .finally(() => {
-        if (live) setBusy(false);
-      });
-    return () => {
-      live = false;
-    };
-  }, [name, page, size, data.Users]);
+    [year, yearSet] = useState(new Date().getFullYear());
+  const source = Array.isArray(data[name]) ? data[name] : [];
+  let list = source.filter((o) =>
+    JSON.stringify(o).toLowerCase().includes(q.toLowerCase()),
+  );
+  const { rows: visible, pager, reset } = usePages(list);
   if (name === "Calendar")
     return (
       <section>
@@ -329,25 +286,6 @@ export function Directory({ data, name, edit, can, update }) {
         : name === "Roles"
           ? ["Name", "Application", "Description", "Forms", "Reports", "Users"]
           : Object.keys(masters[name]).slice(0, 5);
-  const source =
-    name === "Users"
-      ? remote
-        ? remote.users.map((user) => withLocalUser(user, data.Users))
-        : loadError
-          ? data.Users.slice((page - 1) * size, page * size)
-          : []
-      : data[name];
-  let list = source.filter((o) =>
-    JSON.stringify(o).toLowerCase().includes(q.toLowerCase()),
-  );
-  const total =
-    name === "Users"
-      ? remote
-        ? remote.totalRecords
-        : loadError
-          ? data.Users.length
-          : 0
-      : data[name].length;
   return (
     <section>
       <header>
@@ -355,13 +293,13 @@ export function Directory({ data, name, edit, can, update }) {
           type="search"
           placeholder={"Search " + name.toLowerCase() + "…"}
           value={q}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => {
+            set(e.target.value);
+            reset();
+          }}
         />
-        {busy && name === "Users" ? "Loading…" : total + " records"}
+        {busy ? "Loading…" : list.length + " records"}
       </header>
-      {name === "Users" && loadError && (
-        <p role="alert">{loadError}</p>
-      )}
       <div className="scroll">
         <table>
           <thead>
@@ -373,7 +311,11 @@ export function Directory({ data, name, edit, can, update }) {
             </tr>
           </thead>
           <tbody>
-            {list.map((o, i) => (
+            {busy ? (
+              <TableBusy columns={columns.length + 1} />
+            ) : (
+            <>
+            {visible.map((o, i) => (
               <tr key={o.id || o.Username || o.Name || i}>
                 {columns.map((c) => (
                   <td key={c}>
@@ -399,11 +341,15 @@ export function Directory({ data, name, edit, can, update }) {
                         ))}
                       </span>
                     ) : name === "Roles" && c === "Forms" ? (
-                      (o.Forms || []).filter((f) => f.Status !== "Inactive")
-                        .length + " active"
+                      o.detailed || (o.Forms || []).length
+                        ? (o.Forms || []).filter((f) => f.Status !== "Inactive")
+                            .length + " active"
+                        : "—"
                     ) : name === "Roles" && c === "Reports" ? (
-                      (o.Reports || []).filter((f) => f.Status !== "Inactive")
-                        .length + " active"
+                      o.detailed || (o.Reports || []).length
+                        ? (o.Reports || []).filter((f) => f.Status !== "Inactive")
+                            .length + " active"
+                        : "—"
                     ) : name === "Roles" && c === "Users" ? (
                       data.Users.filter((u) => roleNames(u).includes(o.Name))
                         .length
@@ -429,29 +375,16 @@ export function Directory({ data, name, edit, can, update }) {
             {!list.length && (
               <tr>
                 <td colSpan={columns.length + 1} className="empty">
-                  {busy && name === "Users"
-                    ? "Loading users…"
-                    : "No records"}
+                  No records
                 </td>
               </tr>
+            )}
+            </>
             )}
           </tbody>
         </table>
       </div>
-      {name === "Users" && (
-        <Pager
-          total={total}
-          page={page}
-          size={size}
-          setPage={setPage}
-          setSize={(n) => {
-            setSize(n);
-            setPage(1);
-          }}
-          label="users"
-          sizes={userPageSizes}
-        />
-      )}
+      <Pager {...pager} label={name.toLowerCase()} />
     </section>
   );
 }

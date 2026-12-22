@@ -3,6 +3,7 @@ import { journal } from "../domain/ledger.js";
 import { upgradeAccess } from "../domain/access.js";
 import { upgradeChart } from "../domain/chart.js";
 import { upgradeLists } from "../domain/lists.js";
+import { isApiSession } from "./auth.js";
 
 export function loadWorkspace() {
   const stored = JSON.parse(localStorage.getItem("delta-v1")) || seed;
@@ -36,7 +37,12 @@ export function loadWorkspace() {
           ? ["Create", "Edit", "View", "Print", "Post"]
           : [];
   }
-  upgradeLists(stored);
+  if (isApiSession()) {
+    stored.Lookups = Array.isArray(stored.Lookups) ? stored.Lookups : [];
+    stored["Lists of values"] = (stored["Lists of values"] || []).filter(
+      (row) => row.lookupId,
+    );
+  } else upgradeLists(stored);
   return upgradeAccess(upgradeChart(upgradeDemo(stored)));
 }
 export function saveWorkspace(next) {

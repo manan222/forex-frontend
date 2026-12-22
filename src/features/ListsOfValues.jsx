@@ -9,47 +9,66 @@ import {
   ArrowDown,
   Lock,
 } from "lucide-react";
-import { status } from "../components/Form.jsx";
+import { Pager, status, usePages } from "../components/Form.jsx";
+import { TableBusy } from "../components/Loaders.jsx";
+import { toastOnFail } from "../components/notify.js";
 import { csv } from "../documents/csv.js";
 import {
   listNames,
-  listUses,
+  listUse,
   valuesOf,
   valueProblem,
   suggestCode,
 } from "../domain/lists.js";
 
 // Lists of values: pick a list on the left, manage its dropdown values on the right.
-export function ListsOfValues({ data, can, update }) {
+export function ListsOfValues({ data, can, update, save: persist, busy }) {
   const allow = (a) => can("Lists of values", a);
   const [draft, setDraft] = useState(""),
     [newList, setNewList] = useState(null),
     [pick, setPick] = useState(null),
     [edit, setEdit] = useState(null),
-    [problem, warn] = useState("");
+    [problem, setProblem] = useState(""),
+    warn = toastOnFail(setProblem);
   const names = [...listNames(data), ...(draft ? [draft] : [])];
   const list = names.includes(pick) ? pick : names[0];
   const values = valuesOf(data, list);
+  const { rows: listPage, pager: listPager, reset: resetLists } = usePages(names);
+  const {
+    rows: valuePage,
+    pager: valuePager,
+    reset: resetValues,
+  } = usePages(values);
+  const valueStart = (valuePager.page - 1) * valuePager.size;
   const all = data["Lists of values"] || [];
-  const save = (next, message) =>
-    update({ "Lists of values": next }, message, true);
+  const save = (next, message, listName = list) =>
+    persist
+      ? persist(next, message, listName)
+      : update({ "Lists of values": next }, message, true);
   function choose(name) {
     setPick(name);
     setEdit(null);
     warn("");
+    resetValues();
   }
-  function addList(e) {
+  async function addList(e) {
     e.preventDefault();
     const name = newList.trim();
     if (!name) return warn("Enter a list name.");
     if (names.some((n) => n.toLowerCase() === name.toLowerCase()))
       return warn(name + " already exists.");
-    setDraft(name);
-    setNewList(null);
-    choose(name);
-    setEdit({ Code: "", Value: "", Status: "Active" });
+    try {
+      await save(all, name + " list created", name);
+      setDraft(name);
+      setNewList(null);
+      resetLists();
+      choose(name);
+      setEdit({ Code: "", Value: "", Status: "Active" });
+    } catch (err) {
+      warn(err.message);
+    }
   }
-  function commit(e) {
+  async function commit(e) {
     e?.preventDefault();
     const original = edit.original;
     const value = {
@@ -71,31 +90,43 @@ export function ListsOfValues({ data, can, update }) {
       Order: original
         ? original.Order
         : Math.max(0, ...values.map((x) => x.Order)) + 1,
+      lookupId: original?.lookupId,
+      lineId: original?.lineId,
       ...(original?.system ? { system: true } : {}),
     };
-    save(
-      original
-        ? all.map((x) => (x === original ? record : x))
-        : [...all, record],
-      list + " · " + record.Value + (original ? " updated" : " added"),
-    );
-    if (draft === list) setDraft("");
-    setEdit(null);
-    warn("");
+    try {
+      await save(
+        original
+          ? all.map((x) => (x === original ? record : x))
+          : [...all, record],
+        list + " · " + record.Value + (original ? " updated" : " added"),
+        list,
+      );
+      if (draft === list) setDraft("");
+      setEdit(null);
+      warn("");
+    } catch (err) {
+      warn(err.message);
+    }
   }
-  function move(x, step) {
+  async function move(x, step) {
     const other = values[values.indexOf(x) + step];
     if (!other) return;
-    save(
-      all.map((y) =>
-        y === x
-          ? { ...x, Order: other.Order }
-          : y === other
-            ? { ...other, Order: x.Order }
-            : y,
-      ),
-      x.Value + " moved " + (step < 0 ? "up" : "down"),
-    );
+    try {
+      await save(
+        all.map((y) =>
+          y === x
+            ? { ...x, Order: other.Order }
+            : y === other
+              ? { ...other, Order: x.Order }
+              : y,
+        ),
+        x.Value + " moved " + (step < 0 ? "up" : "down"),
+        list,
+      );
+    } catch (err) {
+      warn(err.message);
+    }
   }
   const key = (e) => {
     if (e.key === "Enter") commit(e);
@@ -241,6 +272,10 @@ export function ListsOfValues({ data, can, update }) {
                 </tr>
               </thead>
               <tbody>
+                {busy ? (
+                  <TableBusy columns={3} />
+                ) : (
+                <>
                 {newList !== null && (
                   <tr className="editing">
                     <td colSpan={3}>
@@ -277,7 +312,7 @@ export function ListsOfValues({ data, can, update }) {
                     </td>
                   </tr>
                 )}
-                {names.map((n) => {
+                {listPage.map((n) => {
                   const count = valuesOf(data, n).filter(
                     (x) => x.Status !== "Inactive",
                   ).length;
@@ -300,20 +335,23 @@ export function ListsOfValues({ data, can, update }) {
                           {n}
                         </button>
                       </td>
-                      <td className="muted">{listUses[n] || "Not used yet"}</td>
+                      <td className="muted">{listUse(n)}</td>
                       <td>{count} active</td>
                     </tr>
                   );
                 })}
+                </>
+                )}
               </tbody>
             </table>
           </div>
+          <Pager {...listPager} label="lists" />
         </section>
         <section className="level">
           <header>
             <div>
-              <h2>{list}</h2>
-              <small>{listUses[list] || "Not connected to a form yet"}</small>
+              <h2>{list} Values</h2>
+              <small>{listUse(list) === "Not used yet" ? "Not connected to a form yet" : listUse(list)}</small>
             </div>
             {allow("Create") && (
               <button
@@ -342,9 +380,14 @@ export function ListsOfValues({ data, can, update }) {
                 </tr>
               </thead>
               <tbody>
+                {busy ? (
+                  <TableBusy columns={5} />
+                ) : (
+                <>
                 {edit && !edit.original && editor(null)}
-                {values.map((x, i) =>
-                  edit?.original === x ? (
+                {valuePage.map((x, j) => {
+                  const i = valueStart + j;
+                  return edit?.original === x ? (
                     editor(x)
                   ) : (
                     <tr
@@ -410,18 +453,21 @@ export function ListsOfValues({ data, can, update }) {
                         )}
                       </td>
                     </tr>
-                  ),
-                )}
-                {!values.length && !edit && (
+                  );
+                })}
+                {!busy && !values.length && !edit && (
                   <tr>
                     <td colSpan={5} className="empty">
                       No values yet. Add the first value for this list.
                     </td>
                   </tr>
                 )}
+                </>
+                )}
               </tbody>
             </table>
           </div>
+          <Pager {...valuePager} label="values" />
           {problem && (
             <p role="alert" className="inline-alert">
               {problem}

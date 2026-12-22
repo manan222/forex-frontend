@@ -1,11 +1,7 @@
 import { dateKey } from "../demo/data.js";
 import { roleNames } from "../domain/access.js";
 import { ApiError } from "./api.js";
-import {
-  currentUserRequest,
-  signInRequest,
-  signOutRequest,
-} from "./deltaApi.js";
+import { signInRequest, signOutRequest } from "./deltaApi.js";
 import { sessionUser } from "./mappers.js";
 
 // Demo sign-in against the users stored in this browser. Each user keeps a
@@ -153,18 +149,25 @@ export function isApiSession() {
 }
 
 function named(raw) {
-  return !!(raw && (raw.userName || raw.username || raw.email));
+  return !!(raw && (raw.userName || raw.username || raw.email || raw.Username));
 }
 
-async function apiProfile(login, data) {
-  let raw = { userName: login.trim() };
-  try {
-    const current = await currentUserRequest();
-    if (named(current)) raw = current;
-  } catch {
-    // Sign-in already succeeded; keep the typed username if CurrentUser is late.
+function loginUser(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  if (named(raw) || raw.roles || raw.Roles || raw.appUserLine) return raw;
+  for (const key of ["user", "currentUser", "appUser", "result"]) {
+    const nested = raw[key];
+    if (nested && typeof nested === "object") return loginUser(nested);
   }
-  const user = sessionUser(raw, data);
+  return raw;
+}
+
+function apiProfile(signedIn, login, data) {
+  const raw = loginUser(signedIn);
+  const user = sessionUser(
+    named(raw) ? raw : { ...raw, userName: login.trim() },
+    data,
+  );
   if (!user.Username) user.Username = login.trim();
   if (!user["First name"]) user["First name"] = user.Username;
   if (!user["Last name"]) user["Last name"] = "";
@@ -172,23 +175,10 @@ async function apiProfile(login, data) {
   return user;
 }
 
-export async function restoreSession(data) {
-  try {
-    const raw = await currentUserRequest();
-    if (!named(raw)) return null;
-    const user = sessionUser(raw, data);
-    if (!user.Username) return null;
-    if (!user["First name"]) user["First name"] = user.Username;
-    if (!user["Last name"]) user["Last name"] = "";
-    storeApiSession(user);
-    return user;
-  } catch {
-    if (isApiSession()) {
-      sessionStorage.removeItem(API_KEY);
-      sessionStorage.removeItem(KEY);
-    }
-    return null;
-  }
+export async function restoreSession() {
+  const user = currentApiUser();
+  if (user?.Username && canSignIn(user)) return user;
+  return null;
 }
 
 export async function signIn(data, login, password) {
@@ -196,8 +186,8 @@ export async function signIn(data, login, password) {
   if (!name || !password)
     throw Error("Enter your email or username and password.");
   try {
-    await signInRequest(name, password);
-    const user = await apiProfile(name, data);
+    const signedIn = await signInRequest(name, password);
+    const user = apiProfile(signedIn, name, data);
     if (!canSignIn(user)) {
       sessionStorage.removeItem(KEY);
       sessionStorage.removeItem(API_KEY);

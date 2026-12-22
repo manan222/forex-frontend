@@ -28,7 +28,6 @@ import {
   Bell,
   Plus,
   ArrowRight,
-  Check,
   LogOut,
   ChevronsUpDown,
   ClipboardList,
@@ -49,6 +48,7 @@ import { Logo, Letterhead } from "./documents/Letterhead.jsx";
 import { brand } from "./documents/brand.js";
 import Reports from "./features/Reports.jsx";
 import { Modal, Field } from "./components/Form.jsx";
+import { notifyError, notifySuccess } from "./components/notify.js";
 import { Volume, Rates } from "./features/Dashboard.jsx";
 import {
   types,
@@ -65,6 +65,20 @@ import { ChartOfAccounts } from "./features/ChartOfAccounts.jsx";
 import { ListsOfValues } from "./features/ListsOfValues.jsx";
 import { RegisterForms } from "./features/RegisterForms.jsx";
 import { permits, reportLabel, roleNames, prompt } from "./domain/access.js";
+import {
+  goPath,
+  indexForFunction,
+  indexForPath,
+  isLoginPath,
+  LOGIN_PATH,
+  migrateLocation,
+  pathFor,
+} from "./routes.js";
+import {
+  CardSkeleton,
+  PageSkeleton,
+  Spinner,
+} from "./components/Loaders.jsx";
 import { Editor, Directory } from "./features/Directory.jsx";
 import { loadWorkspace, saveWorkspace } from "./services/workspace.js";
 import { Login } from "./features/Login.jsx";
@@ -74,20 +88,50 @@ import {
   currentSession,
   restoreSession,
   signOut,
+  isApiSession,
 } from "./services/auth.js";
 import {
-  createBank,
   createForm,
   createUser,
+  createdId,
   getBank,
-  getForm,
-  getUser,
-  loadMasters,
-  updateBank,
+  getRole,
+  listForms,
+  listUsers,
+  listRoles,
+  listTTPayments,
+  listLookups,
+  ensureLookupSeeds,
+  listJournals,
+  getTTPayment,
+  getFrontDesk,
+  listFrontDesks,
+  saveRole,
+  saveTTPayment,
+  saveFrontDesk,
+  saveJournal,
+  postedJournal,
+  saveBank,
+  listBanks,
   updateForm,
   updateUser,
+  getCompany,
+  getCompanyBeneficiary,
+  listCompanies,
+  saveCompany,
+  saveBeneficiary,
+  saveLookupList,
 } from "./services/deltaApi.js";
-import { mergeBanks, mergeForms, mergeUsers } from "./services/mappers.js";
+import {
+  mergeForms,
+  mergeJournals,
+  mergeRoles,
+  mergeTTPayments,
+  mergeUsers,
+  flattenLookups,
+} from "./services/mappers.js";
+import { journal } from "./domain/ledger.js";
+import { markLookupRows } from "./domain/lists.js";
 
 const icons = [
   LayoutDashboard,
@@ -110,27 +154,45 @@ const icons = [
   ListOrdered,
   HandCoins,
 ];
-const groups = {
-  Workspace: [0, 1, 2, 3, 4, 5, 18, 6],
-  Management: [7, 8, 9, 10, 11, 17, 15],
-  Administration: [12, 13, 16, 14],
-};
-const links = {
-  9: "#beneficiaries",
-  7: "#banks",
-  4: "#transfers",
-  8: "#companies",
-  3: "#payments",
-  6: "#approvals",
-  5: "#expenses",
-  18: "#loan-receipts",
-  15: "#reports",
-};
 function routeIndex() {
-  if (location.hash.startsWith("#reports")) return 15;
-  return Number(
-    Object.keys(links).find((k) => links[k] === location.hash) || 0,
-  );
+  migrateLocation();
+  return indexForPath();
+}
+function roleMenus(user, data) {
+  return (user?.Roles || [])
+    .filter((role) => typeof role !== "string" && role.Status !== "Revoked")
+    .map((role) => {
+      const local = (data.Roles || []).find(
+        (item) =>
+          (role.roleId && item.id === role.roleId) || item.Name === role.Role,
+      );
+      const functions = role.Functions?.length
+        ? role.Functions
+        : local?.Forms || [];
+      const seen = new Set();
+      const items = functions
+        .filter(
+          (row) =>
+            row.Status !== "Inactive" &&
+            (row.Rights || []).includes("View") &&
+            indexForFunction(row.functionName || row.Form) >= 0,
+        )
+        .map((row) => {
+          const index = indexForFunction(row.functionName || row.Form);
+          return {
+            index,
+            label: row.functionName || row.Form,
+            module: modules[index],
+          };
+        })
+        .filter((item) => {
+          if (seen.has(item.index)) return false;
+          seen.add(item.index);
+          return true;
+        });
+      return { name: role.Role, items };
+    })
+    .filter((role) => role.items.length);
 }
 export function App() {
   let [data, store] = useState(loadWorkspace),
@@ -140,8 +202,13 @@ export function App() {
     [collapsed, collapse] = useState(false),
     [user, login] = useState(currentSession),
     [remote, setRemote] = useState(currentApiUser),
-    [toast, tell] = useState(""),
-    [mobile, menu] = useState(false);
+    [mobile, menu] = useState(false),
+    [ready, setReady] = useState(false),
+    [loading, setLoading] = useState(false),
+    [opening, setOpening] = useState(false),
+    [listedCompanies, setListedCompanies] = useState([]),
+    [listedBanks, setListedBanks] = useState([]),
+    [listedDesks, setListedDesks] = useState([]);
   let current =
       (remote?.Username === user && canSignIn(remote) && remote) ||
       data.Users.find((u) => u.Username === user && canSignIn(u)),
@@ -167,8 +234,8 @@ export function App() {
       close();
       menu(false);
     }
-    window.addEventListener("hashchange", route);
-    return () => window.removeEventListener("hashchange", route);
+    window.addEventListener("popstate", route);
+    return () => window.removeEventListener("popstate", route);
   }, []);
   useEffect(() => {
     let live = true;
@@ -178,68 +245,299 @@ export function App() {
         setRemote(profile);
         login(profile.Username);
       }
-      if (profile || currentSession()) {
-        try {
-          await syncMasters();
-        } catch (err) {
-          tell(err.message);
-        }
-      }
+      if (live) setReady(true);
     });
     return () => {
       live = false;
     };
   }, []);
   function go(i) {
-    if (routeIndex() || links[i])
-      history.replaceState(
-        null,
-        "",
-        links[i] || location.pathname + location.search,
-      );
+    goPath(pathFor(i));
     viewSet(i);
     close();
     menu(false);
     window.scrollTo(0, 0);
+  }
+  function patchWorkspace(changes) {
+    store((current) => {
+      const next = {
+        ...current,
+        ...(typeof changes === "function" ? changes(current) : changes),
+      };
+      saveWorkspace(next);
+      return next;
+    });
+  }
+  useEffect(() => {
+    if (!ready || !isApiSession()) return;
+    const needCompanies = [0, 3, 4, 6, 8, 9, 15].includes(view);
+    const companyParts = {
+      currencies: [4, 8, 9, 15].includes(view),
+      files: view === 8,
+      beneficiaries: [8, 9].includes(view),
+    };
+    const needBanks = [0, 2, 4, 7, 15].includes(view);
+    const needDesks = [0, 1, 2, 15].includes(view);
+    const needPayments = [0, 1, 3, 6, 15].includes(view);
+    const needJournals = view === 15;
+    const needUsers = view === 12;
+    const needRoles = view === 13;
+    const needForms = view === 16;
+    const needLookups = [0, 7, 8, 17].includes(view);
+    if (
+      !needCompanies &&
+      !needBanks &&
+      !needDesks &&
+      !needPayments &&
+      !needJournals &&
+      !needUsers &&
+      !needRoles &&
+      !needForms &&
+      !needLookups
+    )
+      return;
+    let live = true;
+    setLoading(true);
+    (async () => {
+      try {
+        const [companies, banks, users, roles, forms, lookups] =
+          await Promise.all([
+            needCompanies
+              ? listCompanies(companyParts)
+              : Promise.resolve(null),
+            needBanks ? listBanks() : Promise.resolve(null),
+            needUsers ? listUsers() : Promise.resolve(null),
+            needRoles ? listRoles() : Promise.resolve(null),
+            needForms ? listForms() : Promise.resolve(null),
+            needLookups
+              ? listLookups().then((rows) =>
+                  ensureLookupSeeds(
+                    rows,
+                    current?.id || current?.userId || 0,
+                  ),
+                )
+              : Promise.resolve(null),
+          ]);
+        if (!live) return;
+        if (companies) {
+          setListedCompanies(companies);
+          patchWorkspace({
+            Companies: companies,
+            ...(companyParts.beneficiaries
+              ? {
+                  Beneficiaries: companies.flatMap((company) =>
+                    (company.Beneficiaries || []).map((row) => ({
+                      ...row,
+                      Company: row.Company || company.Name,
+                      companyId: company.id,
+                    })),
+                  ),
+                }
+              : {}),
+          });
+        }
+        if (banks) {
+          setListedBanks(banks);
+          patchWorkspace({ Banks: banks });
+        }
+        const mapped = {
+          ...data,
+          Companies: companies || data.Companies,
+          Banks: banks || data.Banks,
+        };
+        if (needPayments) {
+          const payments = await listTTPayments(mapped);
+          if (!live) return;
+          patchWorkspace((current) => ({
+            rows: mergeTTPayments(current.rows, payments, {
+              ...current,
+              ...mapped,
+            }),
+          }));
+        }
+        if (needDesks) {
+          const desks = await listFrontDesks(mapped);
+          if (!live) return;
+          setListedDesks(desks);
+          patchWorkspace((current) => ({
+            rows: [
+              ...desks,
+              ...current.rows.filter(
+                (row) =>
+                  row.type !== "Forex buy" && row.type !== "Forex sell",
+              ),
+            ],
+          }));
+        }
+        if (needJournals) {
+          const journals = await listJournals(mapped);
+          if (!live) return;
+          patchWorkspace((current) => ({
+            journals: mergeJournals(current.journals, journals),
+          }));
+        }
+        if (users || roles || forms) {
+          patchWorkspace((current) => ({
+            ...(users ? { Users: mergeUsers(current.Users, users) } : {}),
+            ...(roles ? { Roles: mergeRoles(current.Roles, roles) } : {}),
+            ...(forms
+              ? {
+                  "Registered forms": mergeForms(
+                    current["Registered forms"],
+                    forms,
+                  ),
+                }
+              : {}),
+          }));
+        }
+        if (lookups) {
+          patchWorkspace({
+            Lookups: lookups,
+            "Lists of values": markLookupRows(flattenLookups(lookups)),
+          });
+        }
+      } catch (err) {
+        if (!live) return;
+        if (needCompanies) setListedCompanies([]);
+        if (needBanks) setListedBanks([]);
+        if (needDesks) setListedDesks([]);
+        notifyError(err.message);
+      } finally {
+        if (live) setLoading(false);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [ready, view, user]);
+  useEffect(() => {
+    if (!ready || !isApiSession()) return;
+    if (modal?.trade?.type !== "Bank transfer") return;
+    if (listedBanks.length) return;
+    let live = true;
+    listBanks()
+      .then((banks) => {
+        if (!live) return;
+        setListedBanks(banks);
+        patchWorkspace({ Banks: banks });
+      })
+      .catch((err) => notifyError(err.message));
+    return () => {
+      live = false;
+    };
+  }, [ready, modal?.trade?.type]);
+  async function loadTradeCatalogs(type) {
+    const tt = type === "TT payment";
+    const transfer = type === "Transfer";
+    const needCompanies = tt || transfer;
+    const [companies, banks, lookups] = await Promise.all([
+      needCompanies
+        ? listCompanies({
+            currencies: true,
+            files: false,
+            beneficiaries: true,
+          })
+        : Promise.resolve(null),
+      listBanks(),
+      tt
+        ? listLookups().then((rows) =>
+            ensureLookupSeeds(rows, current?.id || current?.userId || 0),
+          )
+        : Promise.resolve(null),
+    ]);
+    const beneficiaries = companies
+      ? companies.flatMap((company) =>
+          (company.Beneficiaries || []).map((row) => ({
+            ...row,
+            Company: row.Company || company.Name,
+            companyId: company.id,
+          })),
+        )
+      : data.Beneficiaries;
+    if (companies) setListedCompanies(companies);
+    setListedBanks(banks);
+    patchWorkspace({
+      ...(companies
+        ? { Companies: companies, Beneficiaries: beneficiaries }
+        : {}),
+      Banks: banks,
+      ...(lookups
+        ? {
+            Lookups: lookups,
+            "Lists of values": markLookupRows(flattenLookups(lookups)),
+          }
+        : {}),
+    });
+    return {
+      Companies: companies || data.Companies,
+      Beneficiaries: beneficiaries,
+      Banks: banks,
+    };
   }
   function update(changes, message = "Changes saved", keepOpen = false) {
     let next = { ...data, ...changes };
     saveWorkspace(next);
     store(next);
     if (!keepOpen) close();
-    tell(message);
-  }
-  async function syncMasters(source = data) {
-    const masters = await loadMasters();
-    const next = {
-      ...source,
-      Users: mergeUsers(source.Users, masters.Users),
-      Banks: mergeBanks(source.Banks, masters.Banks),
-      "Registered forms": mergeForms(
-        source["Registered forms"],
-        masters.forms,
-      ),
-    };
-    saveWorkspace(next);
-    store(next);
-    return next;
+    notifySuccess(message);
   }
   async function openRecord(row) {
-    if (row?.id) {
+    if (row?.id && isApiSession()) {
+      setOpening(true);
       try {
-        if (name === "Banks") row = { ...row, ...(await getBank(row.id)) };
-        if (name === "Users") {
-          const remote = await getUser(row.id);
+        if (name === "Banks") {
+          const remote = await getBank(row.id);
           row = {
             ...row,
             ...remote,
-            Roles: remote.Roles?.length ? remote.Roles : row.Roles || [],
+            "Opening date": remote["Opening date"] || row["Opening date"],
+            "Opening balance":
+              remote["Opening balance"] ?? row["Opening balance"],
+            usdRate: remote.usdRate ?? row.usdRate,
           };
         }
-        if (name === "Registered forms")
-          row = { ...row, ...(await getForm(row.id)) };
+        if (name === "Users") {
+          const [roles, lookups] = await Promise.all([
+            listRoles(),
+            listLookups(),
+          ]);
+          patchWorkspace({
+            Roles: mergeRoles(data.Roles, roles),
+            Lookups: lookups,
+            "Lists of values": markLookupRows(flattenLookups(lookups)),
+          });
+        }
+        if (name === "Registered forms") {
+          const lookups = await listLookups();
+          patchWorkspace({
+            Lookups: lookups,
+            "Lists of values": markLookupRows(flattenLookups(lookups)),
+          });
+        }
+        if (name === "Roles") {
+          const [remote, forms] = await Promise.all([
+            getRole(row.id),
+            listForms(),
+          ]);
+          patchWorkspace({
+            "Registered forms": mergeForms(data["Registered forms"], forms),
+          });
+          row = { ...row, ...remote, locked: row.locked };
+        }
+        if (name === "Beneficiaries") {
+          const remote = await getCompanyBeneficiary(row.id, row.Company);
+          row = {
+            ...row,
+            ...remote,
+            id: remote.id || row.id,
+            Company: row.Company || remote.Company,
+            companyId: remote.companyId || row.companyId,
+          };
+        }
       } catch (err) {
-        tell(err.message);
+        notifyError(err.message);
+      } finally {
+        setOpening(false);
       }
     }
     show({ row });
@@ -247,14 +545,18 @@ export function App() {
   async function saveMaster(record) {
     const sameRow = (row) =>
       row === modal.row || (modal.row?.id && row.id === modal.row.id);
-    const editing = data[name]?.some(sameRow) || !!modal.row?.id;
-    const remote = ["Users", "Banks", "Registered forms"].includes(name);
+    const source =
+      name === "Banks"
+        ? isApiSession()
+          ? listedBanks
+          : data.Banks
+        : data[name] || [];
+    const editing = source.some(sameRow) || !!modal.row?.id;
+    const remote =
+      isApiSession() &&
+      ["Users", "Banks", "Registered forms"].includes(name);
     const { Password, ...safe } = record;
-    const list = data[name] || [];
-    const nextList =
-      editing && list.some(sameRow)
-        ? list.map((o) => (sameRow(o) ? safe : o))
-        : [safe, ...list];
+    const list = source;
     const savedMessage =
       name === "Users"
         ? "User " + record.Username + " saved"
@@ -270,39 +572,113 @@ export function App() {
           const payload = { ...record, userId };
           if (modal.row?.id)
             await updateUser({ ...payload, id: modal.row.id }, data);
-          else await createUser(payload, data);
+          else {
+            const created = await createUser(payload, data);
+            safe.id =
+              createdId(created) ||
+              (await listUsers()).find(
+                (row) =>
+                  row.Username?.toLowerCase() ===
+                  record.Username.toLowerCase(),
+              )?.id;
+          }
         } else if (name === "Banks") {
-          if (modal.row?.id)
-            await updateBank({ ...record, id: modal.row.id }, userId);
-          else await createBank(record, userId);
+          Object.assign(
+            safe,
+            await saveBank(
+              { ...record, id: modal.row?.id || record.id },
+              userId,
+            ),
+          );
+          setListedBanks((current) => {
+            const next = editing
+              ? current.map((row) =>
+                  row.id === safe.id ? { ...row, ...safe } : row,
+                )
+              : [safe, ...current.filter((row) => row.id !== safe.id)];
+            patchWorkspace({ Banks: next });
+            return next;
+          });
+          close();
+          notifySuccess(savedMessage);
+          return;
         } else if (modal.row?.id)
           await updateForm({ ...record, id: modal.row.id }, userId);
-        else await createForm(record, userId);
+        else {
+          const created = await createForm(record, userId);
+          safe.id =
+            createdId(created) ||
+            (await listForms()).find(
+              (row) => row.Type === record.Type && row.Name === record.Name,
+            )?.id;
+        }
       } catch (err) {
-        // User edits keep the server message, including a uniqueness conflict.
-        // Banks and forms can still keep a local copy when the server is down
-        // or rejects an update. New creates must reach the API.
+        // User and bank saves keep the server message. Form edits can still
+        // keep a local copy when the server is down. New creates must reach the API.
         const offline = err.status === 0 || err.status >= 500;
-        const localEdit =
-          editing &&
-          (offline || (name !== "Users" && err.status === 409));
+        const localEdit = editing && name === "Registered forms" && offline;
         if (!localEdit) throw err;
       }
     }
+    const nextList =
+      editing && list.some(sameRow)
+        ? list.map((o) => (sameRow(o) ? safe : o))
+        : [safe, ...list];
     const next = { ...data, [name]: nextList };
     saveWorkspace(next);
     store(next);
-    if (remote) {
+    close();
+    notifySuccess(savedMessage);
+  }
+  async function saveRoleMaster(record) {
+    const userId = current?.id || current?.userId || 0;
+    const keepRemoved = (current = [], previous = [], key) => [
+      ...current,
+      ...previous
+        .filter(
+          (row) =>
+            row.id &&
+            !current.some(
+              (item) => item.id === row.id || item[key] === row[key],
+            ),
+        )
+        .map((row) => ({ ...row, Status: "Inactive" })),
+    ];
+    const saved = isApiSession()
+      ? await saveRole(
+          {
+            ...record,
+            id: modal.row?.id || record.id,
+            Forms: keepRemoved(record.Forms, modal.row?.Forms, "Form"),
+            Reports: keepRemoved(record.Reports, modal.row?.Reports, "Report"),
+          },
+          data,
+          userId,
+        )
+      : { ...record, id: modal.row?.id || record.id };
+    const sameRow = (row) =>
+      row === modal.row ||
+      (saved.id && row.id === saved.id) ||
+      row.Name === record.Name;
+    const nextList = data.Roles.some(sameRow)
+      ? data.Roles.map((row) => (sameRow(row) ? { ...row, ...saved } : row))
+      : [saved, ...data.Roles];
+    const next = { ...data, Roles: nextList };
+    saveWorkspace(next);
+    store(next);
+    close();
+    notifySuccess("Role " + record.Name + " saved");
+  }
+  async function create(type) {
+    let banks = isApiSession() ? listedBanks : data.Banks;
+    if (isApiSession() && (view === 1 || view === 3)) {
       try {
-        await syncMasters(next);
+        banks = (await loadTradeCatalogs(type)).Banks;
       } catch (err) {
-        tell(err.message);
+        notifyError(err.message);
+        return;
       }
     }
-    close();
-    tell(savedMessage);
-  }
-  function create(type) {
     show({
       trade: {
         type,
@@ -311,20 +687,46 @@ export function App() {
         rate: rates.USD,
         date: dateKey(),
         fee: 0,
-        bank: data.Banks.find((b) => b.Status === "Active")?.Name,
+        bank: (isApiSession() ? banks : data.Banks).find(
+          (b) => b.Status === "Active",
+        )?.Name,
       },
     });
   }
-  let start = () =>
-    !transactionViews.includes(view)
-      ? show({ row: {} })
-      : allowedTypes.length === 1
-        ? create(allowedTypes[0])
-        : show("new");
-  useEffect(() => {
-    let t = setTimeout(() => tell(""), 2800);
-    return () => clearTimeout(t);
-  }, [toast]);
+  let start = async () => {
+    if (isApiSession() && (view === 12 || view === 13 || view === 16)) {
+      try {
+        if (view === 13) {
+          const forms = await listForms();
+          patchWorkspace({
+            "Registered forms": mergeForms(data["Registered forms"], forms),
+          });
+        } else if (view === 12) {
+          const [roles, lookups] = await Promise.all([
+            listRoles(),
+            listLookups(),
+          ]);
+          patchWorkspace({
+            Roles: mergeRoles(data.Roles, roles),
+            Lookups: lookups,
+            "Lists of values": markLookupRows(flattenLookups(lookups)),
+          });
+        } else {
+          const lookups = await listLookups();
+          patchWorkspace({
+            Lookups: lookups,
+            "Lists of values": markLookupRows(flattenLookups(lookups)),
+          });
+        }
+      } catch (err) {
+        notifyError(err.message);
+        return;
+      }
+    }
+    if (!transactionViews.includes(view)) show({ row: {} });
+    else if (allowedTypes.length === 1) create(allowedTypes[0]);
+    else show("new");
+  };
   useEffect(() => {
     function key(e) {
       if ((e.metaKey || e.ctrlKey) && e.key === "k" && user && !modal) {
@@ -337,13 +739,27 @@ export function App() {
     return () => window.removeEventListener("keydown", key);
   }, [user, modal]);
   // Land on the first screen the user's roles allow, e.g. when the dashboard is hidden.
+  const menus = roleMenus(current, data);
   useEffect(() => {
-    if (!current || can(modules[view])) return;
-    const first = Object.values(groups)
-      .flat()
-      .find((i) => can(modules[i]));
-    if (first !== undefined) go(first);
-  }, [view, user, data]);
+    if (!ready) return;
+    if (!current) {
+      if (location.pathname !== LOGIN_PATH)
+        history.replaceState(null, "", LOGIN_PATH);
+      return;
+    }
+    if (isLoginPath()) {
+      const first = can("Dashboard")
+        ? 0
+        : (menus.flatMap((role) => role.items)[0]?.index ?? 0);
+      go(first);
+      return;
+    }
+    if (!can(modules[view])) {
+      const first = menus.flatMap((role) => role.items)[0]?.index;
+      if (first !== undefined) go(first);
+    }
+  }, [ready, current, view, user, data]);
+  if (!ready) return <PageSkeleton />;
   if (!current)
     return (
       <Login
@@ -353,11 +769,7 @@ export function App() {
           const profile = currentApiUser();
           setRemote(profile);
           go(0);
-          try {
-            await syncMasters();
-          } catch (err) {
-            tell(err.message);
-          }
+          notifySuccess("Signed in");
         }}
       />
     );
@@ -377,13 +789,147 @@ export function App() {
       </div>
     </>
   );
-  let open = (r) => show({ trade: r });
-  const addBeneficiary = (v, keep = false) =>
+  let open = async (r) => {
+    const fetching =
+      ((r?.type === "Forex buy" || r?.type === "Forex sell") && r.apiId) ||
+      (r?.type === "TT payment" &&
+        (r.apiId || view === 6 || view === 1 || view === 3)) ||
+      (isApiSession() && (view === 1 || view === 3));
+    if (fetching) setOpening(true);
+    let mapped = data;
+    if (isApiSession() && (view === 1 || view === 3 || view === 6) && r) {
+      try {
+        mapped = { ...data, ...(await loadTradeCatalogs(r.type)) };
+      } catch (err) {
+        notifyError(err.message);
+      }
+    }
+    if (
+      isApiSession() &&
+      (r?.type === "Forex buy" || r?.type === "Forex sell") &&
+      r.apiId
+    ) {
+      try {
+        const remote = await getFrontDesk(r.apiId, {
+          ...mapped,
+          Banks: mapped.Banks || listedBanks,
+        });
+        r = {
+          ...r,
+          ...remote,
+          id: r.id,
+          bank: r.bank || remote.bank,
+          usdRate: r.usdRate ?? remote.usdRate,
+        };
+      } catch (err) {
+        notifyError(err.message);
+      }
+    }
+    if (isApiSession() && r?.type === "TT payment") {
+      try {
+        if (r.apiId) {
+          const remote = await getTTPayment(r.apiId, mapped);
+          r = {
+            ...r,
+            ...remote,
+            id: r.id,
+            target: r.target,
+            sender: r.sender,
+            internalRate: r.internalRate,
+            company: r.company || remote.company,
+            beneficiary: r.beneficiary || remote.beneficiary,
+            destination: r.destination || remote.destination,
+            countryCode: r.countryCode || remote.countryCode,
+            recipientCountry: r.recipientCountry || remote.recipientCountry,
+            recipientBank: r.recipientBank || remote.recipientBank,
+            swift: r.swift || remote.swift,
+            accountEnd: r.accountEnd || remote.accountEnd,
+            firstBy: r.firstBy || remote.firstBy,
+            firstOn: r.firstOn || remote.firstOn,
+            approvedBy: r.approvedBy || remote.approvedBy,
+          };
+        }
+      } catch (err) {
+        notifyError(err.message);
+      }
+    }
+    if (fetching) setOpening(false);
+    show({ trade: r });
+  };
+  const addBeneficiary = async (v, keep = false) => {
+    const userId = current?.id || current?.userId || 0;
+    const saved = isApiSession() ? await saveBeneficiary(v, data, userId) : v;
     update(
-      { Beneficiaries: [v, ...data.Beneficiaries] },
+      { Beneficiaries: [saved, ...data.Beneficiaries] },
       "Beneficiary saved",
       keep,
     );
+    return saved;
+  };
+  const saveCompanyRecord = async (company, editing) => {
+    const userId = current?.id || current?.userId || 0;
+    const id = company.id || company.companyId || 0;
+    if (!isApiSession()) {
+      update(
+        {
+          Companies: editing
+            ? data.Companies.map((row) =>
+                row.id === id || row.Name === company.Name ? company : row,
+              )
+            : [company, ...data.Companies],
+        },
+        editing ? "Account updated" : "Account created",
+      );
+      return;
+    }
+    const saved = await saveCompany({ ...company, id }, data, userId);
+    const companies = editing
+      ? listedCompanies.map((row) =>
+          row.id === saved.id || row.Name === saved.Name ? saved : row,
+        )
+      : [saved, ...listedCompanies.filter((row) => row.id !== saved.id)];
+    setListedCompanies(companies);
+    update(
+      { Companies: companies },
+      editing
+        ? "Account updated"
+        : saved.Currencies?.length === 1
+          ? "Account created"
+          : (saved.Currencies?.length || 0) + " currency accounts created",
+    );
+  };
+  const saveLookupRecord = async (next, message, list) => {
+    const userId = current?.id || current?.userId || 0;
+    let rows = next;
+    let headers = data.Lookups || [];
+    if (isApiSession() && list) {
+      const saved = await saveLookupList(
+        list,
+        next.filter(
+          (row) => row.List?.toLowerCase() === list.toLowerCase(),
+        ),
+        data,
+        userId,
+      );
+      rows = [
+        ...next.filter(
+          (row) => row.List?.toLowerCase() !== list.toLowerCase(),
+        ),
+        ...saved.rows,
+      ];
+      headers = [
+        saved.header,
+        ...headers.filter(
+          (row) => row.code?.toLowerCase() !== list.toLowerCase(),
+        ),
+      ];
+    }
+    update(
+      { "Lists of values": markLookupRows(rows), Lookups: headers },
+      message,
+      true,
+    );
+  };
   const PaymentForm =
     modal?.trade?.type === "TT payment"
       ? TTPayment
@@ -401,30 +947,36 @@ export function App() {
       <nav>
         <Logo />
         <div className="navlist">
-          {Object.entries(groups).map(([title, ids]) => (
-            <React.Fragment key={title}>
-              <h4>{title}</h4>
-              {ids
-                .filter((i) => can(modules[i]))
-                .map((i) => {
-                  let Icon = icons[i];
+          {loading && !menus.length ? (
+            <div className="boot-nav" aria-hidden="true">
+              <span className="skeleton" />
+              <span className="skeleton short" />
+              <span className="skeleton" />
+            </div>
+          ) : (
+            menus.map((role) => (
+              <React.Fragment key={role.name}>
+                <h4>{role.name}</h4>
+                {role.items.map((item) => {
+                  let Icon = icons[item.index];
                   return (
                     <button
-                      title={prompt(data, modules[i])}
-                      key={i}
-                      className={view === i ? "active" : ""}
-                      onClick={() => go(i)}
+                      title={item.label}
+                      key={role.name + item.index}
+                      className={view === item.index ? "active" : ""}
+                      onClick={() => go(item.index)}
                     >
                       <Icon />
-                      <span>{prompt(data, modules[i])}</span>
-                      {i === 6 && pending.length > 0 && (
+                      <span>{item.label}</span>
+                      {item.index === 6 && pending.length > 0 && (
                         <em>{pending.length}</em>
                       )}
                     </button>
                   );
                 })}
-            </React.Fragment>
-          ))}
+              </React.Fragment>
+            ))
+          )}
         </div>
         <button className="profile" onClick={() => show("profile")}>
           {profile}
@@ -463,6 +1015,11 @@ export function App() {
           </button>
         </div>
         <div className="content">
+          {opening && (
+            <div className="page-busy">
+              <Spinner label="Loading record" />
+            </div>
+          )}
           {view !== 15 && (
             <header
               className={
@@ -551,18 +1108,54 @@ export function App() {
           ) : view === 15 ? (
             <Reports
               {...{ data, can, update, Modal, Field }}
+              userId={current?.id || current?.userId || 0}
               reportLabel={(title) => reportLabel(data, current, title)}
+              busy={loading}
             />
           ) : view === 2 ? (
-            <ForexDesk {...{ data, can, update, rows, open, go }} />
+            <ForexDesk
+              {...{ can, update, open, go }}
+              data={{
+                ...data,
+                Banks: isApiSession() ? listedBanks : data.Banks,
+              }}
+              rows={isApiSession() ? listedDesks : data.rows.filter(
+                (row) => row.type === "Forex buy" || row.type === "Forex sell",
+              )}
+              userId={current?.id || current?.userId || 0}
+              busy={loading}
+              refresh={async (saved) => {
+                const current = isApiSession()
+                  ? listedDesks
+                  : data.rows.filter(
+                      (row) =>
+                        row.type === "Forex buy" || row.type === "Forex sell",
+                    );
+                const desks = saved
+                  ? [
+                      saved,
+                      ...current.filter(
+                        (row) =>
+                          row.id !== saved.id &&
+                          (!saved.apiId || row.apiId !== saved.apiId),
+                      ),
+                    ]
+                  : current;
+                if (isApiSession()) setListedDesks(desks);
+                return desks;
+              }}
+            />
           ) : transactionViews.includes(view) ? (
             <>
-              {view === 0 && (
-                <div className="overview">
-                  <Volume rows={rows} data={data} />
-                  <Rates open={() => show("rates")} />
-                </div>
-              )}
+              {view === 0 &&
+                (loading ? (
+                  <CardSkeleton />
+                ) : (
+                  <div className="overview">
+                    <Volume rows={rows} data={data} />
+                    <Rates open={() => show("rates")} />
+                  </div>
+                ))}
               {(view === 3 || view === 6) && (
                 <section className="tt-guide">
                   <div>
@@ -583,25 +1176,77 @@ export function App() {
                 key={view}
                 view={view}
                 rows={rows}
+                data={data}
                 open={open}
                 go={go}
                 exportable={can(name, "Print")}
+                busy={loading}
               />
             </>
           ) : view === 10 ? (
-            <ChartOfAccounts {...{ data, can, update }} />
+            <ChartOfAccounts {...{ data, can, update }} busy={loading} />
           ) : view === 17 ? (
-            <ListsOfValues {...{ data, can, update }} />
+            <ListsOfValues
+              {...{ data, can, update }}
+              save={saveLookupRecord}
+              busy={loading}
+            />
           ) : view === 16 ? (
-            <RegisterForms {...{ data, can }} edit={openRecord} />
+            <RegisterForms {...{ data, can }} edit={openRecord} busy={loading} />
           ) : view === 8 ? (
-            <Companies data={data} can={can} edit={(row) => show({ row })} />
+            <Companies
+              data={{
+                ...data,
+                Companies: isApiSession() ? listedCompanies : data.Companies,
+              }}
+              can={can}
+              edit={async (row) => {
+                if (row?.id) {
+                  setOpening(true);
+                  try {
+                    const remote = await getCompany(row.id);
+                    row = {
+                      ...row,
+                      ...remote,
+                      id: remote.id || row.id,
+                      companyId: remote.companyId || row.companyId || row.id,
+                      Name: remote.Name || row.Name,
+                      Code: remote.Code || row.Code,
+                      Customer: remote.Customer || row.Customer,
+                      Mobile: remote.Mobile || row.Mobile,
+                      Address: remote.Address || row.Address,
+                      Country: remote.Country || row.Country,
+                      Email: remote.Email || row.Email,
+                      Type: remote.Type || row.Type,
+                      Currencies: remote.Currencies?.length
+                        ? remote.Currencies
+                        : row.Currencies || [],
+                    };
+                  } catch (err) {
+                    notifyError(err.message);
+                  } finally {
+                    setOpening(false);
+                  }
+                }
+                show({ row });
+              }}
+              busy={loading || opening}
+            />
           ) : (
             <>
               <Directory
                 key={view}
-                {...{ name, data, can, update }}
+                {...{ name, can, update }}
+                data={
+                  view === 7
+                    ? {
+                        ...data,
+                        Banks: isApiSession() ? listedBanks : data.Banks,
+                      }
+                    : data
+                }
                 edit={openRecord}
+                busy={loading}
               />
               {view === 7 && can("Transfers") && (
                 <div className="bank-history">
@@ -612,6 +1257,7 @@ export function App() {
                     open={open}
                     go={go}
                     exportable={can("Transfers", "Print")}
+                    busy={loading}
                   />
                 </div>
               )}
@@ -621,8 +1267,17 @@ export function App() {
       </main>
       {(modal?.company || (view === 8 && modal?.row)) && (
         <CompanyForm
-          {...{ Modal, Field, data, close, update }}
+          {...{ Modal, Field, close, update }}
+          data={
+            view === 8
+              ? {
+                  ...data,
+                  Companies: isApiSession() ? listedCompanies : data.Companies,
+                }
+              : data
+          }
           row={modal.row}
+          save={saveCompanyRecord}
         />
       )}
       {modal?.trade && (
@@ -631,17 +1286,96 @@ export function App() {
           proposedId={modal.trade.id || nextId(data.rows)}
           actor={current.Username}
           add={(v) => addBeneficiary(v, true)}
-          data={data}
+          data={
+            modal.trade.type === "Bank transfer" ||
+            modal.trade.type === "Forex buy" ||
+            modal.trade.type === "Forex sell"
+              ? {
+                  ...data,
+                  Banks: isApiSession() ? listedBanks : data.Banks,
+                }
+              : data
+          }
           record={modal.trade}
           can={can}
           close={close}
-          commit={(r) => {
+          commit={async (r) => {
             const id = r.id || nextId(data.rows);
+            const userId = current?.id || current?.userId || 0;
+            let saved =
+              isApiSession() && r.type === "TT payment"
+                ? await saveTTPayment({ ...r, id }, data)
+                : isApiSession() &&
+                    (r.type === "Forex buy" || r.type === "Forex sell")
+                  ? await saveFrontDesk({ ...r, id }, data)
+                  : { ...r, id };
+            let nextRows = [
+              saved,
+              ...data.rows.filter(
+                (o) =>
+                  o.id !== saved.id &&
+                  (!saved.apiId || o.apiId !== saved.apiId),
+              ),
+            ];
+            if (r.type === "Forex buy" || r.type === "Forex sell") {
+              const desks = [
+                saved,
+                ...listedDesks.filter(
+                  (row) =>
+                    row.id !== saved.id &&
+                    (!saved.apiId || row.apiId !== saved.apiId),
+                ),
+              ];
+              setListedDesks(desks);
+              nextRows = [
+                ...desks,
+                ...data.rows.filter(
+                  (row) =>
+                    row.type !== "Forex buy" && row.type !== "Forex sell",
+                ),
+              ];
+            }
+            if (
+              isApiSession() &&
+              ["Posted", "Approved", "Funding"].includes(saved.status)
+            ) {
+              const lines = journal({ ...data, rows: nextRows }).filter(
+                (line) => line.id === saved.id,
+              );
+              if (lines.length) {
+                const posted = await saveJournal(
+                  postedJournal(saved, lines),
+                  data,
+                  userId,
+                );
+                saved = { ...saved, journalId: posted.apiId };
+                nextRows[0] = saved;
+              }
+            }
             update(
-              { rows: [{ ...r, id }, ...data.rows.filter((o) => o.id !== id)] },
-              id +
+              {
+                rows: nextRows,
+                journals: saved.journalId
+                  ? [
+                      {
+                        apiId: saved.journalId,
+                        id: saved.id,
+                        date: saved.date,
+                        type: saved.type,
+                        note: saved.note,
+                        status: saved.status,
+                      },
+                      ...(data.journals || []).filter(
+                        (row) => row.apiId !== saved.journalId,
+                      ),
+                    ]
+                  : data.journals,
+              },
+              saved.id +
                 " · " +
-                (r.status === "Pending" ? "Submitted for approval" : r.status),
+                (saved.status === "Pending"
+                  ? "Submitted for approval"
+                  : saved.status),
             );
           }}
         />
@@ -649,24 +1383,40 @@ export function App() {
       {modal?.row && name === "Beneficiaries" ? (
         <Modal
           wide
-          title={modal.row.Name ? "Edit beneficiary" : "Add beneficiary"}
+          title={
+            modal.row.id || modal.row.Name ? "Edit beneficiary" : "Add beneficiary"
+          }
           close={close}
         >
           <BeneficiaryForm
             {...{ data, Field }}
-            record={modal.row.Name ? modal.row : undefined}
-            save={(v) =>
-              modal.row.Name
-                ? update(
+            record={modal.row.id || modal.row.Name ? modal.row : undefined}
+            save={async (v) => {
+              if (!(modal.row.id || modal.row.Name)) return addBeneficiary(v);
+              const userId = current?.id || current?.userId || 0;
+              const saved = isApiSession()
+                ? await saveBeneficiary(
                     {
-                      Beneficiaries: data.Beneficiaries.map((b) =>
-                        b === modal.row ? v : b,
-                      ),
+                      ...v,
+                      id: modal.row.id || v.id,
+                      beneficiaryId: modal.row.id || v.id,
+                      companyId: modal.row.companyId || v.companyId,
                     },
-                    "Beneficiary updated",
+                    data,
+                    userId,
                   )
-                : addBeneficiary(v)
-            }
+                : v;
+              update(
+                {
+                  Beneficiaries: data.Beneficiaries.map((b) =>
+                    b === modal.row || (modal.row.id && b.id === modal.row.id)
+                      ? { ...b, ...saved }
+                      : b,
+                  ),
+                },
+                "Beneficiary updated",
+              );
+            }}
           />
         </Modal>
       ) : (
@@ -678,21 +1428,19 @@ export function App() {
             close,
             row: modal.row,
             readOnly: !!modal.row.locked || !can(name, "Edit"),
-            save: (v) =>
-              name === "Users"
-                ? saveMaster(v)
-                : update(
-                    {
-                      [name]: data[name].includes(modal.row)
-                        ? data[name].map((o) => (o === modal.row ? v : o))
-                        : [v, ...data[name]],
-                    },
-                    "Role " + v.Name + " saved",
-                  ),
+            save: (v) => (name === "Users" ? saveMaster(v) : saveRoleMaster(v)),
           })
         ) : (
           <Editor
-            {...{ name, data, close }}
+            {...{ name, close }}
+            data={
+              name === "Banks"
+                ? {
+                    ...data,
+                    Banks: isApiSession() ? listedBanks : data.Banks,
+                  }
+                : data
+            }
             row={modal.row}
             save={(v) => saveMaster(v)}
           />
@@ -746,6 +1494,8 @@ export function App() {
                   await signOut();
                   setRemote(null);
                   login("");
+                  history.replaceState(null, "", LOGIN_PATH);
+                  notifySuccess("Signed out");
                 }}
               >
                 <LogOut />
@@ -801,12 +1551,6 @@ export function App() {
             </>
           )}
         </Modal>
-      )}
-      {toast && (
-        <div className="toast" role="status">
-          <Check />
-          {toast}
-        </div>
       )}
     </div>
   );

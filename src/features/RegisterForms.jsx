@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Download, ArrowUp, ArrowDown, Pencil } from "lucide-react";
 import { applications } from "../demo/data.js";
-import { Pager, usePages, status } from "../components/Form.jsx";
+import { Pager, status, usePages } from "../components/Form.jsx";
+import { TableBusy } from "../components/Loaders.jsx";
 import { csv } from "../documents/csv.js";
 
 const columns = [
@@ -15,15 +16,15 @@ const columns = [
 ];
 
 // Form & report register: every column has a filter, as on the legacy screen.
-export function RegisterForms({ data, can, edit }) {
+export function RegisterForms({ data, can, edit, busy }) {
   const [f, setF] = useState({}),
     [desc, sort] = useState(false);
-  const set = (k, v) => setF({ ...f, [k]: v });
   const has = (x, k) =>
     String(x[k] || "")
       .toLowerCase()
       .includes((f[k] || "").trim().toLowerCase());
-  const list = (data["Registered forms"] || [])
+  const source = data["Registered forms"] || [];
+  const filtered = source
     .filter(
       (x) =>
         has(x, "Prompt") &&
@@ -39,7 +40,11 @@ export function RegisterForms({ data, can, edit }) {
         (desc ? -1 : 1) *
         (a.Prompt || a.Name).localeCompare(b.Prompt || b.Name),
     );
-  const { rows, pager } = usePages(list, 25);
+  const { rows: list, pager, reset } = usePages(filtered);
+  const set = (k, v) => {
+    setF({ ...f, [k]: v });
+    reset();
+  };
   const yesNo = (k, label) => (
     <div className="seg" role="group" aria-label={label + " filter"}>
       {["", "Yes", "No"].map((v) => (
@@ -79,23 +84,21 @@ export function RegisterForms({ data, can, edit }) {
     <section className="register">
       <header>
         <small>
-          {list.length} of {data["Registered forms"]?.length || 0} forms and
-          reports
+          {busy
+            ? "Loading…"
+            : filtered.length +
+              " of " +
+              (data["Registered forms"]?.length || 0) +
+              " forms and reports"}
         </small>
         <div className="flex">
-          {Object.values(f).some(Boolean) && (
-            <button type="button" className="outline" onClick={() => setF({})}>
-              Clear filters
-            </button>
-          )}
-          {can("Registered forms", "Export") && (
+          {can("Registered forms", "Print") && (
             <button
-              type="button"
               className="outline"
               onClick={() =>
                 csv("Form-and-report-register", [
                   columns.map(([, label]) => label),
-                  ...list.map((x) =>
+                  ...filtered.map((x) =>
                     columns.map(([k]) =>
                       k === "Linked" ? x.Linked || "No" : x[k] || "",
                     ),
@@ -145,9 +148,13 @@ export function RegisterForms({ data, can, edit }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((x) => (
+            {busy ? (
+              <TableBusy columns={8} />
+            ) : (
+            <>
+            {list.map((x) => (
               <tr
-                key={x.Type + x.Name}
+                key={x.id || x.Type + x.Name}
                 className={x.Status === "Inactive" ? "off" : ""}
               >
                 <td className="act">
@@ -179,6 +186,8 @@ export function RegisterForms({ data, can, edit }) {
                   No forms or reports match the filters.
                 </td>
               </tr>
+            )}
+            </>
             )}
           </tbody>
         </table>

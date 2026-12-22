@@ -1,4 +1,5 @@
 import { Req } from "../components/Form.jsx";
+import { toastOnFail } from "../components/notify.js";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { ArrowLeft, Search, Landmark, Check } from "lucide-react";
 import { codes } from "../demo/data.js";
@@ -59,7 +60,8 @@ export function BeneficiaryForm({
   );
   const [query, search] = useState(record?.SWIFT || ""),
     [rows, load] = useState([]),
-    [err, warn] = useState("");
+    [err, setError] = useState(""),
+    warn = toastOnFail(setError);
   const [open, toggle] = useState(false),
     [page, move] = useState(0),
     [active, highlight] = useState(-1);
@@ -137,7 +139,7 @@ export function BeneficiaryForm({
       />
     );
   }
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     if (!source) return warn("Choose a bank from the search results.");
     const values = Object.fromEntries(
@@ -168,6 +170,7 @@ export function BeneficiaryForm({
       data.Beneficiaries.some(
         (b) =>
           b !== record &&
+          !(record?.id && b.id === record.id) &&
           b.Company === values.Company &&
           (b.Name.toLowerCase() === values.Name.toLowerCase() ||
             (canonical(b.SWIFT) === canonical(values.SWIFT) &&
@@ -177,7 +180,11 @@ export function BeneficiaryForm({
       return warn(
         "This client already has a beneficiary with that name or bank account.",
       );
-    save(values);
+    try {
+      await save(values);
+    } catch (err) {
+      warn(err.message);
+    }
   }
   const visible = open && q.length >= 3;
   return (

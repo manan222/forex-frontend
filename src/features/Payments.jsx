@@ -1,5 +1,5 @@
 import { lov } from "../domain/lists.js";
-import { Req } from "../components/Form.jsx";
+import { Pager, Req, usePages } from "../components/Form.jsx";
 import React, { useState } from "react";
 import {
   Plus,
@@ -22,6 +22,7 @@ import {
 } from "../domain/tt.js";
 import { countries } from "../services/banks.js";
 import { Letterhead, DocumentTotals } from "../documents/Letterhead.jsx";
+import { notifySuccess, toastOnFail } from "../components/notify.js";
 
 const preferred = ["UGX", "USD", "AED", "EUR", "GBP"];
 const sendCurrencies = [
@@ -125,7 +126,11 @@ export function TTPayment({
   const [review, setReview] = useState(null),
     [busy, setBusy] = useState(false);
   const [adding, toggle] = useState(false),
-    [error, warn] = useState("");
+    [error, setError] = useState(""),
+    warn = toastOnFail(setError);
+  const postings =
+    r.status === "Approved" && r.ttVersion === 2 ? ttEntries(r) : [];
+  const { rows: postingPage, pager: postingPager } = usePages(postings);
   const edit = !r.id || (r.status === "Draft" && can("Payments", "Edit"));
   const first = r.status === "Pending",
     second = r.status === "Funding",
@@ -223,12 +228,12 @@ export function TTPayment({
         <small>Only shown to staff. Excluded from customer copies.</small>
       </div>
     );
-  function act(e) {
+  async function act(e) {
     e.preventDefault();
     const action = e.nativeEvent.submitter?.value;
     try {
       if (action === "authorise" && auth && (first || second))
-        return commit(authorise(record, r, data, actor));
+        return await commit(authorise(record, r, data, actor));
       if (
         !edit ||
         !["Draft", "Pending"].includes(action) ||
@@ -253,7 +258,7 @@ export function TTPayment({
         ttVersion: 2,
         bank: undefined,
       };
-      if (action === "Draft") return commit(instruction);
+      if (action === "Draft") return await commit(instruction);
       warn("");
       setReview({ ...instruction, id: proposedId });
     } catch (err) {
@@ -274,11 +279,12 @@ export function TTPayment({
       let download;
       try {
         download = await prepareSubmission(review);
-        commit(review);
-      } catch {
+        await commit(review);
+      } catch (err) {
         setBusy(false);
         warn(
-          "Submission failed. Check your connection and browser storage, then try again.",
+          err.message ||
+            "Submission failed. Check your connection and browser storage, then try again.",
         );
         return;
       }
@@ -317,8 +323,8 @@ export function TTPayment({
           destination={r.destination}
           receiving={r.currency}
           back={() => toggle(false)}
-          save={(v) => {
-            add(v);
+          save={async (v) => {
+            await add(v);
             set({ ...r, beneficiary: v.Name });
             toggle(false);
           }}
@@ -570,7 +576,7 @@ export function TTPayment({
                       </tr>
                     </thead>
                     <tbody>
-                      {ttEntries(r).map((l, i) => (
+                      {postingPage.map((l, i) => (
                         <tr key={i}>
                           <td>{l.stage}</td>
                           <td>{l.actor}</td>
@@ -582,6 +588,7 @@ export function TTPayment({
                     </tbody>
                   </table>
                 </div>
+                <Pager {...postingPager} label="posting lines" />
               </details>
             )}
           </>
@@ -593,10 +600,14 @@ export function TTPayment({
             can("Payments", "Cancel") && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   if ((data.Calendar[r.date.slice(0, 7)] || "Open") !== "Open")
                     return warn("This accounting period is not open.");
-                  commit({ ...record, status: "Cancelled" });
+                  try {
+                    await commit({ ...record, status: "Cancelled" });
+                  } catch (err) {
+                    warn(err.message);
+                  }
                 }}
               >
                 Cancel transaction
@@ -629,6 +640,7 @@ export function TTPayment({
                   setBusy(true);
                   try {
                     (await prepareSubmission(record))();
+                    notifySuccess("Submission PDF downloaded");
                   } catch {
                     warn(
                       "Could not download the submission PDF. Please try again.",
@@ -656,6 +668,7 @@ export function TTPayment({
                     const { downloadReceipt } =
                       await import("../documents/documentPDF.js");
                     await downloadReceipt(r);
+                    notifySuccess("Confirmation PDF downloaded");
                   } catch {
                     warn("Unable to generate the confirmation.");
                   }

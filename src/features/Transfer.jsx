@@ -1,4 +1,6 @@
 import React, { useMemo, useState, useRef, useLayoutEffect } from "react";
+import { Pager, usePages } from "../components/Form.jsx";
+import { toastOnFail } from "../components/notify.js";
 import { Plus, Trash2 } from "lucide-react";
 import { accountLabel, dateKey, fmt } from "../demo/data.js";
 import { journal, balances } from "../domain/ledger.js";
@@ -143,6 +145,8 @@ export default function Transfer({
 }) {
   const bank = record.type === "Bank transfer";
   const posted = !!record.id && record.status !== "Draft";
+  const [saveError, setSaveError] = useState(""),
+    warn = toastOnFail(setSaveError);
   const [v, set] = useState(() => {
     const initial = record.id
       ? record
@@ -199,6 +203,9 @@ export default function Transfer({
     }
   }
   const preview = bank && (posted ? record : draft);
+  const journalLines = preview ? transferEntries(preview) : [];
+  const { rows: journalPage, pager: journalPager } = usePages(journalLines);
+  const journalStart = (journalPager.page - 1) * journalPager.size;
   function opening(lines, index, sign) {
     const l = lines[index];
     const matches = (s) => s.account === l.account && s.currency === l.currency;
@@ -413,7 +420,7 @@ export default function Transfer({
             advance(e.target);
           }
         }}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           if (posted || message) return;
           const r = prepare();
@@ -422,7 +429,11 @@ export default function Transfer({
             lines.forEach((line, i) => {
               line.opening = opening(lines, i, lines === sides.debits ? 1 : -1);
             });
-          commit({ ...r, id: record.id, actor });
+          try {
+            await commit({ ...r, id: record.id, actor });
+          } catch (err) {
+            warn(err.message);
+          }
         }}
       >
         <div className="transfer-meta">
@@ -492,7 +503,9 @@ export default function Transfer({
                 </tr>
               </thead>
               <tbody>
-                {transferEntries(preview).map((line, i) => (
+                {journalPage.map((line, j) => {
+                  const i = journalStart + j;
+                  return (
                   <tr key={line.account}>
                     <td>
                       {[preview.debit.code, preview.credit.code][i] || "—"}
@@ -504,11 +517,13 @@ export default function Transfer({
                     <td>{line.usd > 0 ? fmt(line.usd / 100) : "—"}</td>
                     <td>{line.usd < 0 ? fmt(-line.usd / 100) : "—"}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
+        {preview && <Pager {...journalPager} label="journal entries" />}
         <div className="transfer-summary" aria-live="polite">
           <div>
             <small>Debit · USD</small>
@@ -530,7 +545,9 @@ export default function Transfer({
             <small>Posted by {record.actor}</small>
           ) : (
             <>
-              <small>{message || "Balanced in USD · Ready to post"}</small>
+              <small>
+                {saveError || message || "Balanced in USD · Ready to post"}
+              </small>
               <button className="outline" type="button" onClick={close}>
                 Cancel
               </button>
@@ -539,9 +556,18 @@ export default function Transfer({
                   type="button"
                   className="outline"
                   disabled={!draft}
-                  onClick={() =>
-                    commit({ ...draft, id: record.id, actor, status: "Draft" })
-                  }
+                  onClick={async () => {
+                    try {
+                      await commit({
+                        ...draft,
+                        id: record.id,
+                        actor,
+                        status: "Draft",
+                      });
+                    } catch (err) {
+                      warn(err.message);
+                    }
+                  }}
                 >
                   Save draft
                 </button>

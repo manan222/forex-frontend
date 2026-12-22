@@ -21,6 +21,7 @@ export const formApiNames = {
   Users: "Users",
   Roles: "Roles",
   "Registered forms": "RegisterForm",
+  Reports: "Reports",
 };
 
 const formUiNames = Object.fromEntries(
@@ -54,6 +55,10 @@ export function asApiTime(value) {
   const time = asTime(value);
   return time ? time + ":00" : null;
 }
+export function asApiDateTime(value) {
+  const date = asDate(value);
+  return date ? date + "T00:00:00" : null;
+}
 
 const active = (value) =>
   value === false || value === "Inactive" || value === "0" ? "Inactive" : "Active";
@@ -61,17 +66,37 @@ const active = (value) =>
 const userActive = (value) =>
   value === true || value === "Inactive" || value === "1" ? "Inactive" : "Active";
 
+export function mapLoginRole(line = {}) {
+  const functions = line.functions || line.Functions || line.roleFunctions || [];
+  const reports = line.reports || line.Reports || [];
+  return {
+    Role: line.roleName || line.Role || line.name || line.application || "",
+    Status:
+      line.status === "Revoked" || line.status === false ? "Revoked" : "Active",
+    Assigned: asDate(line.creationDate) || "",
+    roleId: line.roleId || line.id,
+    lineId: line.lineId,
+    application: line.application || "",
+    Functions: functions
+      .map((row) => {
+        const mapped = row.Form ? row : mapRoleFunction(row);
+        if (!mapped.Rights?.length && row.vw !== false)
+          mapped.Rights = ["View"];
+        return mapped;
+      })
+      .filter((row) => row.Form || row.functionName),
+    Reports: reports
+      .map((row) => (row.Report ? row : mapRoleReport(row)))
+      .filter((row) => row.Report),
+  };
+}
+
 export function mapUser(raw = {}) {
   const start = asTime(raw.loginStartTime);
   const end = asTime(raw.loginEndTime);
-  const roles = (raw.appUserLine || raw.roles || []).map((line) => ({
-    Role: line.roleName || line.Role || line.application || "",
-    Status: line.status === "Revoked" ? "Revoked" : "Active",
-    Assigned: asDate(line.creationDate) || "",
-    roleId: line.roleId,
-    lineId: line.lineId,
-    application: line.application,
-  }));
+  const roles = (raw.roles || raw.Roles || raw.appUserLine || []).map(
+    mapLoginRole,
+  );
   return {
     id: raw.id,
     Username: raw.userName || raw.username || "",
@@ -180,7 +205,7 @@ export function mapBank(raw = {}) {
   const display =
     raw.displayReport === "No" || raw.displayReport === false ? "No" : "Yes";
   return {
-    id: raw.id || raw.accountId,
+    id: raw.id || raw.bankId || 0,
     Name: raw.bankName || "",
     "Short name": raw.bankShortName || raw.bankName || "",
     Currency: raw.currency || "USD",
@@ -193,11 +218,15 @@ export function mapBank(raw = {}) {
     "Operating unit": raw.operatingUnit || "Head office",
     "Bank code": raw.bankShortName || raw.accountNumber || raw.bankName || "",
     "GL code": raw.accountId ? String(raw.accountId) : "0000",
-    "Opening date": asDate(raw.openingDate) || "",
-    "Opening balance": raw.openingBalance ?? 0,
-    usdRate: raw.usdRate || (raw.currency === "USD" ? 1 : ""),
     accountId: raw.accountId || 0,
     userId: raw.userId || 0,
+    ...(raw.openingDate ? { "Opening date": asDate(raw.openingDate) } : {}),
+    ...(raw.openingBalance !== undefined
+      ? { "Opening balance": raw.openingBalance }
+      : {}),
+    ...(raw.usdRate || raw.currency === "USD"
+      ? { usdRate: raw.usdRate || 1 }
+      : {}),
   };
 }
 
@@ -234,7 +263,7 @@ export function mapForm(raw = {}) {
       : formApplication[Name] || "Management",
     Linked: raw.rptLinkedFrm ? "Yes" : "No",
     Status: active(raw.status),
-    userId: raw.userId || 0,
+    userId: raw.userId || raw.createdBy || 0,
   };
 }
 
@@ -252,6 +281,503 @@ export function formPayload(form, userId) {
   };
 }
 
+// POST RegisterForm/Create body. New forms always send id 0.
+export function createFormPayload(form, userId) {
+  return { ...formPayload(form, userId), id: 0 };
+}
+
+// PUT RegisterForm/UpdateById/${id} body.
+export function updateFormPayload(form, userId) {
+  const id = form.id || 0;
+  return { ...formPayload(form, userId), id };
+}
+
+const functionRights = [
+  ["vw", "View"],
+  ["cr", "Create"],
+  ["ed", "Edit"],
+  ["print", "Print"],
+  ["post", "Post"],
+  ["cancel", "Cancel"],
+  ["approval", "Approve"],
+];
+
+export function mapRoleFunction(raw = {}) {
+  const Form = uiFormName(raw.functionName || raw.description || "");
+  return {
+    id: raw.id,
+    Form,
+    Rights: functionRights.filter(([key]) => raw[key]).map(([, right]) => right),
+    Status: raw.status === false ? "Inactive" : "Active",
+    formId: raw.formId || 0,
+    operatingUnit: raw.operatingUnit || "",
+    description: raw.description || Form,
+    functionName: raw.functionName || apiFormName(Form),
+  };
+}
+
+export function mapRoleReport(raw = {}) {
+  return {
+    id: raw.id,
+    Report: raw.reportName || "",
+    Display: raw.displayName || "",
+    Status: raw.status === false ? "Inactive" : "Active",
+    formId: raw.formId || 0,
+    operatingUnit: raw.operatingUnit || "",
+  };
+}
+
+export function mapRole(raw = {}, functions, reports) {
+  const header = raw.role || raw;
+  const fns = functions || raw.functions || header.functions || [];
+  const rpts = reports || raw.reports || header.reports || [];
+  return {
+    id: header.roleId || header.id,
+    Name: header.roleName || header.name || "",
+    Application: header.application || "",
+    Description: header.description || "",
+    From: asDate(header.dateFrom),
+    Until: asDate(header.dateTo),
+    Forms: fns
+      .map((row) => (row.Form ? row : mapRoleFunction(row)))
+      .filter((row) => row.Form),
+    Reports: rpts
+      .map((row) => (row.Report ? row : mapRoleReport(row)))
+      .filter((row) => row.Report),
+    userId: header.userId || header.createdBy || 0,
+  };
+}
+
+function registeredForm(data, Type, Name) {
+  return (data?.["Registered forms"] || []).find(
+    (row) => row.Type === Type && row.Name === Name,
+  );
+}
+
+export function roleFunctionPayload(row, data) {
+  const form = registeredForm(data, "Form", row.Form);
+  const rights = row.Rights || [];
+  return {
+    id: row.id || 0,
+    operatingUnit: row.operatingUnit || "DF",
+    functionName: row.functionName || apiFormName(row.Form),
+    formId: row.formId || form?.id || 0,
+    description: row.description || form?.Prompt || row.Form,
+    vw: rights.includes("View"),
+    cr: rights.includes("Create"),
+    ed: rights.includes("Edit"),
+    post: rights.includes("Post"),
+    print: rights.includes("Print"),
+    cancel: rights.includes("Cancel"),
+    approval: rights.includes("Approve"),
+    status: row.Status !== "Inactive",
+  };
+}
+
+export function roleReportPayload(row, data) {
+  const form = registeredForm(data, "Report", row.Report);
+  return {
+    id: row.id || 0,
+    formId: row.formId || form?.id || 0,
+    operatingUnit: row.operatingUnit || "DF",
+    reportName: row.Report,
+    displayName: row.Display || "",
+    status: row.Status !== "Inactive",
+  };
+}
+
+export function rolePayload(role, data, userId) {
+  return {
+    roleId: role.id || 0,
+    roleName: role.Name,
+    description: role.Description || "",
+    application: role.Application,
+    dateFrom: asApiDateTime(role.From) || asApiDateTime(new Date().toISOString()),
+    dateTo: asApiDateTime(role.Until),
+    userId: userId || role.userId || 0,
+    functions: (role.Forms || [])
+      .filter((row) => row.Form)
+      .map((row) => roleFunctionPayload(row, data)),
+    reports: (role.Reports || [])
+      .filter((row) => row.Report)
+      .map((row) => roleReportPayload(row, data)),
+  };
+}
+
+export function createRolePayload(role, data, userId) {
+  const body = rolePayload({ ...role, id: 0 }, data, userId);
+  return {
+    ...body,
+    roleId: 0,
+    functions: body.functions.map((row) => ({ ...row, id: 0 })),
+    reports: body.reports.map((row) => ({ ...row, id: 0 })),
+  };
+}
+
+export function updateRolePayload(role, data, userId) {
+  const id = role.id || 0;
+  return { ...rolePayload({ ...role, id }, data, userId), roleId: id };
+}
+
+export function mergeRoles(local, remote) {
+  const next = [];
+  const seen = new Set();
+  for (const role of remote) {
+    const match = local.find(
+      (row) =>
+        (role.id && row.id === role.id) ||
+        row.Name?.toLowerCase() === role.Name.toLowerCase(),
+    );
+    next.push({
+      ...match,
+      ...role,
+      Forms: role.Forms?.length ? role.Forms : match?.Forms || [],
+      Reports: role.Reports?.length ? role.Reports : match?.Reports || [],
+      detailed: role.detailed || match?.detailed,
+      locked: match?.locked,
+    });
+    seen.add(role.Name.toLowerCase());
+  }
+  for (const role of local)
+    if (!seen.has(role.Name.toLowerCase())) next.push(role);
+  return next;
+}
+
+function named(list, id, key = "id") {
+  return (list || []).find((row) => row[key] && row[key] === id);
+}
+
+export function mapTTPayment(raw = {}, data = {}) {
+  const company = named(data.Companies, raw.companyId);
+  const beneficiary = named(data.Beneficiaries, raw.beneficiaryId);
+  const bank = named(data.Banks, raw.fundingBank);
+  return {
+    type: "TT payment",
+    apiId: raw.id,
+    id: raw.docNum || raw.transNum || (raw.id ? "TT-" + raw.id : ""),
+    date: asDate(raw.transDate),
+    mode: raw.paymentMode || "",
+    companyId: raw.companyId || 0,
+    company: company?.Name || raw.company || "",
+    beneficiaryId: raw.beneficiaryId || 0,
+    beneficiary: beneficiary?.Name || raw.beneficiary || "",
+    recipientCountry: raw.receivingCountry || "",
+    destination: raw.receivingCountry || "",
+    currency: raw.receivingCurrency || "",
+    amount: raw.receivingAmount ?? "",
+    rate: raw.exchangeRate ?? "",
+    defaultRate: raw.defaultExchangeRate ?? "",
+    fee: raw.swiftCharges ?? "",
+    invoice: raw.invoiceRef || "",
+    approvedOn: asDate(raw.approvalDate) || "",
+    bankId: raw.fundingBank || 0,
+    bank: bank?.Name || "",
+    bankRate: raw.bankRate ?? "",
+    bankFee: raw.bankSwiftCharges ?? "",
+    status: raw.status || "Draft",
+    operatingUnit: raw.operatingUnit || "",
+    ttVersion: 2,
+    target: company?.Currencies?.[0]?.currency || "UGX",
+  };
+}
+
+export function ttPaymentPayload(record, data = {}) {
+  const company = (data.Companies || []).find((row) => row.Name === record.company);
+  const beneficiary = (data.Beneficiaries || []).find(
+    (row) => row.Name === record.beneficiary && row.Company === record.company,
+  );
+  const bank = (data.Banks || []).find((row) => row.Name === record.bank);
+  return {
+    id: record.apiId || 0,
+    docNum: String(record.id || ""),
+    transNum: String(record.id || ""),
+    transDate: asApiDate(record.date) || asDate(record.date),
+    paymentMode: record.mode || "",
+    companyId: record.companyId || company?.id || 0,
+    receivingCountry: record.recipientCountry || record.destination || "",
+    receivingCurrency: record.currency || "",
+    receivingAmount: Number(record.amount) || 0,
+    exchangeRate: Number(record.rate) || 0,
+    defaultExchangeRate: Number(record.defaultRate || record.rate) || 0,
+    swiftCharges: Number(record.fee) || 0,
+    beneficiaryId: record.beneficiaryId || beneficiary?.id || 0,
+    invoiceRef: record.invoice || "",
+    approvalDate: record.approvedOn ? asApiDateTime(record.approvedOn) : null,
+    fundingBank: record.bankId || bank?.id || 0,
+    bankRate: Number(record.bankRate) || 0,
+    bankSwiftCharges: Number(record.bankFee) || 0,
+    status: record.status || "Draft",
+    operatingUnit: record.operatingUnit || "DF",
+  };
+}
+
+export function createTTPaymentPayload(record, data) {
+  return { ...ttPaymentPayload(record, data), id: 0 };
+}
+
+export function updateTTPaymentPayload(record, data) {
+  const id = record.apiId || 0;
+  return { ...ttPaymentPayload(record, data), id };
+}
+
+export function mergeTTPayments(localRows, remote, data = {}) {
+  const others = (localRows || []).filter((row) => row.type !== "TT payment");
+  const local = (localRows || []).filter((row) => row.type === "TT payment");
+  const next = [];
+  const seen = new Set();
+  for (const payment of remote) {
+    const mapped = payment.type ? payment : mapTTPayment(payment, data);
+    const match = local.find(
+      (row) =>
+        (mapped.apiId && row.apiId === mapped.apiId) ||
+        (mapped.id && row.id === mapped.id),
+    );
+    next.push({
+      ...match,
+      ...mapped,
+      id: match?.id || mapped.id,
+      company: mapped.company || match?.company || "",
+      beneficiary: mapped.beneficiary || match?.beneficiary || "",
+      target: match?.target || mapped.target || "UGX",
+      sender: match?.sender || mapped.sender,
+      internalRate: match?.internalRate ?? mapped.internalRate,
+      recipientBank: match?.recipientBank || mapped.recipientBank,
+      swift: match?.swift || mapped.swift,
+      accountEnd: match?.accountEnd || mapped.accountEnd,
+    });
+    seen.add(mapped.apiId || mapped.id);
+  }
+  for (const row of local)
+    if (!row.apiId && !seen.has(row.id)) next.push(row);
+  return [...next, ...others];
+}
+
+const deskType = (value) =>
+  /sell/i.test(value || "") ? "Forex sell" : "Forex buy";
+
+export function mapFrontDesk(raw = {}, data = {}) {
+  const bank =
+    named(data.Banks, raw.fBankID) ||
+    named(data.Banks, raw.sBankID) ||
+    {};
+  const posted = raw.isPosted === true || raw.status === "Posted";
+  return {
+    type: deskType(raw.transType),
+    apiId: raw.id,
+    id: raw.docNum || raw.transNum || (raw.id ? "FD-" + raw.id : ""),
+    date: asDate(raw.transDate),
+    bank: bank.Name || raw.bank || "",
+    bankId: raw.fBankID || raw.sBankID || 0,
+    currency: raw.fCurrency || "",
+    target: raw.sCurrency || "UGX",
+    amount: raw.fAmount ?? "",
+    settlement: raw.sAmount ?? "",
+    rate: raw.exRate ?? "",
+    usdRate: raw.defExRate ?? "",
+    fee: 0,
+    note: raw.remarks || "",
+    status: raw.status || (posted ? "Posted" : "Draft"),
+    operatingUnit: raw.operatingUnit || "",
+  };
+}
+
+export function frontDeskPayload(record, data = {}) {
+  const bank = (data.Banks || []).find((row) => row.Name === record.bank);
+  const amount = Number(record.amount) || 0;
+  const rate = Number(record.rate) || 0;
+  return {
+    id: record.apiId || 0,
+    docNum: String(record.id || ""),
+    transNum: String(record.id || ""),
+    transDate: asApiDate(record.date) || asDate(record.date),
+    transType: record.type || "Forex buy",
+    remarks: record.note || "",
+    fAmount: amount,
+    sAmount: Number(record.settlement) || amount * rate,
+    fCurrency: record.currency || "",
+    sCurrency: record.target || "UGX",
+    exRate: rate,
+    defExRate: Number(record.usdRate) || 0,
+    sBankID: record.bankId || bank?.id || 0,
+    fBankID: record.bankId || bank?.id || 0,
+    isPosted: record.status === "Posted",
+    status: record.status || "Draft",
+    operatingUnit: record.operatingUnit || "DF",
+  };
+}
+
+export function createFrontDeskPayload(record, data) {
+  return { ...frontDeskPayload(record, data), id: 0 };
+}
+
+export function updateFrontDeskPayload(record, data) {
+  return { ...frontDeskPayload(record, data), id: record.apiId || 0 };
+}
+
+export function mergeFrontDesks(localRows, remote, data = {}) {
+  const desk = (row) => row.type === "Forex buy" || row.type === "Forex sell";
+  const others = (localRows || []).filter((row) => !desk(row));
+  const local = (localRows || []).filter(desk);
+  const next = [];
+  for (const row of remote) {
+    const mapped = row.type ? row : mapFrontDesk(row, data);
+    const match = local.find(
+      (item) =>
+        (mapped.apiId && item.apiId === mapped.apiId) ||
+        (mapped.id && item.id === mapped.id),
+    );
+    next.push({
+      ...match,
+      ...mapped,
+      id: match?.id || mapped.id,
+      bank: mapped.bank || match?.bank || "",
+    });
+  }
+  return [...next, ...others];
+}
+
+function accountIdOf(account, data = {}) {
+  const text = String(account || "");
+  const code = text.split(" · ")[0];
+  const chart = (data["Chart of accounts"] || []).find(
+    (row) => row.Code === code || text.endsWith(row.Name),
+  );
+  if (chart?.id) return chart.id;
+  const bank = (data.Banks || []).find(
+    (row) =>
+      text.includes(row.Name) ||
+      (row.accountId && text.includes(String(row.accountId))),
+  );
+  if (bank?.accountId) return bank.accountId;
+  const digits = Number(code.replace(/\D/g, ""));
+  return Number.isSafeInteger(digits) ? digits : 0;
+}
+
+function accountNameOf(accountId, data = {}) {
+  const chart = (data["Chart of accounts"] || []).find(
+    (row) => row.id === accountId,
+  );
+  if (chart) return chart.Code + " · " + chart.Name;
+  const bank = (data.Banks || []).find((row) => row.accountId === accountId);
+  if (bank) return (bank.Use === "Desk" ? "Desk · " : "Bank · ") + bank.Name;
+  return accountId ? "Account " + accountId : "";
+}
+
+export function mapJournalLine(raw = {}, data = {}) {
+  const debit = Number(raw.debit) || 0;
+  const credit = Number(raw.credit) || 0;
+  const units = Math.round((debit - credit) * 100);
+  const rate = Number(raw.exchangeRate) || 1;
+  const currency = raw.currency || "USD";
+  return {
+    lineId: raw.lineId || raw.id || 0,
+    accountId: raw.accountId || 0,
+    account: accountNameOf(raw.accountId, data),
+    currency,
+    rate: currency === "USD" ? 1 : rate,
+    debit,
+    credit,
+    units,
+    usd: Math.round(units / (currency === "USD" ? 1 : rate || 1)),
+    operatingUnit: raw.operatingUnit || "",
+  };
+}
+
+export function journalLinePayload(line, data = {}) {
+  const units = Number(line.units);
+  const amount = Number.isFinite(units)
+    ? Math.abs(units) / 100
+    : Number(line.amount) || 0;
+  const debit = line.debit ?? (units > 0 || line.side === "debit" ? amount : 0);
+  const credit =
+    line.credit ?? (units < 0 || line.side === "credit" ? amount : 0);
+  return {
+    lineId: line.lineId || 0,
+    accountId: line.accountId || accountIdOf(line.account, data),
+    currency: line.currency || "USD",
+    exchangeRate: Number(line.rate || line.exchangeRate) || 1,
+    debit: Number(debit) || 0,
+    credit: Number(credit) || 0,
+    operatingUnit: line.operatingUnit || "DF",
+  };
+}
+
+export function mapJournal(raw = {}, data = {}) {
+  const lines = (raw.lines || []).map((line) => mapJournalLine(line, data));
+  return {
+    apiId: raw.id,
+    id: raw.id ? "JV-" + String(raw.id).padStart(5, "0") : "",
+    type: raw.transType || "Voucher",
+    date: asDate(raw.transDate),
+    note: raw.narration || "",
+    status: raw.status || "Posted",
+    operatingUnit: raw.operatingUnit || "",
+    userId: raw.userId || 0,
+    lines,
+  };
+}
+
+export function journalPayload(record, data = {}, userId) {
+  return {
+    id: record.apiId || 0,
+    transType: record.type || record.transType || "Voucher",
+    transDate: asApiDateTime(record.date),
+    narration: record.note || record.narration || "",
+    status: record.status || "Posted",
+    operatingUnit: record.operatingUnit || "DF",
+    userId: userId || record.userId || 0,
+    lines: (record.lines || []).map((line) => journalLinePayload(line, data)),
+  };
+}
+
+export function journalLinesFrom(record, data = {}) {
+  if (record.lines?.length && record.debit == null) return record.lines;
+  if (record.debit && record.credit) {
+    const amount = Number(record.amount) || 0;
+    return [
+      {
+        account: record.debit,
+        currency: record.currency,
+        rate: record.usdRate || record.rate || 1,
+        debit: amount,
+        credit: 0,
+        units: Math.round(amount * 100),
+      },
+      {
+        account: record.credit,
+        currency: record.currency,
+        rate: record.usdRate || record.rate || 1,
+        debit: 0,
+        credit: amount,
+        units: -Math.round(amount * 100),
+      },
+    ];
+  }
+  return [];
+}
+
+export function mergeJournals(local = [], remote = []) {
+  const next = [];
+  const seen = new Set();
+  for (const journal of remote) {
+    const match = local.find(
+      (row) =>
+        (journal.apiId && row.apiId === journal.apiId) ||
+        (journal.id && row.id === journal.id),
+    );
+    next.push({
+      ...match,
+      ...journal,
+      id: match?.id || journal.id,
+      lines: journal.lines?.length ? journal.lines : match?.lines || [],
+    });
+    seen.add(journal.apiId || journal.id);
+  }
+  for (const row of local)
+    if (!row.apiId && !seen.has(row.id)) next.push(row);
+  return next;
+}
+
 export function mergeBanks(local, remote) {
   const next = local.map((bank) => ({ ...bank }));
   for (const bank of remote) {
@@ -261,7 +787,15 @@ export function mergeBanks(local, remote) {
         (bank["Account number"] &&
           row["Account number"] === bank["Account number"]),
     );
-    if (i >= 0) next[i] = { ...next[i], ...bank };
+    if (i >= 0)
+      next[i] = {
+        ...next[i],
+        ...bank,
+        "Opening date": bank["Opening date"] || next[i]["Opening date"],
+        "Opening balance":
+          bank["Opening balance"] ?? next[i]["Opening balance"],
+        usdRate: bank.usdRate ?? next[i].usdRate,
+      };
     else next.unshift(bank);
   }
   return next;
@@ -329,6 +863,9 @@ export function sessionUser(raw, data) {
             Role: role.Name,
             Status: "Active",
             Assigned: user.From || "",
+            application: role.Application,
+            Functions: role.Forms || [],
+            Reports: role.Reports || [],
           }));
   return {
     ...local,
@@ -337,5 +874,309 @@ export function sessionUser(raw, data) {
     Status: "Active",
     Dashboard: user.Dashboard !== false,
     Roles,
+  };
+}
+
+const lookupName = (raw = {}) => raw.code || raw.Code || raw.List || "";
+
+export function mapLookupLine(raw = {}, list = "", order = 1) {
+  return {
+    List: list,
+    Code: raw.lineCode || raw.Code || "",
+    Value: raw.codeDesc || raw.Value || raw.lineCode || "",
+    Order: order,
+    Status: "Active",
+    lineId: raw.lineId || raw.id || 0,
+  };
+}
+
+export function mapLookup(raw = {}) {
+  const header = raw.header && typeof raw.header === "object" ? raw.header : raw;
+  const list = lookupName(header);
+  const lines = raw.lines || raw.Lines || header.lines || header.Lines || raw.lookupLine || [];
+  return {
+    id: header.id || 0,
+    code: list,
+    application: header.application || "",
+    userId: header.userId || 0,
+    lines: lines.map((line, i) => mapLookupLine(line, list, i + 1)),
+  };
+}
+
+export function lookupLinePayload(row) {
+  return {
+    lineId: row.lineId || 0,
+    lineCode: row.Code,
+    codeDesc: row.Value,
+  };
+}
+
+export function lookupPayload(header, rows, userId) {
+  return {
+    id: header.id || 0,
+    code: header.code || header.List,
+    application: header.application || "Management",
+    userId: userId || header.userId || 0,
+    lines: (rows || []).map(lookupLinePayload),
+  };
+}
+
+export function flattenLookups(headers = []) {
+  return headers.flatMap((header) =>
+    (header.lines || []).map((line, i) => ({
+      ...line,
+      List: header.code || line.List,
+      Order: line.Order || i + 1,
+      lookupId: header.id,
+      application: header.application,
+    })),
+  );
+}
+
+export function mapCompanyCurrency(raw = {}) {
+  const currency = raw.currencyName || raw.currency || raw.Currency || "USD";
+  const debit = Number(raw.debit) || 0;
+  const credit = Number(raw.credit) || 0;
+  return {
+    currencyId: raw.currencyId || raw.id || 0,
+    currency,
+    balance: raw.balance ?? debit - credit,
+    debit,
+    credit,
+    status: raw.status || "Active",
+    usdRate: raw.usdRate,
+  };
+}
+
+export function currencyPayload(row) {
+  const balance = Number(row.balance) || 0;
+  return {
+    currencyId: row.currencyId || 0,
+    currencyName: row.currency,
+    debit: balance > 0 ? balance : 0,
+    credit: balance < 0 ? -balance : 0,
+    status: row.status || "Active",
+  };
+}
+
+export function mapCompanyFile(raw = {}) {
+  if (!raw || !(raw.fileId || raw.fileName || raw.id || raw.name)) return null;
+  return {
+    id: raw.fileId || raw.id,
+    fileId: raw.fileId || raw.id,
+    name: raw.fileName || raw.name || "Supporting PDF",
+    filePath: raw.filePath || "",
+  };
+}
+
+export function filePayload(file) {
+  return {
+    fileId: file?.fileId || 0,
+    fileName: file?.name || file?.fileName || "",
+    filePath: file?.filePath || String(file?.id || ""),
+  };
+}
+
+export function mapBeneficiary(raw = {}, company = "") {
+  return {
+    id: raw.beneficiaryId || raw.id || 0,
+    Name: raw.beneficiaryName || raw.Name || "",
+    Company: company || raw.Company || raw.companyName || "",
+    Country: raw.beneficiaryCountry || raw.country || raw.Country || "",
+    "Country code": raw.countryCode || raw["Country code"] || "",
+    City: raw.city || raw.City || "",
+    Address: raw.beneficiaryAddress || raw.Address || "",
+    Currency: raw.beneficiaryCurrency || raw.Currency || "",
+    "Account number": raw.accountNumber || raw["Account number"] || "",
+    IBAN: raw.iban || raw.IBAN || "",
+    SWIFT: raw.swiftCode || raw.SWIFT || "",
+    Bank: raw.bankName || raw.Bank || "",
+    Branch: raw.branch || raw.Branch || "",
+    "Bank address": raw.bankAddress || raw["Bank address"] || "",
+    Status: raw.status || "Active",
+    companyId: raw.companyId || raw.headerId || 0,
+  };
+}
+
+export function beneficiaryPayload(row) {
+  return {
+    beneficiaryId: row.id || 0,
+    beneficiaryCountry: row.Country,
+    bankName: row.Bank,
+    swiftCode: row.SWIFT,
+    country: row.Country,
+    countryCode: row["Country code"] || "",
+    city: row.City,
+    branch: row.Branch,
+    bankAddress: row["Bank address"],
+    beneficiaryName: row.Name,
+    beneficiaryCurrency: row.Currency,
+    accountNumber: row["Account number"],
+    iban: row.IBAN || "",
+    status: row.Status || "Active",
+  };
+}
+
+export function mapCompany(raw = {}) {
+  const nested = raw.company && typeof raw.company === "object" ? raw.company : null;
+  if (nested) {
+    raw = {
+      ...nested,
+      currencies: raw.currencies || nested.currencies || nested.Currencies,
+      beneficiaries:
+        raw.beneficiaries || nested.beneficiaries || nested.Beneficiaries,
+      files: raw.files || nested.files || nested.Files,
+    };
+  }
+  const type = raw.accountType || raw.Type || "Company";
+  const currencies = (raw.currencies || raw.Currencies || []).map(
+    mapCompanyCurrency,
+  );
+  const files = (raw.files || raw.Files || [])
+    .map(mapCompanyFile)
+    .filter(Boolean);
+  const id = raw.companyId || raw.id || 0;
+  return {
+    id,
+    companyId: id,
+    Code: raw.companyCode || raw.Code || (id ? "C" + id : ""),
+    Type: type === "Business" ? "Company" : type,
+    Name: raw.accountName || raw.Name || "",
+    Customer: raw.customerName || raw.Customer || raw.Director || "",
+    Director: raw.customerName || raw.Director || "",
+    Mobile: raw.mobile || raw.Mobile || "",
+    Address: raw.address || raw.Address || "",
+    Country: raw.country || raw.Country || "",
+    Email: raw.email || raw.Email || "",
+    "Credit limit": raw.creditLimit ?? raw["Credit limit"] ?? "",
+    limitCurrency: "USD",
+    Status: raw.status === false ? "Inactive" : "Active",
+    isDefault: !!raw.isDefault,
+    userId: raw.userId || 0,
+    Currencies: currencies,
+    Beneficiaries: (raw.beneficiaries || raw.Beneficiaries || []).map((row) =>
+      mapBeneficiary(row, raw.accountName || raw.Name || ""),
+    ),
+    attachment: files[0] || raw.attachment || null,
+    files,
+  };
+}
+
+export function companyPayload(company, userId) {
+  return {
+    companyId: company.id || company.companyId || 0,
+    companyCode: company.Code,
+    accountType: company.Type === "Business" ? "Company" : company.Type,
+    accountName: company.Name,
+    customerName: company.Customer || company.Director || company.Name,
+    mobile: company.Mobile || "",
+    address: company.Address || "",
+    country: company.Country || "",
+    email: company.Email || "",
+    creditLimit: Number(company["Credit limit"]) || 0,
+    status: company.Status !== "Inactive",
+    isDefault: !!company.isDefault,
+    userId: userId || company.userId || 0,
+    currencies: (company.Currencies || []).map((row) => currencyPayload(row)),
+    files: company.attachment
+      ? [filePayload(company.attachment)]
+      : (company.files || []).map(filePayload),
+  };
+}
+
+export function mergeLookups(local, remote) {
+  if (!remote.length) return local;
+  const next = [];
+  const seen = new Set();
+  for (const row of remote) {
+    const match = local.find(
+      (item) =>
+        (row.lineId && item.lineId === row.lineId) ||
+        (item.List === row.List &&
+          item.Code?.toLowerCase() === row.Code?.toLowerCase()),
+    );
+    next.push({
+      ...match,
+      ...row,
+      Status: match?.Status || row.Status || "Active",
+      system: match?.system,
+      Order: row.Order || match?.Order || next.length + 1,
+    });
+    seen.add(row.List + ":" + String(row.Code).toLowerCase());
+  }
+  for (const row of local)
+    if (!seen.has(row.List + ":" + String(row.Code).toLowerCase()))
+      next.push(row);
+  return next;
+}
+
+export function mergeCompanies(local, remote) {
+  if (!remote.length) return local;
+  const next = [];
+  const seen = new Set();
+  for (const company of remote) {
+    const match = local.find(
+      (row) =>
+        (company.id && row.id === company.id) ||
+        row.Name?.toLowerCase() === company.Name.toLowerCase() ||
+        (company.Code && row.Code === company.Code),
+    );
+    next.push({
+      ...match,
+      ...company,
+      Currencies: company.Currencies?.length
+        ? company.Currencies
+        : match?.Currencies || [],
+      attachment:
+        typeof match?.attachment?.id === "string"
+          ? match.attachment
+          : company.attachment || match?.attachment || null,
+      "Opening date": company["Opening date"] || match?.["Opening date"],
+    });
+    seen.add((company.Name || "").toLowerCase());
+  }
+  for (const company of local)
+    if (!seen.has((company.Name || "").toLowerCase())) next.push(company);
+  return next;
+}
+
+export function mergeBeneficiaries(local, remote) {
+  if (!remote.length) return local;
+  const next = [];
+  const seen = new Set();
+  for (const row of remote) {
+    const match = local.find(
+      (item) =>
+        (row.id && item.id === row.id) ||
+        (item.Company === row.Company &&
+          item.Name?.toLowerCase() === row.Name.toLowerCase()),
+    );
+    next.push({ ...match, ...row });
+    seen.add(row.Company + ":" + String(row.Name).toLowerCase());
+  }
+  for (const row of local)
+    if (!seen.has(row.Company + ":" + String(row.Name).toLowerCase()))
+      next.push(row);
+  return next;
+}
+
+export function attachRoleMenus(user, roles = []) {
+  if (!user) return user;
+  return {
+    ...user,
+    Roles: (user.Roles || []).map((role) => {
+      if (role.Functions?.length) return role;
+      const match = roles.find(
+        (item) =>
+          (role.roleId && item.id === role.roleId) ||
+          item.Name?.toLowerCase() === String(role.Role || "").toLowerCase(),
+      );
+      return {
+        ...role,
+        application: role.application || match?.Application || "",
+        Functions: match?.Forms || [],
+        Reports: match?.Reports || role.Reports || [],
+      };
+    }),
   };
 }

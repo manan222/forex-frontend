@@ -1,4 +1,5 @@
 import axios from "axios";
+import { PAGE_SIZE } from "../domain/pages.js";
 
 // Shared Axios client for the Delta Forex API.
 const API_BASE = "https://demo1.hateemtech.com/api/";
@@ -69,9 +70,18 @@ function cleanQuery(query) {
   );
 }
 
+const inflightGets = new Map();
+
 export async function apiGet(path, query) {
-  const { data } = await api.get(path, { params: cleanQuery(query) });
-  return data;
+  const params = cleanQuery(query);
+  const key = path + "?" + JSON.stringify(params || {});
+  if (inflightGets.has(key)) return inflightGets.get(key);
+  const pending = api
+    .get(path, { params })
+    .then((response) => response.data)
+    .finally(() => inflightGets.delete(key));
+  inflightGets.set(key, pending);
+  return pending;
 }
 
 export async function apiPost(path, body, query) {
@@ -88,7 +98,12 @@ export async function apiPut(path, body, query) {
   return data;
 }
 
-export function pageOf(payload, pageNumber = 1, pageSize = 100) {
+export async function apiDelete(path) {
+  const { data } = await api.delete(path);
+  return data;
+}
+
+export function pageOf(payload, pageNumber = 1, pageSize = PAGE_SIZE) {
   const rows = Array.isArray(payload)
     ? payload
     : payload?.data || payload?.items || [];
@@ -105,7 +120,7 @@ export function pageOf(payload, pageNumber = 1, pageSize = 100) {
 }
 
 // Follow every page of a GetAll list.
-export async function apiGetAll(path, pageSize = 100) {
+export async function apiGetAll(path, pageSize = PAGE_SIZE) {
   const rows = [];
   let pageNumber = 1;
   let totalPages = 1;

@@ -10,6 +10,8 @@ import {
   ArrowDown,
 } from "lucide-react";
 import { Modal, Pager, usePages, status } from "../components/Form.jsx";
+import { TableBusy } from "../components/Loaders.jsx";
+import { toastOnFail } from "../components/notify.js";
 import { csv } from "../documents/csv.js";
 import {
   chartOf,
@@ -40,9 +42,11 @@ function LevelGrid({
   extra,
   filters = false,
   heading = true,
+  busy,
 }) {
   const [edit, setEdit] = useState(null),
-    [problem, warn] = useState(""),
+    [problem, setProblem] = useState(""),
+    warn = toastOnFail(setProblem),
     [q, search] = useState(""),
     [show, filter] = useState("All"),
     [desc, sort] = useState(false);
@@ -59,7 +63,7 @@ function LevelGrid({
           ? b.Code.localeCompare(a.Code, "en", { numeric: true })
           : a.Code.localeCompare(b.Code, "en", { numeric: true }),
       );
-  const { rows: page, pager } = usePages(list, 10);
+  const { rows: page, pager, reset } = usePages(list);
   const editable = level > 1;
   const adding = edit && !edit.Code;
   // Only this parent's rows are needed to find the next free code.
@@ -187,7 +191,10 @@ function LevelGrid({
             aria-label="Filter level 5 by name"
             placeholder="Filter by name…"
             value={q}
-            onChange={(e) => search(e.target.value)}
+            onChange={(e) => {
+              search(e.target.value);
+              reset();
+            }}
           />
           <div className="seg" role="group" aria-label="Status filter">
             {["All", "Active", "Inactive"].map((s) => (
@@ -196,7 +203,10 @@ function LevelGrid({
                 key={s}
                 aria-pressed={show === s}
                 className={show === s ? "on" : ""}
-                onClick={() => filter(s)}
+                onClick={() => {
+                  filter(s);
+                  reset();
+                }}
               >
                 {s}
               </button>
@@ -231,6 +241,10 @@ function LevelGrid({
             </tr>
           </thead>
           <tbody>
+            {busy ? (
+              <TableBusy columns={(extra ? 5 : 4) - (editable ? 0 : 1)} />
+            ) : (
+            <>
             {adding && editor(null)}
             {page.map((a) =>
               edit?.Code === a.Code ? (
@@ -289,7 +303,7 @@ function LevelGrid({
                 </tr>
               ),
             )}
-            {!list.length && !adding && (
+            {!busy && !list.length && !adding && (
               <tr>
                 <td
                   colSpan={(extra ? 5 : 4) - (editable ? 0 : 1)}
@@ -302,6 +316,8 @@ function LevelGrid({
                     : "Select an account on the level above."}
                 </td>
               </tr>
+            )}
+            </>
             )}
           </tbody>
         </table>
@@ -316,7 +332,7 @@ function LevelGrid({
   );
 }
 
-export function ChartOfAccounts({ data, can, update }) {
+export function ChartOfAccounts({ data, can, update, busy }) {
   const [pick, setPick] = useState({}),
     [five, open] = useState(null);
   const allow = (a) => can("Chart of accounts", a);
@@ -418,6 +434,7 @@ export function ChartOfAccounts({ data, can, update }) {
             selected={s1}
             onSelect={select(1)}
             can={allow}
+            busy={busy}
           />
         </section>
         <section>
@@ -430,6 +447,7 @@ export function ChartOfAccounts({ data, can, update }) {
             onSelect={select(2)}
             can={allow}
             onSave={saveUnder(find(s1))}
+            busy={busy}
           />
         </section>
         <section>
@@ -442,6 +460,7 @@ export function ChartOfAccounts({ data, can, update }) {
             onSelect={select(3)}
             can={allow}
             onSave={saveUnder(find(s2))}
+            busy={busy}
           />
         </section>
         <section>
@@ -454,6 +473,7 @@ export function ChartOfAccounts({ data, can, update }) {
             onSelect={select(4)}
             can={allow}
             onSave={saveUnder(find(s3))}
+            busy={busy}
             extra={(a) => {
               const n = childrenOf(data, a.Code).length;
               return (
@@ -496,6 +516,7 @@ export function ChartOfAccounts({ data, can, update }) {
             can={allow}
             filters
             heading={false}
+            busy={busy}
             onSave={saveUnder(level5)}
           />
           <footer>

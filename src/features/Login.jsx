@@ -3,20 +3,23 @@ import { Eye, EyeOff, LogIn } from "lucide-react";
 import { Logo } from "../documents/Letterhead.jsx";
 import { Field } from "../components/Form.jsx";
 import { signIn } from "../services/auth.js";
+import { Spinner } from "../components/Loaders.jsx";
+import { toastOnFail } from "../components/notify.js";
 
 export function Login({ data, onSignIn }) {
   const [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
     [visible, setVisible] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    fail = toastOnFail(setError);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
     try {
       await onSignIn(await signIn(data, username, password));
     } catch (err) {
-      setError(err.message);
+      fail(err.message);
     } finally {
       setBusy(false);
     }
@@ -26,7 +29,7 @@ export function Login({ data, onSignIn }) {
       <section>
         <Logo />
         <h2>Sign in</h2>
-        <form onSubmit={submit} onChange={() => setError("")}>
+        <form onSubmit={submit} onChange={() => fail("")}>
           <Field
             label="Email or username"
             value={username}
@@ -56,7 +59,7 @@ export function Login({ data, onSignIn }) {
           </div>
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={busy}>
-            <LogIn />
+            {busy ? <Spinner label="Signing in" /> : <LogIn />}
             {busy ? "Signing in…" : "Sign in"}
           </button>
         </form>

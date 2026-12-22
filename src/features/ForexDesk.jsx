@@ -6,6 +6,14 @@ import { deskBalance } from "../domain/ledger.js";
 import { Field, Req, AmountInput } from "../components/Form.jsx";
 import { nextId } from "./transactionConfig.js";
 import { Transactions } from "./Transactions.jsx";
+import {
+  postedJournal,
+  saveFrontDesk,
+  saveJournal,
+} from "../services/deltaApi.js";
+import { journal } from "../domain/ledger.js";
+import { toastOnFail } from "../components/notify.js";
+import { isApiSession } from "../services/auth.js";
 
 const names = new Intl.DisplayNames(["en-US"], { type: "currency" });
 const major = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "CNY"];
@@ -59,7 +67,17 @@ function CurrencyPair({ currency, changeCurrency }) {
     </div>
   );
 }
-export function ForexDesk({ data, can, update, rows, open, go }) {
+export function ForexDesk({
+  data,
+  can,
+  update,
+  rows,
+  open,
+  go,
+  userId,
+  busy,
+  refresh,
+}) {
   const banks = data.Banks.filter(
     (b) => b.Status === "Active" && b.Use === "Desk",
   );
@@ -74,7 +92,8 @@ export function ForexDesk({ data, can, update, rows, open, go }) {
   const [usdRate, setUsdRate] = useState("");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(dateKey());
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""),
+    fail = toastOnFail(setError);
   const area = "Forex desk";
   const side = "We " + (sell ? "sell " : "buy ") + currency;
   const resultCode = local ? currency : "UGX";
@@ -87,7 +106,7 @@ export function ForexDesk({ data, can, update, rows, open, go }) {
     units > 0 &&
     Number.isFinite(total) &&
     Number.isSafeInteger(Math.round(units * Number(rate) * 100));
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     const status = e.nativeEvent.submitter?.value;
     if (
@@ -100,9 +119,10 @@ export function ForexDesk({ data, can, update, rows, open, go }) {
       return;
     const period = data.Calendar[date.slice(0, 7)];
     if (period && period !== "Open")
-      return setError("This accounting period is not open.");
-    if (date < banks.find((b) => b.Name === bank)["Opening date"])
-      return setError("Choose a date on or after this account opened.");
+      return fail("This accounting period is not open.");
+    const opened = banks.find((b) => b.Name === bank)?.["Opening date"];
+    if (opened && date < opened)
+      return fail("Choose a date on or after this account opened.");
     const record = {
       id: nextId(data.rows),
       type: kinds[sell ? 1 : 0],
@@ -117,11 +137,39 @@ export function ForexDesk({ data, can, update, rows, open, go }) {
       note: note.trim() || side.toUpperCase(),
       status,
     };
-    update({ rows: [record, ...data.rows] }, record.id + " · " + status);
-    setAmount("");
-    setUsdRate("");
-    setNote("");
-    setError("");
+    try {
+      let saved = isApiSession() ? await saveFrontDesk(record, data) : record;
+      let desks = refresh ? await refresh(saved) : [saved, ...rows];
+      let nextRows = [
+        ...desks,
+        ...data.rows.filter(
+          (row) => row.type !== "Forex buy" && row.type !== "Forex sell",
+        ),
+      ];
+      if (isApiSession() && saved.status === "Posted") {
+        const lines = journal({ ...data, rows: nextRows }).filter(
+          (line) => line.id === saved.id,
+        );
+        if (lines.length) {
+          const posted = await saveJournal(
+            postedJournal(saved, lines),
+            data,
+            userId,
+          );
+          saved = { ...saved, journalId: posted.apiId };
+          nextRows = nextRows.map((row) =>
+            row.apiId === saved.apiId || row.id === saved.id ? saved : row,
+          );
+        }
+      }
+      update({ rows: nextRows }, saved.id + " · " + status);
+      setAmount("");
+      setUsdRate("");
+      setNote("");
+      fail("");
+    } catch (err) {
+      fail(err.message);
+    }
   }
   function changeCurrency(code) {
     chooseCurrency(code);
@@ -160,7 +208,7 @@ export function ForexDesk({ data, can, update, rows, open, go }) {
             })}
           </div>
           <section className="ticket">
-            <form onSubmit={submit} onChange={() => setError("")}>
+            <form onSubmit={submit} onChange={() => fail("")}>
               <div className="desk-fields desk-header">
                 <Field
                   label="Transaction date"
@@ -299,9 +347,11 @@ export function ForexDesk({ data, can, update, rows, open, go }) {
         <Transactions
           view={2}
           rows={rows}
+          data={data}
           open={open}
           go={go}
           exportable={can(area, "Print")}
+          busy={busy}
         />
       </details>
     </div>

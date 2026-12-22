@@ -1,5 +1,7 @@
 import { Letterhead, DocumentTotals } from "../documents/Letterhead.jsx";
 import React, { useMemo, useState } from "react";
+import { Pager, usePages } from "../components/Form.jsx";
+import { notifySuccess, toastOnFail } from "../components/notify.js";
 import { ArrowLeft, Download, FileDown, Search } from "lucide-react";
 import { dateKey, day, ago, fmt } from "../demo/data.js";
 import { bands, amount, signed, statements } from "../domain/ageing.js";
@@ -7,6 +9,65 @@ import { bands, amount, signed, statements } from "../domain/ageing.js";
 const unique = (a) => [...new Set(a)];
 const total = (rows, i) =>
   rows.reduce((v, r) => v + (i < 0 ? r.usd : r.buckets[i]), 0);
+function MovementTable({ account: a }) {
+  const { rows, pager } = usePages(a.movements);
+  const movementRow = (l, i) => (
+    <tr key={i}>
+      <td>{day(l.date)}</td>
+      <td>{l.id}</td>
+      <td>{l.units > 0 ? fmt(l.units / 100) : "—"}</td>
+      <td>{l.units < 0 ? fmt(-l.units / 100) : "—"}</td>
+      <td>{signed(l.balance)}</td>
+      <td>{signed(l.carrying)}</td>
+    </tr>
+  );
+  return (
+    <>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              {[
+                "Date",
+                "Reference",
+                "Debit",
+                "Credit",
+                "Balance",
+                "USD balance",
+              ].map((h) => (
+                <th key={h}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="screen-rows">
+            <tr>
+              <td colSpan="4">Opening balance</td>
+              <td>{signed(a.opening)}</td>
+              <td>{signed(a.openingUsd)}</td>
+            </tr>
+            {rows.map(movementRow)}
+          </tbody>
+          <tbody className="print-rows">
+            <tr>
+              <td colSpan="4">Opening balance</td>
+              <td>{signed(a.opening)}</td>
+              <td>{signed(a.openingUsd)}</td>
+            </tr>
+            {a.movements.map(movementRow)}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan="4">Closing balance</td>
+              <td>{signed(a.balance)}</td>
+              <td>{signed(a.usd)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <Pager {...pager} label={a.currency + " movements"} />
+    </>
+  );
+}
 export default function Receivables({
   book,
   lines,
@@ -24,7 +85,8 @@ export default function Receivables({
     [country, locate] = useState(""),
     [client, preview] = useState(null),
     [busy, wait] = useState(false),
-    [error, warn] = useState("");
+    [error, setError] = useState(""),
+    warn = toastOnFail(setError);
   const invalid = !from || !to || from > to;
   const clients = useMemo(
     () => (invalid ? [] : statements(book.Companies, lines, from, to)),
@@ -46,6 +108,40 @@ export default function Receivables({
     .sort((a, b) =>
       band < 0 ? b.usd - a.usd : b.buckets[band] - a.buckets[band],
     );
+  const { rows: pageRows, pager, reset } = usePages(rows);
+  const receivableRow = ({ c, currency, balance, usd, buckets }) => (
+    <tr key={c.code + currency}>
+      <td>
+        <button onClick={() => preview(c)}>{c.name}</button>
+        <small>
+          {c.code} · {c.country}
+        </small>
+      </td>
+      <td>
+        {currency} {fmt(balance / 100)}
+      </td>
+      <td>
+        <b>{amount(usd)}</b>
+      </td>
+      {buckets.map((v, i) => (
+        <td key={i} className={band === i ? "lit" : ""}>
+          {v ? amount(v) : "—"}
+        </td>
+      ))}
+      <td>
+        {print && (
+          <button
+            title={"Download " + c.name + " PDF"}
+            aria-label={"Download " + c.name + " PDF"}
+            disabled={busy}
+            onClick={() => save([c])}
+          >
+            <FileDown />
+          </button>
+        )}
+      </td>
+    </tr>
+  );
   const shortlist = unique(rows.map((r) => r.c));
   const all = total(matches, -1);
   const disabled = busy || invalid;
@@ -56,6 +152,9 @@ export default function Receivables({
     try {
       const { downloadStatements } = await import("../documents/statementPDF.js");
       await downloadStatements(list, source, bulk);
+      notifySuccess(
+        bulk ? "Statements downloaded" : "Statement downloaded",
+      );
     } catch (e) {
       console.error(e);
       warn("Could not prepare the download. Please try again.");
@@ -68,7 +167,10 @@ export default function Receivables({
       <select
         aria-label={label}
         value={value}
-        onChange={(e) => change(e.target.value)}
+        onChange={(e) => {
+          change(e.target.value);
+          reset();
+        }}
       >
         <option value="">All {label}</option>
         {unique(items)
@@ -143,12 +245,22 @@ export default function Receivables({
           <input
             type="date"
             value={from}
-            onChange={(e) => start(e.target.value)}
+            onChange={(e) => {
+              start(e.target.value);
+              reset();
+            }}
           />
         </label>
         <label>
           To / age as of
-          <input type="date" value={to} onChange={(e) => end(e.target.value)} />
+          <input
+            type="date"
+            value={to}
+            onChange={(e) => {
+              end(e.target.value);
+              reset();
+            }}
+          />
         </label>
         <small>
           Statements include opening balances. Ageing uses all unpaid debits
@@ -174,7 +286,10 @@ export default function Receivables({
                 <button
                   key={label}
                   aria-pressed={band === i}
-                  onClick={() => choose(band === i ? -1 : i)}
+                  onClick={() => {
+                    choose(band === i ? -1 : i);
+                    reset();
+                  }}
                 >
                   <span>{label}</span>
                   <strong>{amount(v)}</strong>
@@ -219,7 +334,10 @@ export default function Receivables({
                   type="search"
                   placeholder="Search name or code"
                   value={query}
-                  onChange={(e) => search(e.target.value)}
+                  onChange={(e) => {
+                    search(e.target.value);
+                    reset();
+                  }}
                 />
               </div>
               {filter(
@@ -241,6 +359,7 @@ export default function Receivables({
                     select("");
                     locate("");
                     search("");
+                    reset();
                   }}
                 >
                   Clear filters
@@ -262,40 +381,11 @@ export default function Receivables({
                     <th>PDF</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {rows.map(({ c, currency, balance, usd, buckets }) => (
-                    <tr key={c.code + currency}>
-                      <td>
-                        <button onClick={() => preview(c)}>{c.name}</button>
-                        <small>
-                          {c.code} · {c.country}
-                        </small>
-                      </td>
-                      <td>
-                        {currency} {fmt(balance / 100)}
-                      </td>
-                      <td>
-                        <b>{amount(usd)}</b>
-                      </td>
-                      {buckets.map((v, i) => (
-                        <td key={i} className={band === i ? "lit" : ""}>
-                          {v ? amount(v) : "—"}
-                        </td>
-                      ))}
-                      <td>
-                        {print && (
-                          <button
-                            title={"Download " + c.name + " PDF"}
-                            aria-label={"Download " + c.name + " PDF"}
-                            disabled={busy}
-                            onClick={() => save([c])}
-                          >
-                            <FileDown />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                <tbody className="screen-rows">
+                  {pageRows.map((row) => receivableRow(row))}
+                </tbody>
+                <tbody className="print-rows">
+                  {rows.map((row) => receivableRow(row))}
                 </tbody>
                 {!!rows.length && (
                   <tfoot>
@@ -315,6 +405,7 @@ export default function Receivables({
               </table>
             </div>
             {!rows.length && <p>No open debit accounts match these filters.</p>}
+            <Pager {...pager} label="receivable accounts" />
           </section>
           <p className="ar-note">
             Select a band to shortlist clients. Payments clear the oldest debit
@@ -359,48 +450,7 @@ export default function Receivables({
                     ["Closing", signed(a.balance)],
                   ]}
                 />
-                <div className="scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        {[
-                          "Date",
-                          "Reference",
-                          "Debit",
-                          "Credit",
-                          "Balance",
-                          "USD balance",
-                        ].map((h) => (
-                          <th key={h}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td colSpan="4">Opening balance</td>
-                        <td>{signed(a.opening)}</td>
-                        <td>{signed(a.openingUsd)}</td>
-                      </tr>
-                      {a.movements.map((l, i) => (
-                        <tr key={i}>
-                          <td>{day(l.date)}</td>
-                          <td>{l.id}</td>
-                          <td>{l.units > 0 ? fmt(l.units / 100) : "—"}</td>
-                          <td>{l.units < 0 ? fmt(-l.units / 100) : "—"}</td>
-                          <td>{signed(l.balance)}</td>
-                          <td>{signed(l.carrying)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <td colSpan="4">Closing balance</td>
-                        <td>{signed(a.balance)}</td>
-                        <td>{signed(a.usd)}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+                <MovementTable account={a} />
                 <h2>Outstanding debits by age · {a.currency}</h2>
                 <div className="statement-age">
                   {bands.map((band, i) => (
