@@ -129,7 +129,6 @@ import {
   saveCalendar,
 } from "./services/deltaApi.js";
 import {
-  mergeForms,
   mergeJournals,
   mergeRoles,
   mergeTTPayments,
@@ -216,7 +215,9 @@ export function App() {
     [listedCompanies, setListedCompanies] = useState([]),
     [listedBanks, setListedBanks] = useState([]),
     [listedDesks, setListedDesks] = useState([]),
-    [listedCalendars, setListedCalendars] = useState([]);
+    [listedCalendars, setListedCalendars] = useState([]),
+    [listedRoles, setListedRoles] = useState([]),
+    [listedForms, setListedForms] = useState([]);
   let current =
       (remote?.Username === user && canSignIn(remote) && remote) ||
       data.Users.find((u) => u.Username === user && canSignIn(u)),
@@ -420,18 +421,13 @@ export function App() {
             journals: mergeJournals(current.journals, journals),
           }));
         }
+        if (roles) setListedRoles(roles);
+        if (forms) setListedForms(forms);
         if (users || roles || forms) {
           patchWorkspace((current) => ({
             ...(users ? { Users: mergeUsers(current.Users, users) } : {}),
-            ...(roles ? { Roles: mergeRoles(current.Roles, roles) } : {}),
-            ...(forms
-              ? {
-                  "Registered forms": mergeForms(
-                    current["Registered forms"],
-                    forms,
-                  ),
-                }
-              : {}),
+            ...(roles ? { Roles: roles } : {}),
+            ...(forms ? { "Registered forms": forms } : {}),
           }));
         }
         if (lookups) {
@@ -453,6 +449,8 @@ export function App() {
         if (needBanks) setListedBanks([]);
         if (needDesks) setListedDesks([]);
         if (needCalendars) setListedCalendars([]);
+        if (needRoles) setListedRoles([]);
+        if (needForms) setListedForms([]);
         notifyError(err.message);
       } finally {
         if (live) setLoading(false);
@@ -626,9 +624,13 @@ export function App() {
             listForms(),
           ]);
           patchWorkspace({
-            "Registered forms": mergeForms(data["Registered forms"], forms),
+            "Registered forms": forms,
           });
-          row = { ...row, ...remote, locked: row.locked };
+          row = {
+            ...remote,
+            id: remote.id || row.id,
+            locked: row.locked,
+          };
         }
       } catch (err) {
         notifyError(err.message);
@@ -709,7 +711,9 @@ export function App() {
         ? isApiSession()
           ? listedBanks
           : data.Banks
-        : data[name] || [];
+        : name === "Registered forms" && isApiSession()
+          ? listedForms
+          : data[name] || [];
     const editing = source.some(sameRow) || !!modal.row?.id;
     const remote =
       isApiSession() &&
@@ -783,6 +787,7 @@ export function App() {
       editing && list.some(sameRow)
         ? list.map((o) => (sameRow(o) ? safe : o))
         : [safe, ...list];
+    if (name === "Registered forms" && isApiSession()) setListedForms(nextList);
     const next = { ...data, [name]: nextList };
     saveWorkspace(next);
     store(next);
@@ -819,9 +824,11 @@ export function App() {
       row === modal.row ||
       (saved.id && row.id === saved.id) ||
       row.Name === record.Name;
-    const nextList = data.Roles.some(sameRow)
-      ? data.Roles.map((row) => (sameRow(row) ? { ...row, ...saved } : row))
-      : [saved, ...data.Roles];
+    const source = isApiSession() ? listedRoles : data.Roles;
+    const nextList = source.some(sameRow)
+      ? source.map((row) => (sameRow(row) ? { ...row, ...saved } : row))
+      : [saved, ...source];
+    if (isApiSession()) setListedRoles(nextList);
     const next = { ...data, Roles: nextList };
     saveWorkspace(next);
     store(next);
@@ -874,7 +881,7 @@ export function App() {
         if (view === 13) {
           const forms = await listForms();
           patchWorkspace({
-            "Registered forms": mergeForms(data["Registered forms"], forms),
+            "Registered forms": forms,
           });
         } else if (view === 12) {
           const [roles] = await Promise.all([
@@ -1391,7 +1398,16 @@ export function App() {
               busy={loading}
             />
           ) : view === 16 ? (
-            <RegisterForms {...{ data, can }} edit={openRecord} busy={loading} />
+            <RegisterForms
+              data={
+                isApiSession()
+                  ? { ...data, "Registered forms": listedForms }
+                  : data
+              }
+              can={can}
+              edit={openRecord}
+              busy={loading}
+            />
           ) : view === 14 ? (
             <CalendarList
               rows={
@@ -1458,7 +1474,9 @@ export function App() {
                         ...data,
                         Banks: isApiSession() ? listedBanks : data.Banks,
                       }
-                    : data
+                    : view === 13 && isApiSession()
+                      ? { ...data, Roles: listedRoles, Users: [] }
+                      : data
                 }
                 edit={view === 9 ? editBeneficiary : openRecord}
                 busy={loading}
@@ -1666,7 +1684,9 @@ export function App() {
                     ...data,
                     Banks: isApiSession() ? listedBanks : data.Banks,
                   }
-                : data
+                : name === "Registered forms" && isApiSession()
+                  ? { ...data, "Registered forms": listedForms }
+                  : data
             }
             row={modal.row}
             save={(v) => saveMaster(v)}

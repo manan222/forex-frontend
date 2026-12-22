@@ -26,7 +26,11 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
   const editing = !!row.Name;
   const [v, set] = useState(() =>
     editing
-      ? structuredClone(row)
+      ? structuredClone({
+          ...row,
+          Forms: row.Forms || [],
+          Reports: row.Reports || [],
+        })
       : {
           Name: "",
           Application: "",
@@ -46,8 +50,18 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
     error("");
     set((o) => ({ ...o, [k]: x }));
   };
-  const forms = v.Application ? available(data, "Form", v.Application) : [],
-    reports = v.Application ? available(data, "Report", v.Application) : [];
+  const forms = [
+      ...new Set([
+        ...(v.Application ? available(data, "Form", v.Application) : []),
+        ...v.Forms.map((row) => row.Form).filter(Boolean),
+      ]),
+    ],
+    reports = [
+      ...new Set([
+        ...(v.Application ? available(data, "Report", v.Application) : []),
+        ...v.Reports.map((row) => row.Report).filter(Boolean),
+      ]),
+    ];
   const freeForms = forms.filter((f) => !v.Forms.some((x) => x.Form === f)),
     freeReports = reports.filter((r) => !v.Reports.some((x) => x.Report === r));
   const { rows: formPage, pager: formPager } = usePages(v.Forms);

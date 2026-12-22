@@ -304,12 +304,14 @@ const functionRights = [
 ];
 
 export function mapRoleFunction(raw = {}) {
-  const Form = uiFormName(raw.functionName || raw.description || "");
+  const Form = uiFormName(raw.functionName || raw.description || raw.Form || "");
   return {
     id: raw.id,
     Form,
-    Rights: functionRights.filter(([key]) => raw[key]).map(([, right]) => right),
-    Status: raw.status === false ? "Inactive" : "Active",
+    Rights: raw.Rights?.length
+      ? raw.Rights
+      : functionRights.filter(([key]) => raw[key]).map(([, right]) => right),
+    Status: raw.Status || (raw.status === false ? "Inactive" : "Active"),
     formId: raw.formId || 0,
     operatingUnit: raw.operatingUnit || "",
     description: raw.description || Form,
@@ -320,18 +322,45 @@ export function mapRoleFunction(raw = {}) {
 export function mapRoleReport(raw = {}) {
   return {
     id: raw.id,
-    Report: raw.reportName || "",
-    Display: raw.displayName || "",
-    Status: raw.status === false ? "Inactive" : "Active",
+    Report: raw.reportName || raw.Report || raw.name || "",
+    Display: raw.displayName || raw.Display || "",
+    Status: raw.Status || (raw.status === false ? "Inactive" : "Active"),
     formId: raw.formId || 0,
     operatingUnit: raw.operatingUnit || "",
   };
 }
 
+export function roleFunctionsFrom(raw = {}) {
+  const header = raw.role && typeof raw.role === "object" ? raw.role : raw;
+  const rows = raw.functions || raw.Functions || header.functions || header.Functions;
+  return Array.isArray(rows) ? rows : null;
+}
+
+export function roleReportsFrom(raw = {}) {
+  const header = raw.role && typeof raw.role === "object" ? raw.role : raw;
+  const rows = raw.reports || raw.Reports || header.reports || header.Reports;
+  return Array.isArray(rows) ? rows : null;
+}
+
+function uniqueRoleRows(rows, key) {
+  const next = [];
+  const seen = new Map();
+  for (const row of rows) {
+    const id = key(row);
+    if (!id) continue;
+    if (seen.has(id)) next[seen.get(id)] = row;
+    else {
+      seen.set(id, next.length);
+      next.push(row);
+    }
+  }
+  return next;
+}
+
 export function mapRole(raw = {}, functions, reports) {
-  const header = raw.role || raw;
-  const fns = functions || raw.functions || header.functions || [];
-  const rpts = reports || raw.reports || header.reports || [];
+  const header = raw.role && typeof raw.role === "object" ? raw.role : raw;
+  const fns = functions || roleFunctionsFrom(raw) || [];
+  const rpts = reports || roleReportsFrom(raw) || [];
   return {
     id: header.roleId || header.id,
     Name: header.roleName || header.name || "",
@@ -339,12 +368,18 @@ export function mapRole(raw = {}, functions, reports) {
     Description: header.description || "",
     From: asDate(header.dateFrom),
     Until: asDate(header.dateTo),
-    Forms: fns
-      .map((row) => (row.Form ? row : mapRoleFunction(row)))
-      .filter((row) => row.Form),
-    Reports: rpts
-      .map((row) => (row.Report ? row : mapRoleReport(row)))
-      .filter((row) => row.Report),
+    Forms: uniqueRoleRows(
+      fns
+        .map((row) => (row.Form && row.Rights ? row : mapRoleFunction(row)))
+        .filter((row) => row.Form),
+      (row) => row.Form,
+    ),
+    Reports: uniqueRoleRows(
+      rpts
+        .map((row) => (row.Report ? row : mapRoleReport(row)))
+        .filter((row) => row.Report),
+      (row) => row.Report,
+    ),
     userId: header.userId || header.createdBy || 0,
   };
 }
@@ -1171,8 +1206,10 @@ function calendarStatus(value) {
 
 export function mapCalendarLine(raw = {}, fiscalYear = "") {
   const period = raw.periodName || raw.Period || raw.period || "";
-  const start = asDate(raw.startDate || raw["Start date"]);
-  const end = asDate(raw.endDate || raw["End date"]);
+  const start = asDate(
+    raw.periodStartDate || raw.startDate || raw["Start date"],
+  );
+  const end = asDate(raw.periodEndDate || raw.endDate || raw["End date"]);
   const year =
     String(fiscalYear || raw.fiscalYear || "").slice(0, 4) ||
     (start ? start.slice(0, 4) : "");

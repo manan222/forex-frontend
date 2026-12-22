@@ -351,8 +351,10 @@ export function Directory({ data, name, edit, can, update, busy }) {
                             .length + " active"
                         : "—"
                     ) : name === "Roles" && c === "Users" ? (
-                      data.Users.filter((u) => roleNames(u).includes(o.Name))
-                        .length
+                      data.Users.length
+                        ? data.Users.filter((u) => roleNames(u).includes(o.Name))
+                            .length
+                        : "—"
                     ) : c === "Status" ? (
                       status(o.Status)
                     ) : (

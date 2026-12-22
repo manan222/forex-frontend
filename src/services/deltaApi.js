@@ -17,6 +17,8 @@ import {
   mapRole,
   mapRoleFunction,
   mapRoleReport,
+  roleFunctionsFrom,
+  roleReportsFrom,
   createRolePayload,
   updateRolePayload,
   createUserPayload,
@@ -417,22 +419,16 @@ export async function listRolesPage({ pageNumber = 1, pageSize = PAGE_SIZE } = {
 
 export async function getRole(id) {
   const raw = unwrap(await apiGet("Roles/GetById/" + id));
-  const nested = raw?.role && typeof raw.role === "object" ? raw : null;
-  const hasFunctions =
-    Array.isArray(raw?.functions) ||
-    Array.isArray(raw?.Functions) ||
-    Array.isArray(nested?.functions);
-  const hasReports =
-    Array.isArray(raw?.reports) ||
-    Array.isArray(raw?.Reports) ||
-    Array.isArray(nested?.reports);
-  if (hasFunctions && hasReports) return { ...mapRole(raw), detailed: true };
-  const [functions, reports] = await Promise.all([
-    hasFunctions ? Promise.resolve(null) : listRoleFunctions(id),
-    hasReports ? Promise.resolve(null) : listRoleReports(id),
+  const functions = roleFunctionsFrom(raw);
+  const reports = roleReportsFrom(raw);
+  if (functions && reports)
+    return { ...mapRole(raw, functions, reports), detailed: true };
+  const [nextFunctions, nextReports] = await Promise.all([
+    functions ? Promise.resolve(functions) : listRoleFunctions(id),
+    reports ? Promise.resolve(reports) : listRoleReports(id),
   ]);
   return {
-    ...mapRole(raw, functions || undefined, reports || undefined),
+    ...mapRole(raw, nextFunctions, nextReports),
     detailed: true,
   };
 }

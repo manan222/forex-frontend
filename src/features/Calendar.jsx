@@ -144,42 +144,46 @@ export function CalendarForm({ row, save, close, Field }) {
   }
   return (
     <form className="calendar-form" onSubmit={submit}>
-      <div className="fields">
-        <Field
-          label="Code"
-          value={v.Code || (editing ? "" : "Assigned on save")}
-          onChange={() => {}}
-          readOnly
-        />
-        <label className="check">
-          Closed
-          <input type="checkbox" checked={!!v.Closed} disabled readOnly />
-        </label>
-        <Field
-          label="Fiscal year"
-          value={v.FiscalYear}
-          onChange={(value) => change("FiscalYear", value)}
-          readOnly={editing}
-        />
+      <div className="calendar-header">
+        <div className="fields">
+          <Field
+            label="Code"
+            value={v.Code || (editing ? "" : "Assigned on save")}
+            onChange={() => {}}
+            readOnly
+          />
+          <label className="check">
+            Closed
+            <input type="checkbox" checked={!!v.Closed} disabled readOnly />
+          </label>
+        </div>
         <Field
           label="Description"
           value={v.Description}
           onChange={(value) => change("Description", value)}
         />
-        <Field
-          label="Start date"
-          type="date"
-          value={v.StartDate}
-          onChange={(value) => change("StartDate", value)}
-          readOnly={editing}
-        />
-        <Field
-          label="End date"
-          type="date"
-          value={v.EndDate}
-          onChange={(value) => change("EndDate", value)}
-          readOnly={editing}
-        />
+        <div className="calendar-dates">
+          <Field
+            label="Fiscal year"
+            value={v.FiscalYear}
+            onChange={(value) => change("FiscalYear", value)}
+            readOnly={editing}
+          />
+          <Field
+            label="Start date"
+            type="date"
+            value={v.StartDate}
+            onChange={(value) => change("StartDate", value)}
+            readOnly={editing}
+          />
+          <Field
+            label="End date"
+            type="date"
+            value={v.EndDate}
+            onChange={(value) => change("EndDate", value)}
+            readOnly={editing}
+          />
+        </div>
       </div>
       <div className="scroll calendar-periods">
         <table>

@@ -104,7 +104,8 @@ export function roleProblem(role, data, original) {
   if (new Set(reports.map((r) => r.Report)).size < reports.length)
     return "Each report can appear only once.";
   const own = available(data, "Form", role.Application);
-  const outside = forms.find((f) => !own.includes(f.Form));
+  const kept = new Set((original?.Forms || []).map((row) => row.Form));
+  const outside = forms.find((f) => !own.includes(f.Form) && !kept.has(f.Form));
   if (outside)
     return outside.Form + " is not registered under " + role.Application + ".";
   const active = forms.filter(

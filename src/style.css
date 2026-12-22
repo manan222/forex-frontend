@@ -3659,6 +3659,15 @@ button .spinner {
   gap: 9px;
   min-height: 42px;
 }
+.calendar-header {
+  display: grid;
+  gap: 16px;
+}
+.calendar-dates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
 .calendar-periods {
   margin-top: 22px;
 }
@@ -3675,7 +3684,8 @@ button .spinner {
   .fields > .grid-spacer {
     display: none;
   }
-  .calendar-form .fields {
+  .calendar-form .fields,
+  .calendar-dates {
     grid-template-columns: 1fr;
   }
 }
