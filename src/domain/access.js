@@ -56,7 +56,9 @@ export function permits(data, user, form, right = "View", today = dateKey()) {
   if (assigned.length)
     return assigned.some(
       (f) =>
-        f.Form === form && f.Status !== "Inactive" && f.Rights?.includes(right),
+        (f.Form === form || f.functionName === form) &&
+        f.Status !== "Inactive" &&
+        (!f.Rights?.length || f.Rights.includes(right)),
     );
   if (!registered(data, "Form", form)) return false;
   return userRoles(data, user, today).some((r) =>

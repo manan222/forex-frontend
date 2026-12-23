@@ -27,6 +27,86 @@ export class ApiError extends Error {
   }
 }
 
+export const TOKEN_KEY = "delta-api-token";
+export const AUTH_EXPIRED_EVENT = "delta-auth-expired";
+
+export function currentToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function storeToken(token) {
+  if (!token) return;
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearToken() {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* ignore quota or private-mode storage errors */
+  }
+}
+
+const TOKEN_KEYS = [
+  "token",
+  "Token",
+  "accessToken",
+  "access_token",
+  "jwt",
+  "jwtToken",
+  "authToken",
+  "bearerToken",
+];
+
+export function readToken(payload) {
+  if (!payload) return "";
+  if (typeof payload === "string") {
+    const text = payload.trim();
+    return text.split(".").length === 3 ? text : "";
+  }
+  if (typeof payload !== "object") return "";
+  for (const key of TOKEN_KEYS) {
+    const value = payload[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  for (const key of ["data", "result", "user", "value"]) {
+    const nested = readToken(payload[key]);
+    if (nested) return nested;
+  }
+  return "";
+}
+
+function expiredMessage(body) {
+  const text = messageFrom(body, "").toLowerCase();
+  return (
+    text.includes("expired") &&
+    (text.includes("token") ||
+      text.includes("session") ||
+      text.includes("jwt") ||
+      text.includes("login"))
+  );
+}
+
+function isLoginCall(url = "") {
+  return /Login\/SignIn/i.test(String(url));
+}
+
+let expiring = false;
+function expireSession() {
+  if (expiring || !currentToken()) return;
+  expiring = true;
+  clearToken();
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  setTimeout(() => {
+    expiring = false;
+  }, 0);
+}
+
 export const api = axios.create({
   withCredentials: true,
   timeout: 15000,
@@ -39,11 +119,20 @@ export const api = axios.create({
 
 api.interceptors.request.use((config) => {
   config.baseURL = apiBase();
+  const token = currentToken();
+  if (token) config.headers.Authorization = "Bearer " + token;
   return config;
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (
+      !isLoginCall(response.config?.url) &&
+      expiredMessage(response.data)
+    )
+      expireSession();
+    return response;
+  },
   (error) => {
     if (!error.response)
       return Promise.reject(
@@ -51,6 +140,11 @@ api.interceptors.response.use(
       );
     const { status, data } = error.response;
     const code = status === 302 ? 401 : status;
+    if (
+      !isLoginCall(error.config?.url) &&
+      (expiredMessage(data) || (code === 401 && currentToken()))
+    )
+      expireSession();
     const fallback =
       code === 401
         ? "Sign in to continue."

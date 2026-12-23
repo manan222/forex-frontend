@@ -87,10 +87,12 @@ import {
   canSignIn,
   currentApiUser,
   currentSession,
+  dropApiSession,
   restoreSession,
   signOut,
   isApiSession,
 } from "./services/auth.js";
+import { AUTH_EXPIRED_EVENT } from "./services/api.js";
 import {
   createForm,
   createUser,
@@ -127,6 +129,10 @@ import {
   listCalendars,
   getCalendar,
   saveCalendar,
+  listChartAccounts,
+  listChartByLevel,
+  getChartAccount,
+  saveChartAccount,
 } from "./services/deltaApi.js";
 import {
   mergeJournals,
@@ -136,6 +142,7 @@ import {
 } from "./services/mappers.js";
 import { journal } from "./domain/ledger.js";
 import { markLookupRows } from "./domain/lists.js";
+import { nextCode } from "./domain/chart.js";
 import { newCalendarDraft, periodMap } from "./domain/calendar.js";
 
 const icons = [
@@ -165,7 +172,12 @@ function routeIndex() {
 }
 function roleMenus(user, data) {
   return (user?.Roles || [])
-    .filter((role) => typeof role !== "string" && role.Status !== "Revoked")
+    .map((role) =>
+      typeof role === "string"
+        ? { Role: role, Status: "Active", Functions: [] }
+        : role,
+    )
+    .filter((role) => role.Status !== "Revoked")
     .map((role) => {
       const local = (data.Roles || []).find(
         (item) =>
@@ -176,17 +188,22 @@ function roleMenus(user, data) {
         : local?.Forms || [];
       const seen = new Set();
       const items = functions
-        .filter(
-          (row) =>
+        .filter((row) => {
+          const rights = row.Rights?.length ? row.Rights : ["View"];
+          return (
             row.Status !== "Inactive" &&
-            (row.Rights || []).includes("View") &&
-            indexForFunction(row.functionName || row.Form) >= 0,
-        )
+            rights.includes("View") &&
+            indexForFunction(row.Form || row.functionName || row.description) >=
+              0
+          );
+        })
         .map((row) => {
-          const index = indexForFunction(row.functionName || row.Form);
+          const index = indexForFunction(
+            row.Form || row.functionName || row.description,
+          );
           return {
             index,
-            label: row.functionName || row.Form,
+            label: row.functionName || row.Form || row.description,
             module: modules[index],
           };
         })
@@ -219,7 +236,10 @@ export function App() {
     [listedForms, setListedForms] = useState([]),
     [listedUsers, setListedUsers] = useState([]);
   let current =
-      (remote?.Username === user && canSignIn(remote) && remote) ||
+      (remote?.Username &&
+      user &&
+      remote.Username.toLowerCase() === String(user).toLowerCase() &&
+      remote) ||
       data.Users.find((u) => u.Username === user && canSignIn(u)),
     name = modules[view],
     pending = data.rows.filter((r) => pendingTT(r));
@@ -233,6 +253,8 @@ export function App() {
   let rows = data.rows.filter(
     (r) => can(moduleFor(r.type)) || (pendingTT(r) && can("Approvals")),
   );
+  const listingBusy = isApiSession() && loading;
+  const openingBusy = isApiSession() && (loading || opening);
   let close = () => {
     show(null);
     search("");
@@ -259,6 +281,17 @@ export function App() {
     return () => {
       live = false;
     };
+  }, []);
+  useEffect(() => {
+    function expired() {
+      dropApiSession();
+      setRemote(null);
+      login("");
+      history.replaceState(null, "", LOGIN_PATH);
+      notifyError("Your session has expired. Sign in again.");
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, expired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, expired);
   }, []);
   function go(i) {
     goPath(pathFor(i));
@@ -294,8 +327,9 @@ export function App() {
     const needForms = view === 16;
     const needLookups = view === 17;
     const needCalendarList = view === 14;
-    const needCalendarPeriods = [2, 3, 4, 5, 6, 15, 18].includes(view);
+    const needCalendarPeriods = [2, 3, 6, 15].includes(view);
     const needCalendars = needCalendarList || needCalendarPeriods;
+    const needChart = [2, 10, 15].includes(view);
     if (
       !needCompanies &&
       !needBanks &&
@@ -306,14 +340,17 @@ export function App() {
       !needRoles &&
       !needForms &&
       !needLookups &&
-      !needCalendars
-    )
+      !needCalendars &&
+      !needChart
+    ) {
+      setLoading(false);
       return;
+    }
     let live = true;
     setLoading(true);
     (async () => {
       try {
-        const [companies, banks, users, roles, forms, lookups, calendars] =
+        const [companies, banks, users, roles, forms, lookups, calendars, chart] =
           await Promise.all([
             needCompanies
               ? listCompanies(companyParts)
@@ -361,6 +398,26 @@ export function App() {
               : Promise.resolve(null),
             needCalendars
               ? listCalendars({ lines: needCalendarPeriods })
+              : Promise.resolve(null),
+            needChart
+              ? Promise.all([
+                  listChartAccounts(),
+                  view === 10
+                    ? listChartByLevel(1)
+                    : Promise.resolve(null),
+                ]).then(([rows, roots]) => {
+                  if (!roots?.length) return rows;
+                  const next = [...rows];
+                  for (const row of roots) {
+                    const index = next.findIndex(
+                      (item) =>
+                        (row.id && item.id === row.id) || item.Code === row.Code,
+                    );
+                    if (index >= 0) next[index] = { ...next[index], ...row };
+                    else next.push(row);
+                  }
+                  return next;
+                })
               : Promise.resolve(null),
           ]);
         if (!live) return;
@@ -444,6 +501,7 @@ export function App() {
             ...(needCalendarPeriods ? { Calendar: periodMap(calendars) } : {}),
           });
         }
+        if (chart) patchWorkspace({ "Chart of accounts": chart });
       } catch (err) {
         if (!live) return;
         if (needCompanies) setListedCompanies([]);
@@ -478,11 +536,16 @@ export function App() {
       live = false;
     };
   }, [ready, modal?.trade?.type]);
+  async function loadChartCatalog() {
+    const chart = await listChartAccounts();
+    patchWorkspace({ "Chart of accounts": chart });
+    return chart;
+  }
   async function loadTradeCatalogs(type) {
     const tt = type === "TT payment";
     const transfer = type === "Transfer";
     const needCompanies = tt || transfer;
-    const [companies, banks, lookups] = await Promise.all([
+    const [companies, banks, lookups, calendars, chart] = await Promise.all([
       needCompanies
         ? listCompanies({
             currencies: true,
@@ -492,6 +555,8 @@ export function App() {
         : Promise.resolve(null),
       listBanks(),
       tt ? getLookupByCode("Payment mode") : Promise.resolve(null),
+      listCalendars({ lines: true }),
+      listChartAccounts(),
     ]);
     const beneficiaries = companies
       ? companies.flatMap((company) =>
@@ -504,6 +569,7 @@ export function App() {
       : data.Beneficiaries;
     if (companies) setListedCompanies(companies);
     setListedBanks(banks);
+    setListedCalendars(calendars);
     patchWorkspace((current) => {
       const headers = [...(current.Lookups || [])];
       if (lookups) {
@@ -520,6 +586,9 @@ export function App() {
           ? { Companies: companies, Beneficiaries: beneficiaries }
           : {}),
         Banks: banks,
+        Calendars: calendars,
+        Calendar: { ...current.Calendar, ...periodMap(calendars) },
+        "Chart of accounts": chart,
         ...(lookups
           ? {
               Lookups: headers,
@@ -532,6 +601,8 @@ export function App() {
       Companies: companies || data.Companies,
       Beneficiaries: beneficiaries,
       Banks: banks,
+      Calendars: calendars,
+      "Chart of accounts": chart,
     };
   }
   async function loadLookupCodes(codes) {
@@ -591,6 +662,16 @@ export function App() {
     notifySuccess(message);
   }
   async function openRecord(row) {
+    if (isApiSession() && name === "Opening balances") {
+      setOpening(true);
+      try {
+        await loadChartCatalog();
+      } catch (err) {
+        notifyError(err.message);
+      } finally {
+        setOpening(false);
+      }
+    }
     if (row?.id && isApiSession()) {
       setOpening(true);
       try {
@@ -680,6 +761,66 @@ export function App() {
       };
     }
     show({ row });
+  }
+  function mergeChartRows(rows) {
+    patchWorkspace((current) => {
+      const next = [...(current["Chart of accounts"] || [])];
+      for (const row of rows) {
+        const index = next.findIndex(
+          (item) =>
+            (row.id && item.id === row.id) || item.Code === row.Code,
+        );
+        if (index >= 0) next[index] = { ...next[index], ...row };
+        else next.push(row);
+      }
+      return { "Chart of accounts": next };
+    });
+  }
+  async function loadChartChildren(parent) {
+    if (!isApiSession() || !parent) return;
+    try {
+      const rows = await listChartByLevel(parent.Level + 1, parent);
+      mergeChartRows(rows);
+    } catch (err) {
+      notifyError(err.message);
+    }
+  }
+  async function loadChartAccount(row) {
+    if (!isApiSession() || !row?.id) return row;
+    return getChartAccount(row.id);
+  }
+  async function saveChartRecord(edit, parent) {
+    if (!isApiSession()) return "";
+    const userId = current?.id || current?.userId || 0;
+    if (edit.id || edit.Code) {
+      const saved = await saveChartAccount(
+        {
+          ...edit,
+          Name: edit.Name,
+          Status: edit.Status,
+        },
+        userId,
+      );
+      mergeChartRows([saved]);
+      notifySuccess(edit.Code + " · " + edit.Name + " updated");
+      return "";
+    }
+    const Code = nextCode(data, parent);
+    if (!Code) return "This level is full under " + parent.Name + ".";
+    const saved = await saveChartAccount(
+      {
+        Code,
+        Name: edit.Name,
+        Nature: parent.Nature,
+        Parent: parent.Code,
+        Level: parent.Level + 1,
+        Status: edit.Status || "Active",
+      },
+      userId,
+    );
+    mergeChartRows([saved.Code ? saved : { ...saved, Code }]);
+    notifySuccess((saved.Code || Code) + " · " + edit.Name + " added");
+    return "";
   }
   async function saveCalendarRecord(record) {
     const userId = current?.id || current?.userId || 0;
@@ -868,6 +1009,14 @@ export function App() {
     if (isApiSession() && view === 7) {
       try {
         await loadBankLookups();
+      } catch (err) {
+        notifyError(err.message);
+        return;
+      }
+    }
+    if (isApiSession() && view === 11) {
+      try {
+        await loadChartCatalog();
       } catch (err) {
         notifyError(err.message);
         return;
@@ -1302,7 +1451,7 @@ export function App() {
               {...{ data, can, update, Modal, Field }}
               userId={current?.id || current?.userId || 0}
               reportLabel={(title) => reportLabel(data, current, title)}
-              busy={loading || opening}
+              busy={false}
               prepareVoucher={async () => {
                 if (!isApiSession()) return;
                 setOpening(true);
@@ -1333,7 +1482,7 @@ export function App() {
                 (row) => row.type === "Forex buy" || row.type === "Forex sell",
               )}
               userId={current?.id || current?.userId || 0}
-              busy={loading}
+              busy={listingBusy}
               refresh={async (saved) => {
                 const current = isApiSession()
                   ? listedDesks
@@ -1390,17 +1539,23 @@ export function App() {
                 open={open}
                 go={go}
                 exportable={can(name, "Print")}
-                busy={loading}
+                busy={[4, 5, 18].includes(view) ? false : listingBusy}
               />
             </>
           ) : view === 10 ? (
-            <ChartOfAccounts {...{ data, can, update }} busy={loading} />
+            <ChartOfAccounts
+              {...{ data, can, update }}
+              busy={listingBusy}
+              save={isApiSession() ? saveChartRecord : undefined}
+              loadAccount={isApiSession() ? loadChartAccount : undefined}
+              loadChildren={isApiSession() ? loadChartChildren : undefined}
+            />
           ) : view === 17 ? (
             <ListsOfValues
               {...{ data, can, update }}
               save={saveLookupRecord}
               openList={openLookupList}
-              busy={loading}
+              busy={listingBusy}
             />
           ) : view === 16 ? (
             <RegisterForms
@@ -1411,7 +1566,7 @@ export function App() {
               }
               can={can}
               edit={openRecord}
-              busy={loading}
+              busy={listingBusy}
             />
           ) : view === 14 ? (
             <CalendarList
@@ -1420,7 +1575,7 @@ export function App() {
               }
               can={can}
               edit={editCalendar}
-              busy={loading || opening}
+              busy={openingBusy}
             />
           ) : view === 8 ? (
             <Companies
@@ -1466,7 +1621,7 @@ export function App() {
                 }
                 show({ row });
               }}
-              busy={loading || opening}
+              busy={openingBusy}
             />
           ) : (
             <>
@@ -1486,7 +1641,7 @@ export function App() {
                       : data
                 }
                 edit={view === 9 ? editBeneficiary : openRecord}
-                busy={loading}
+                busy={view === 11 ? false : listingBusy}
               />
               {view === 7 && can("Transfers") && (
                 <div className="bank-history">
@@ -1497,7 +1652,7 @@ export function App() {
                     open={open}
                     go={go}
                     exportable={can("Transfers", "Print")}
-                    busy={loading}
+                    busy={false}
                   />
                 </div>
               )}

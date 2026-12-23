@@ -28,17 +28,99 @@ export const formApiNames = {
 const formUiNames = Object.fromEntries(
   Object.entries(formApiNames).map(([ui, api]) => [api.toLowerCase(), ui]),
 );
+const formUiAliases = {
+  bank: "Banks",
+  payment: "Payments",
+  "forex desk": "Forex desk",
+  "chart of accounts": "Chart of accounts",
+  "opening balance": "Opening balances",
+  "list of value": "Lists of values",
+  "list of values": "Lists of values",
+  "loan receipt": "Loan receipts",
+  "register forms": "Registered forms",
+  "registered form": "Registered forms",
+  approval: "Approvals",
+  transfer: "Transfers",
+};
 
-export const uiFormName = (name) =>
-  formUiNames[String(name || "").toLowerCase()] || name;
+export const uiFormName = (name) => {
+  const key = String(name || "")
+    .trim()
+    .toLowerCase();
+  return formUiNames[key] || formUiAliases[key] || name;
+};
 export const apiFormName = (name) => formApiNames[name] || name;
+
+const chartNatureFromApi = {
+  asset: "Assets",
+  assets: "Assets",
+  liability: "Liabilities",
+  liabilities: "Liabilities",
+  equity: "Equity",
+  income: "Income",
+  revenue: "Income",
+  expense: "Expenses",
+  expenses: "Expenses",
+};
+const chartNatureToApi = {
+  Assets: "Asset",
+  Liabilities: "Liability",
+  Equity: "Equity",
+  Income: "Income",
+  Expenses: "Expense",
+};
+
+export function mapChartAccount(raw = {}) {
+  const Code = raw.accountCode || raw.Code || "";
+  const parts = String(Code)
+    .split("-")
+    .filter(Boolean);
+  const Level = Number(raw.level || raw.Level || parts.length || 1);
+  const natureKey = String(raw.codeNature || raw.Nature || "")
+    .trim()
+    .toLowerCase();
+  return {
+    id: raw.accountId || raw.id || 0,
+    Code,
+    Name: raw.accountDesc || raw.Name || "",
+    Nature: chartNatureFromApi[natureKey] || raw.Nature || "",
+    Parent: raw.Parent || (Level <= 1 ? "Root" : parts.slice(0, -1).join("-")),
+    Level,
+    Status:
+      raw.status === false || raw.Status === "Inactive" ? "Inactive" : "Active",
+    segment1: raw.segment1 || parts[0] || "",
+    segment2: raw.segment2 || parts[1] || "",
+    segment3: raw.segment3 || parts[2] || "",
+    segment4: raw.segment4 || parts[3] || "",
+    segment5: raw.segment5 || parts[4] || "",
+    codeType: raw.codeType || (Level === 5 ? "Detail" : "Group"),
+    isDefault: !!raw.isDefault,
+  };
+}
+
+export function chartAccountPayload(account = {}) {
+  const parts = String(account.Code || "")
+    .split("-")
+    .filter(Boolean);
+  return {
+    level: account.Level || parts.length || 1,
+    accountDesc: account.Name,
+    segment1: account.segment1 || parts[0] || "",
+    segment2: account.segment2 || parts[1] || "",
+    segment3: account.segment3 || parts[2] || "",
+    segment4: account.segment4 || parts[3] || "",
+    codeNature: chartNatureToApi[account.Nature] || account.Nature || "",
+    status: account.Status !== "Inactive",
+  };
+}
 
 export function asDate(value) {
   if (!value) return "";
-  if (typeof value === "string") return value.slice(0, 10);
-  if (value.year)
-    return value.year + "-" + pad(value.month) + "-" + pad(value.day);
-  return "";
+  let iso = "";
+  if (typeof value === "string") iso = value.slice(0, 10);
+  else if (value.year)
+    iso = value.year + "-" + pad(value.month) + "-" + pad(value.day);
+  return !iso || iso.startsWith("0001-") ? "" : iso;
 }
 
 export function asTime(value) {
@@ -67,25 +149,202 @@ const active = (value) =>
 const userActive = (value) =>
   value === true || value === "Inactive" || value === "1" ? "Inactive" : "Active";
 
+function asList(value) {
+  if (Array.isArray(value)) return value;
+  if (value && Array.isArray(value.$values)) return value.$values;
+  return null;
+}
+
+function field(raw, ...names) {
+  if (!raw || typeof raw !== "object") return undefined;
+  for (const name of names) {
+    if (Object.prototype.hasOwnProperty.call(raw, name)) return raw[name];
+  }
+  const keys = Object.keys(raw);
+  for (const name of names) {
+    const found = keys.find(
+      (key) => key.toLowerCase() === String(name).toLowerCase(),
+    );
+    if (found) return raw[found];
+  }
+  return undefined;
+}
+
+function firstList(...values) {
+  for (const value of values) {
+    const list = asList(value);
+    if (list?.length) return list;
+  }
+  return [];
+}
+
+function truthyFlag(value) {
+  return value === true || value === "true" || value === 1 || value === "1";
+}
+
+export function usableFunctions(rows = []) {
+  return (rows || []).filter((row) => {
+    if (!row || row.Status === "Inactive") return false;
+    if (row.Rights?.length && !row.Rights.includes("View")) return false;
+    const form = uiFormName(row.Form || row.functionName || row.description);
+    return modules.includes(form);
+  });
+}
+
+function loginRoleHeader(line = {}) {
+  const nested = field(line, "role");
+  return nested && typeof nested === "object" ? nested : line;
+}
+
+function loginRoleFunctions(line = {}) {
+  const header = loginRoleHeader(line);
+  return firstList(
+    field(line, "functions"),
+    field(line, "roleFunctions"),
+    field(line, "forms"),
+    field(header, "functions"),
+    field(header, "roleFunctions"),
+    field(header, "forms"),
+  );
+}
+
+function loginRoleReports(line = {}) {
+  const header = loginRoleHeader(line);
+  return firstList(
+    field(line, "reports"),
+    field(header, "reports"),
+  );
+}
+
+function loginFunctionRow(row) {
+  if (typeof row === "string")
+    return { functionName: row, vw: true, status: true };
+  if (row && typeof row === "object" && field(row, "function") && typeof field(row, "function") === "object")
+    return { ...field(row, "function"), ...row };
+  return row || {};
+}
+
+function isLoginFunctionGrant(row) {
+  if (!row || typeof row !== "object") return false;
+  const roleName = field(row, "role", "roleName");
+  const functionName = field(row, "functionName", "formName", "reportName");
+  return typeof roleName === "string" && !!functionName && !asList(field(row, "functions"));
+}
+
+function grantRights(row) {
+  const mapped = mapRoleFunction({
+    ...row,
+    vw: field(row, "vw", "view"),
+    cr: field(row, "cr", "create"),
+    ed: field(row, "ed", "edit"),
+    print: field(row, "print"),
+    post: field(row, "post"),
+    cancel: field(row, "cancel"),
+    approval: field(row, "approval", "approve"),
+    status: field(row, "status", "Status"),
+  });
+  if (!mapped.Rights?.length) mapped.Rights = ["View"];
+  if (field(row, "status", "Status") === "Active") mapped.Status = "Active";
+  return mapped;
+}
+
+export function mapLoginRoles(rows = []) {
+  const list = asList(rows) || [];
+  if (!list.some(isLoginFunctionGrant)) return list.map(mapLoginRole);
+  const groups = [];
+  const index = new Map();
+  for (const row of list) {
+    if (!isLoginFunctionGrant(row)) {
+      const mapped = mapLoginRole(row);
+      if (mapped.Role || mapped.roleId) groups.push(mapped);
+      continue;
+    }
+    const name = String(field(row, "role", "roleName") || "").trim();
+    if (!name) continue;
+    let group = index.get(name.toLowerCase());
+    if (!group) {
+      group = {
+        Role: name,
+        Status: "Active",
+        Assigned: asDate(field(row, "assigned", "creationDate")) || "",
+        application: name,
+        Functions: [],
+        Reports: [],
+      };
+      index.set(name.toLowerCase(), group);
+      groups.push(group);
+    }
+    const type = String(field(row, "roleType") || "F").toUpperCase();
+    if (type === "R" || type === "REPORT") {
+      const report = mapRoleReport({
+        reportName: field(row, "functionName", "reportName"),
+        displayName: field(row, "description", "displayName"),
+        status: field(row, "status") === "Inactive" ? false : true,
+      });
+      if (report.Report && !group.Reports.some((item) => item.Report === report.Report))
+        group.Reports.push(report);
+      continue;
+    }
+    const mapped = grantRights(row);
+    const existing = group.Functions.find(
+      (item) => item.Form === mapped.Form || item.functionName === mapped.functionName,
+    );
+    if (existing) {
+      existing.Rights = [...new Set([...(existing.Rights || []), ...(mapped.Rights || [])])];
+      if (mapped.Status !== "Inactive") existing.Status = "Active";
+    } else if (mapped.Form || mapped.functionName) {
+      group.Functions.push(mapped);
+    }
+  }
+  return groups;
+}
+
 export function mapLoginRole(line = {}) {
-  const functions = line.functions || line.Functions || line.roleFunctions || [];
-  const reports = line.reports || line.Reports || [];
+  if (typeof line === "string")
+    return {
+      Role: line,
+      Status: "Active",
+      Assigned: "",
+      Functions: [],
+      Reports: [],
+    };
+  const header = loginRoleHeader(line);
+  const functions = loginRoleFunctions(line).map(loginFunctionRow);
+  const reports = loginRoleReports(line);
+  const status = field(line, "status", "Status") ?? field(header, "status", "Status");
+  let mappedFunctions = functions
+    .map((row) => {
+      const mapped = row.Form && row.Rights ? row : mapRoleFunction(row);
+      if (!mapped.Rights?.length) mapped.Rights = ["View"];
+      return mapped;
+    })
+    .filter((row) => row.Form || row.functionName);
+  if (
+    mappedFunctions.length &&
+    mappedFunctions.every((row) => row.Status === "Inactive")
+  )
+    mappedFunctions = mappedFunctions.map((row) => ({
+      ...row,
+      Status: "Active",
+    }));
   return {
-    Role: line.roleName || line.Role || line.name || line.application || "",
+    Role:
+      field(header, "roleName", "Role", "name") ||
+      field(line, "roleName", "Role", "name") ||
+      field(header, "application") ||
+      field(line, "application") ||
+      "",
     Status:
-      line.status === "Revoked" || line.status === false ? "Revoked" : "Active",
-    Assigned: asDate(line.creationDate) || "",
-    roleId: line.roleId || line.id,
-    lineId: line.lineId,
-    application: line.application || "",
-    Functions: functions
-      .map((row) => {
-        const mapped = row.Form ? row : mapRoleFunction(row);
-        if (!mapped.Rights?.length && row.vw !== false)
-          mapped.Rights = ["View"];
-        return mapped;
-      })
-      .filter((row) => row.Form || row.functionName),
+      status === "Revoked" || status === "Inactive" ? "Revoked" : "Active",
+    Assigned: asDate(field(line, "creationDate") || field(header, "creationDate")) || "",
+    roleId:
+      field(header, "roleId") ||
+      field(line, "roleId") ||
+      field(header, "id") ||
+      (field(line, "lineId") ? undefined : field(line, "id")),
+    lineId: field(line, "lineId"),
+    application: field(header, "application") || field(line, "application") || "",
+    Functions: mappedFunctions,
     Reports: reports
       .map((row) => (row.Report ? row : mapRoleReport(row)))
       .filter((row) => row.Report),
@@ -95,25 +354,35 @@ export function mapLoginRole(line = {}) {
 export function mapUser(raw = {}) {
   const start = asTime(raw.loginStartTime);
   const end = asTime(raw.loginEndTime);
-  const roles = (raw.roles || raw.Roles || raw.appUserLine || []).map(
-    mapLoginRole,
+  const roleRows = firstList(
+    field(raw, "roles"),
+    field(raw, "appUserLine"),
+    field(raw, "userRoles"),
   );
+  const roles = mapLoginRoles(roleRows);
   return {
-    id: raw.id,
-    Username: raw.userName || raw.username || "",
-    "First name": raw.firstName || "",
-    "Last name": raw.lastName || "",
-    Email: raw.email || "",
-    Mobile: raw.mobile || raw.phoneNumber || "",
+    id: field(raw, "id"),
+    Username: field(raw, "userName", "username", "Username") || "",
+    "First name": field(raw, "firstName") || "",
+    "Last name": field(raw, "lastName") || "",
+    Email: field(raw, "email") || "",
+    Mobile: field(raw, "mobile", "phoneNumber") || "",
     From: asDate(raw.dateFrom),
     Until: asDate(raw.dateTo),
     Status: userActive(raw.status),
     Dashboard: raw.dashboard !== false,
-    RestrictLogin: !!(raw.loginTime || start || end),
+    RestrictLogin:
+      raw.loginTime === true || raw.loginTime === "true" || raw.loginTime === 1
+        ? !!(start && end && start !== end)
+        : raw.loginTime === false ||
+            raw.loginTime === "false" ||
+            raw.loginTime === 0
+          ? false
+          : !!(start && end && start !== end),
     StartTime: start,
     EndTime: end,
     Sunday: !!raw.sunday,
-    Roles: roles.filter((r) => r.Role),
+    Roles: roles.filter((r) => r.Role || r.roleId),
     userId: raw.userId || raw.id,
   };
 }
@@ -304,18 +573,35 @@ const functionRights = [
 ];
 
 export function mapRoleFunction(raw = {}) {
-  const Form = uiFormName(raw.functionName || raw.description || raw.Form || "");
+  if (typeof raw === "string") raw = { functionName: raw, vw: true, status: true };
+  const source =
+    field(raw, "functionName", "formName", "Form", "name", "description") || "";
+  const Form = uiFormName(source);
+  const rightsSource = {
+    vw: field(raw, "vw", "view"),
+    cr: field(raw, "cr", "create"),
+    ed: field(raw, "ed", "edit"),
+    print: field(raw, "print"),
+    post: field(raw, "post"),
+    cancel: field(raw, "cancel"),
+    approval: field(raw, "approval", "approve"),
+  };
+  const flagged = functionRights
+    .filter(([key]) => truthyFlag(rightsSource[key]))
+    .map(([, right]) => right);
+  const status = field(raw, "status", "Status");
   return {
-    id: raw.id,
+    id: field(raw, "id"),
     Form,
-    Rights: raw.Rights?.length
-      ? raw.Rights
-      : functionRights.filter(([key]) => raw[key]).map(([, right]) => right),
-    Status: raw.Status || (raw.status === false ? "Inactive" : "Active"),
-    formId: raw.formId || 0,
-    operatingUnit: raw.operatingUnit || "",
-    description: raw.description || Form,
-    functionName: raw.functionName || apiFormName(Form),
+    Rights: raw.Rights?.length ? raw.Rights : flagged,
+    Status:
+      status === false || status === "Inactive" || status === "0" || status === 0
+        ? "Inactive"
+        : "Active",
+    formId: field(raw, "formId") || 0,
+    operatingUnit: field(raw, "operatingUnit") || "",
+    description: field(raw, "description") || Form,
+    functionName: field(raw, "functionName") || apiFormName(Form),
   };
 }
 
@@ -332,14 +618,22 @@ export function mapRoleReport(raw = {}) {
 
 export function roleFunctionsFrom(raw = {}) {
   const header = raw.role && typeof raw.role === "object" ? raw.role : raw;
-  const rows = raw.functions || raw.Functions || header.functions || header.Functions;
-  return Array.isArray(rows) ? rows : null;
+  const rows =
+    asList(raw.functions) ||
+    asList(raw.Functions) ||
+    asList(header.functions) ||
+    asList(header.Functions);
+  return rows;
 }
 
 export function roleReportsFrom(raw = {}) {
   const header = raw.role && typeof raw.role === "object" ? raw.role : raw;
-  const rows = raw.reports || raw.Reports || header.reports || header.Reports;
-  return Array.isArray(rows) ? rows : null;
+  const rows =
+    asList(raw.reports) ||
+    asList(raw.Reports) ||
+    asList(header.reports) ||
+    asList(header.Reports);
+  return rows;
 }
 
 function uniqueRoleRows(rows, key) {
@@ -884,13 +1178,37 @@ export function mergeForms(local, remote) {
   return next;
 }
 
+function catalogRole(data, role) {
+  const roles = data.Roles || [];
+  if (role.roleId) {
+    const byId = roles.find((item) => item.id === role.roleId);
+    if (byId) return byId;
+  }
+  return roles.find((item) => role.Role && item.Name === role.Role);
+}
+
 export function sessionUser(raw, data) {
   const user = mapUser(raw);
   const local = (data.Users || []).find(
-    (row) => row.Username.toLowerCase() === user.Username.toLowerCase(),
+    (row) =>
+      row.Username?.toLowerCase() === user.Username.toLowerCase() ||
+      (user.Email && row.Email?.toLowerCase() === user.Email.toLowerCase()),
   );
-  const Roles = user.Roles.length
-    ? user.Roles
+  const mapped = (user.Roles || []).map((role) => {
+    const match = catalogRole(data, role);
+    if (!match) return role;
+    return {
+      ...role,
+      Role: match.Name || role.Role,
+      application: role.application || match.Application,
+      Functions: usableFunctions(role.Functions).length
+        ? role.Functions
+        : match.Forms || [],
+      Reports: role.Reports?.length ? role.Reports : match.Reports || [],
+    };
+  });
+  const Roles = mapped.some((role) => role.Role && role.Status !== "Revoked")
+    ? mapped
     : local?.Roles?.length
       ? local.Roles
       : (data.Roles || [])

@@ -50,15 +50,15 @@ import {
   mapCalendarLine,
   calendarPayload,
   calendarLinePayload,
+  mapChartAccount,
+  chartAccountPayload,
 } from "./mappers.js";
 import { buildPeriods, periodMap } from "../domain/calendar.js";
 import { lookupRows, lookupSeeds } from "../domain/lists.js";
 import { PAGE_SIZE } from "../domain/pages.js";
 
 export async function signInRequest(username, password) {
-  return unwrap(
-    await apiPost("Login/SignIn", { username, password }),
-  );
+  return apiPost("Login/SignIn", { username, password });
 }
 
 export async function signOutRequest() {
@@ -209,6 +209,7 @@ export function createdId(created) {
     nested?.roleId ||
     nested?.userId ||
     nested?.calendarId ||
+    nested?.accountId ||
     nested?.lineId ||
     0
   );
@@ -1233,6 +1234,72 @@ export async function saveCalendar(calendar, userId) {
     lines: nextLines.length ? nextLines : wanted,
   };
   return saved;
+}
+
+export async function listChartAccounts() {
+  return (await apiGetAll("ChartOfAccounts/GetAll", 100)).map(mapChartAccount);
+}
+
+export async function getChartAccount(id) {
+  return mapChartAccount(
+    unwrap(await apiGet("ChartOfAccounts/GetById/" + id)),
+  );
+}
+
+export async function listChartByLevel(level, parent) {
+  const query = {};
+  if (parent) {
+    const parts = String(parent.Code || "")
+      .split("-")
+      .filter(Boolean);
+    query.segment1 = parent.segment1 || parts[0] || "";
+    query.segment2 = parent.segment2 || parts[1] || "";
+    query.segment3 = parent.segment3 || parts[2] || "";
+    query.segment4 = parent.segment4 || parts[3] || "";
+  }
+  return listOf(
+    await apiGet("ChartOfAccounts/GetByLevel/" + level, query),
+  ).map(mapChartAccount);
+}
+
+export async function createChartAccount(account, userId) {
+  return unwrap(
+    await apiPost("ChartOfAccounts/Create", chartAccountPayload(account), {
+      userId,
+    }),
+  );
+}
+
+export async function updateChartAccount(account, userId) {
+  return unwrap(
+    await apiPut(
+      "ChartOfAccounts/UpdateById/" + account.id,
+      chartAccountPayload(account),
+      { userId },
+    ),
+  );
+}
+
+export async function saveChartAccount(account, userId) {
+  const created = account.id
+    ? await updateChartAccount(account, userId)
+    : await createChartAccount(account, userId);
+  const id = account.id || createdId(created) || 0;
+  if (id) {
+    try {
+      return await getChartAccount(id);
+    } catch {
+      return { ...account, id };
+    }
+  }
+  const match = (await listChartByLevel(account.Level, {
+    Code: account.Parent,
+  })).find(
+    (row) =>
+      row.Code === account.Code ||
+      row.Name.trim().toLowerCase() === account.Name.trim().toLowerCase(),
+  );
+  return match || { ...account, id: match?.id || 0 };
 }
 
 export { periodMap };

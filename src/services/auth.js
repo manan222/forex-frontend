@@ -1,8 +1,14 @@
 import { dateKey } from "../demo/data.js";
 import { roleNames } from "../domain/access.js";
-import { ApiError } from "./api.js";
-import { signInRequest, signOutRequest } from "./deltaApi.js";
-import { sessionUser } from "./mappers.js";
+import {
+  ApiError,
+  clearToken,
+  currentToken,
+  readToken,
+  storeToken,
+} from "./api.js";
+import { getRole, signInRequest, signOutRequest } from "./deltaApi.js";
+import { sessionUser, usableFunctions } from "./mappers.js";
 
 // Demo sign-in against the users stored in this browser. Each user keeps a
 // salted SHA-256 hash, never the password itself. This is only a demo gate:
@@ -128,44 +134,135 @@ function localSignIn(data, login, password) {
     );
   sessionStorage.setItem(KEY, user.Username);
   sessionStorage.removeItem(API_KEY);
+  localStorage.removeItem(API_KEY);
+  localStorage.removeItem(KEY);
+  clearToken();
   return user.Username;
 }
 
 function storeApiSession(user) {
-  sessionStorage.setItem(KEY, user.Username);
-  sessionStorage.setItem(API_KEY, JSON.stringify(user));
+  localStorage.setItem(KEY, user.Username);
+  localStorage.setItem(API_KEY, JSON.stringify(user));
+  sessionStorage.removeItem(KEY);
+  sessionStorage.removeItem(API_KEY);
 }
 
 export function currentApiUser() {
   try {
-    return JSON.parse(sessionStorage.getItem(API_KEY) || "null");
+    return JSON.parse(
+      localStorage.getItem(API_KEY) ||
+        sessionStorage.getItem(API_KEY) ||
+        "null",
+    );
   } catch {
     return null;
   }
 }
 
 export function isApiSession() {
-  return !!currentApiUser();
+  return !!currentApiUser() || !!currentToken();
+}
+
+export function dropApiSession() {
+  localStorage.removeItem(KEY);
+  localStorage.removeItem(API_KEY);
+  sessionStorage.removeItem(KEY);
+  sessionStorage.removeItem(API_KEY);
+  clearToken();
 }
 
 function named(raw) {
   return !!(raw && (raw.userName || raw.username || raw.email || raw.Username));
 }
 
+function asList(value) {
+  if (Array.isArray(value)) return value;
+  if (value && Array.isArray(value.$values)) return value.$values;
+  return null;
+}
+
+function roleRows(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const list =
+    asList(raw.roles) ||
+    asList(raw.Roles) ||
+    asList(raw.appUserLine) ||
+    asList(raw.userRoles) ||
+    asList(raw.userRole) ||
+    asList(raw.assignedRoles);
+  return list?.length ? list : null;
+}
+
+function findRoles(raw, depth = 0) {
+  if (!raw || typeof raw !== "object" || depth > 4) return null;
+  const direct = roleRows(raw);
+  if (direct) return direct;
+  for (const key of [
+    "user",
+    "currentUser",
+    "appUser",
+    "result",
+    "data",
+    "value",
+  ]) {
+    const nested = findRoles(raw[key], depth + 1);
+    if (nested) return nested;
+  }
+  return null;
+}
+
 function loginUser(raw) {
   if (!raw || typeof raw !== "object") return {};
-  if (named(raw) || raw.roles || raw.Roles || raw.appUserLine) return raw;
-  for (const key of ["user", "currentUser", "appUser", "result"]) {
-    const nested = raw[key];
-    if (nested && typeof nested === "object") return loginUser(nested);
+  let user = raw;
+  if (!(named(raw) || roleRows(raw))) {
+    for (const key of ["user", "currentUser", "appUser", "result", "data"]) {
+      const nested = raw[key];
+      if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+        user = loginUser(nested);
+        break;
+      }
+    }
   }
-  return raw;
+  const roles = findRoles(raw) || roleRows(user);
+  return roles ? { ...user, roles } : user;
+}
+
+async function withRoleFunctions(user) {
+  const roles = await Promise.all(
+    (user.Roles || []).map(async (role) => {
+      if (usableFunctions(role.Functions).length || !role.roleId) return role;
+      try {
+        const remote = await getRole(role.roleId);
+        const forms = remote.Forms || [];
+        return {
+          ...role,
+          Role: role.Role || remote.Name,
+          application: role.application || remote.Application,
+          Functions: usableFunctions(forms).length
+            ? forms
+            : usableFunctions(role.Functions).length
+              ? role.Functions
+              : forms.length
+                ? forms.map((row) => ({ ...row, Status: "Active", Rights: row.Rights?.length ? row.Rights : ["View"] }))
+                : role.Functions || [],
+          Reports: role.Reports?.length ? role.Reports : remote.Reports || [],
+        };
+      } catch {
+        return role;
+      }
+    }),
+  );
+  const next = { ...user, Roles: roles };
+  storeApiSession(next);
+  return next;
 }
 
 function apiProfile(signedIn, login, data) {
   const raw = loginUser(signedIn);
   const user = sessionUser(
-    named(raw) ? raw : { ...raw, userName: login.trim() },
+    named(raw)
+      ? raw
+      : { ...raw, userName: raw.userName || raw.username || login.trim() },
     data,
   );
   if (!user.Username) user.Username = login.trim();
@@ -177,8 +274,8 @@ function apiProfile(signedIn, login, data) {
 
 export async function restoreSession() {
   const user = currentApiUser();
-  if (user?.Username && canSignIn(user)) return user;
-  return null;
+  if (!user?.Username) return null;
+  return withRoleFunctions(user);
 }
 
 export async function signIn(data, login, password) {
@@ -187,17 +284,13 @@ export async function signIn(data, login, password) {
     throw Error("Enter your email or username and password.");
   try {
     const signedIn = await signInRequest(name, password);
-    const user = apiProfile(signedIn, name, data);
-    if (!canSignIn(user)) {
-      sessionStorage.removeItem(KEY);
-      sessionStorage.removeItem(API_KEY);
-      throw Error(
-        "This account is inactive, outside its access dates or login hours, or has no active role. Contact an administrator.",
-      );
-    }
+    const token = readToken(signedIn);
+    if (token) storeToken(token);
+    const user = await withRoleFunctions(apiProfile(signedIn, name, data));
     return user.Username;
   } catch (err) {
-    const status = err instanceof ApiError ? err.status : err.status;
+    if (!(err instanceof ApiError)) throw err;
+    const status = err.status;
     if (status && ![400, 401, 500, 0].includes(status)) throw err;
     try {
       return localSignIn(data, login, password);
@@ -215,12 +308,13 @@ export async function signIn(data, login, password) {
 }
 
 export function currentSession() {
-  return sessionStorage.getItem(KEY) || "";
+  return (
+    localStorage.getItem(KEY) || sessionStorage.getItem(KEY) || ""
+  );
 }
 
 export async function signOut() {
   const remote = isApiSession();
-  sessionStorage.removeItem(KEY);
-  sessionStorage.removeItem(API_KEY);
+  dropApiSession();
   if (remote) await signOutRequest();
 }

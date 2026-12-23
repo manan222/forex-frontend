@@ -39,6 +39,7 @@ function LevelGrid({
   onSelect,
   can,
   onSave,
+  onEdit,
   extra,
   filters = false,
   heading = true,
@@ -68,7 +69,7 @@ function LevelGrid({
   const adding = edit && !edit.Code;
   // Only this parent's rows are needed to find the next free code.
   const next = parent && nextCode({ "Chart of accounts": rows }, parent);
-  function commit(e) {
+  async function commit(e) {
     e?.preventDefault();
     const name = edit.Name.trim();
     if (!name) return warn("Enter an account name.");
@@ -80,10 +81,14 @@ function LevelGrid({
       )
     )
       return warn("Name already used at this level under the same parent.");
-    const result = onSave({ ...edit, Name: name });
-    if (result) return warn(result);
-    warn("");
-    setEdit(null);
+    try {
+      const result = await onSave({ ...edit, Name: name });
+      if (result) return warn(result);
+      warn("");
+      setEdit(null);
+    } catch (err) {
+      warn(err.message);
+    }
   }
   const key = (e) => {
     if (e.key === "Enter") commit(e);
@@ -266,9 +271,14 @@ function LevelGrid({
                           className="icon-button"
                           aria-label={"Edit " + a.Name}
                           disabled={!!edit}
-                          onClick={(e) => {
+                          onClick={async (e) => {
                             e.stopPropagation();
-                            setEdit({ ...a });
+                            try {
+                              const row = onEdit ? await onEdit(a) : a;
+                              setEdit({ ...row });
+                            } catch (err) {
+                              warn(err.message);
+                            }
                           }}
                         >
                           <Pencil />
@@ -332,7 +342,15 @@ function LevelGrid({
   );
 }
 
-export function ChartOfAccounts({ data, can, update, busy }) {
+export function ChartOfAccounts({
+  data,
+  can,
+  update,
+  busy,
+  save,
+  loadAccount,
+  loadChildren,
+}) {
   const [pick, setPick] = useState({}),
     [five, open] = useState(null);
   const allow = (a) => can("Chart of accounts", a);
@@ -347,13 +365,17 @@ export function ChartOfAccounts({ data, can, update, busy }) {
     l4 = s3 ? childrenOf(data, s3) : [],
     s4 = choose(l4, pick[4]);
   const find = (code) => chartOf(data).find((a) => a.Code === code);
-  const select = (level) => (code) => {
+  const select = (level) => async (code) => {
     const next = { ...pick, [level]: code };
     for (let l = level + 1; l <= LEVELS; l++) delete next[l];
     setPick(next);
+    const account = find(code);
+    if (loadChildren && account && account.Level < LEVELS)
+      await loadChildren(account);
   };
   function saveUnder(parent) {
-    return (edit) => {
+    return async (edit) => {
+      if (save) return save(edit, parent);
       const list = chartOf(data);
       if (edit.Code) {
         update(
@@ -447,6 +469,7 @@ export function ChartOfAccounts({ data, can, update, busy }) {
             onSelect={select(2)}
             can={allow}
             onSave={saveUnder(find(s1))}
+            onEdit={loadAccount}
             busy={busy}
           />
         </section>
@@ -460,6 +483,7 @@ export function ChartOfAccounts({ data, can, update, busy }) {
             onSelect={select(3)}
             can={allow}
             onSave={saveUnder(find(s2))}
+            onEdit={loadAccount}
             busy={busy}
           />
         </section>
@@ -473,6 +497,7 @@ export function ChartOfAccounts({ data, can, update, busy }) {
             onSelect={select(4)}
             can={allow}
             onSave={saveUnder(find(s3))}
+            onEdit={loadAccount}
             busy={busy}
             extra={(a) => {
               const n = childrenOf(data, a.Code).length;
@@ -481,9 +506,10 @@ export function ChartOfAccounts({ data, can, update, busy }) {
                   type="button"
                   className="outline small level5"
                   aria-label={"Open level 5 accounts under " + a.Name}
-                  onClick={(e) => {
+                  onClick={async (e) => {
                     e.stopPropagation();
-                    select(4)(a.Code);
+                    await select(4)(a.Code);
+                    if (loadChildren) await loadChildren(a);
                     open(a.Code);
                   }}
                 >
@@ -518,6 +544,7 @@ export function ChartOfAccounts({ data, can, update, busy }) {
             heading={false}
             busy={busy}
             onSave={saveUnder(level5)}
+            onEdit={loadAccount}
           />
           <footer>
             <button type="button" onClick={() => open(null)}>

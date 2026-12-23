@@ -5,6 +5,7 @@ import {
   formPayload,
   mapBank,
   mapForm,
+  mapLoginRole,
   mapUser,
   mergeBanks,
   mergeForms,
@@ -152,5 +153,53 @@ const synced = sessionUser(
   { ...seed, Users: [{ Username: "sysadmin", Roles: [] }] },
 );
 assert.ok(synced.Roles.length > 0);
+
+const nestedLogin = sessionUser(
+  {
+    userName: "sysadmin",
+    firstName: "Rashid",
+    lastName: "Butt",
+    roles: [
+      {
+        role: {
+          roleId: 2,
+          roleName: "Management Sysadmin",
+          application: "Management",
+        },
+        functions: [
+          {
+            functionName: "BankMaster",
+            description: "Bank",
+            vw: true,
+            cr: true,
+            ed: true,
+            status: true,
+          },
+          {
+            functionName: "Companies",
+            description: "Companies",
+            vw: true,
+            status: true,
+          },
+        ],
+        reports: [],
+      },
+    ],
+  },
+  seed,
+);
+assert.equal(nestedLogin.Roles[0].Role, "Management Sysadmin");
+assert.equal(nestedLogin.Roles[0].roleId, 2);
+assert.equal(nestedLogin.Roles[0].Functions[0].Form, "Banks");
+assert.ok(nestedLogin.Roles[0].Functions[0].Rights.includes("View"));
+assert.equal(
+  mapLoginRole({
+    roleName: "Analyst",
+    functions: {
+      $values: [{ functionName: "Dashboard", vw: true, status: true }],
+    },
+  }).Functions[0].Form,
+  "Dashboard",
+);
 
 console.log("API mapper checks passed");
