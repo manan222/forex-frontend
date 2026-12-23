@@ -156,7 +156,6 @@ export function BeneficiaryForm({
     if (
       [
         "Name",
-        "Address",
         "City",
         "Bank",
         "Branch",
@@ -414,12 +413,9 @@ export function BeneficiaryForm({
               options: codes,
               disabled: !!receiving,
             })}
-            {field("Name", "Beneficiary name", { readOnly: !!record })}
+            {field("Name", "Beneficiary name")}
             {field("Account number")}
             {field("IBAN", "IBAN (optional)", { optional: true })}
-            <div className="full">
-              {field("Address", "Beneficiary address")}
-            </div>
           </div>
         </>
       )}

@@ -285,7 +285,9 @@ export function Directory({ data, name, edit, can, update, busy }) {
         ? ["Username", "First name", "Last name", "Email", "Roles", "Status"]
         : name === "Roles"
           ? ["Name", "Application", "Description", "Forms", "Reports", "Users"]
-          : Object.keys(masters[name]).slice(0, 5);
+          : name === "Beneficiaries"
+            ? ["Name", "Bank", "IBAN", "Company", "Country"]
+            : Object.keys(masters[name]).slice(0, 5);
   return (
     <section>
       <header>
@@ -305,7 +307,13 @@ export function Directory({ data, name, edit, can, update, busy }) {
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c}>{c === "usdRate" ? "Units / USD" : c}</th>
+                <th key={c}>
+                  {c === "usdRate"
+                    ? "Units / USD"
+                    : name === "Beneficiaries" && c === "Name"
+                      ? "Beneficiary name"
+                      : c}
+                </th>
               ))}
               <th />
             </tr>
