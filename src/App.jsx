@@ -1612,6 +1612,15 @@ export function App() {
                       Currencies: remote.Currencies?.length
                         ? remote.Currencies
                         : row.Currencies || [],
+                      files: remote.files?.length
+                        ? remote.files
+                        : row.files || [],
+                      attachment:
+                        remote.attachment ||
+                        remote.files?.[0] ||
+                        row.attachment ||
+                        row.files?.[0] ||
+                        null,
                     };
                   } catch (err) {
                     notifyError(err.message);

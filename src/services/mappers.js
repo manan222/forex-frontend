@@ -1314,12 +1314,18 @@ export function currencyPayload(row) {
 }
 
 export function mapCompanyFile(raw = {}) {
-  if (!raw || !(raw.fileId || raw.fileName || raw.id || raw.name)) return null;
+  if (typeof raw === "string" && raw.trim())
+    return { id: raw.trim(), fileId: 0, name: raw.trim(), filePath: "" };
+  if (!raw || typeof raw !== "object") return null;
+  const fileId = raw.fileId || raw.FileId || raw.id || 0;
+  const name = raw.fileName || raw.FileName || raw.name || "";
+  const filePath = raw.filePath || raw.FilePath || "";
+  if (!fileId && !name && !filePath) return null;
   return {
-    id: raw.fileId || raw.id,
-    fileId: raw.fileId || raw.id,
-    name: raw.fileName || raw.name || "Supporting PDF",
-    filePath: raw.filePath || "",
+    id: fileId || filePath || name,
+    fileId,
+    name: name || "Supporting PDF",
+    filePath,
   };
 }
 
@@ -1379,7 +1385,13 @@ export function mapCompany(raw = {}) {
       currencies: raw.currencies || nested.currencies || nested.Currencies,
       beneficiaries:
         raw.beneficiaries || nested.beneficiaries || nested.Beneficiaries,
-      files: raw.files || nested.files || nested.Files,
+      files:
+        (Array.isArray(raw.files) && raw.files.length && raw.files) ||
+        (Array.isArray(raw.Files) && raw.Files.length && raw.Files) ||
+        nested.files ||
+        nested.Files ||
+        raw.files ||
+        raw.Files,
     };
   }
   const type = raw.accountType || raw.Type || "Company";

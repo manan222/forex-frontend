@@ -19,7 +19,18 @@ const frequent = ["USD", "UGX", "AED", "EUR", "GBP", "CNY", "JPY"];
 const names = new Intl.DisplayNames(["en"], { type: "currency" });
 async function download(attachment) {
   try {
-    const file = await documentStore("get", attachment.id);
+    if (/^https?:\/\//i.test(attachment?.filePath || "")) {
+      window.open(attachment.filePath, "_blank", "noopener,noreferrer");
+      return;
+    }
+    const keys = [attachment?.id, attachment?.fileId, attachment?.filePath].filter(
+      (key, index, list) => key && list.indexOf(key) === index,
+    );
+    let file = null;
+    for (const key of keys) {
+      file = await documentStore("get", key);
+      if (file) break;
+    }
     if (!file) throw Error();
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file);
@@ -65,6 +76,8 @@ export function CompanyForm({
     Code: row.Code || nextCode(data.Companies),
     "Opening date": row["Opening date"] || dateKey(),
     Currencies: row.Currencies || [],
+    files: row.files || [],
+    attachment: row.attachment || row.files?.[0] || null,
   }));
   const [file, attach] = useState(null),
     [error, setError] = useState(""),

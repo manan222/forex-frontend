@@ -868,10 +868,34 @@ export async function listCompanies(options = {}) {
   );
 }
 
-export async function getCompany(id, options) {
+function companyFilesFrom(raw = {}) {
+  const nested = raw.company && typeof raw.company === "object" ? raw.company : {};
+  const rows =
+    (Array.isArray(raw.files) && raw.files) ||
+    (Array.isArray(raw.Files) && raw.Files) ||
+    (Array.isArray(nested.files) && nested.files) ||
+    (Array.isArray(nested.Files) && nested.Files) ||
+    null;
+  return rows ? rows.map(mapCompanyFile).filter(Boolean) : null;
+}
+
+export async function getCompany(id, options = {}) {
   const raw = unwrap(await apiGet("Companies/GetById/" + id));
   const mapped = mapCompany(raw);
-  return companyHasParts(raw) ? mapped : withCompanyParts(mapped, options);
+  const listed = companyFilesFrom(raw);
+  const files =
+    listed ||
+    (options.files === false || !mapped.id
+      ? mapped.files || []
+      : await listCompanyFiles(mapped.id));
+  const next = companyHasParts(raw)
+    ? mapped
+    : await withCompanyParts(mapped, options);
+  return {
+    ...next,
+    files: files.length ? files : next.files || [],
+    attachment: files[0] || next.attachment || next.files?.[0] || null,
+  };
 }
 
 export async function createCompany(company, userId) {
