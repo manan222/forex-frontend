@@ -13,13 +13,17 @@ export const activeBanks = (data) =>
 export function remitterNames(data, date) {
   return [
     ...new Set(
-      data.Banks.filter(
-        (b) =>
-          b.Status === "Active" &&
-          b["Bank type"] === "Bank" &&
-          b["Opening date"] <= date,
-      )
-        .map((b) => b["Account title"]?.trim())
+      (data.Banks || [])
+        .filter((b) => {
+          const type = String(b["Bank type"] || "Bank").toLowerCase();
+          const opened = b["Opening date"];
+          return (
+            b.Status !== "Inactive" &&
+            type === "bank" &&
+            (!opened || opened <= date)
+          );
+        })
+        .map((b) => (b["Account title"] || b.Name || "").trim())
         .filter(Boolean),
     ),
   ].sort();
@@ -186,7 +190,20 @@ export function customerCopy(r) {
     id: r.id,
     highlights: [
       [debitLabel, value(p.total)],
-      ["Exchange rate", "1 " + r.currency + " = " + rate + " " + r.target],
+      [
+        "Exchange rate",
+        "1 " +
+          r.target +
+          " = " +
+          (Number(r.rate) > 0
+            ? (1 / Number(r.rate)).toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 12,
+              })
+            : rate) +
+          " " +
+          r.currency,
+      ],
       ["Beneficiary receives", r.currency + " " + fmt(r.amount)],
     ],
     amount: value(p.principal),

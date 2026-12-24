@@ -25,6 +25,10 @@ import { Letterhead, DocumentTotals } from "../documents/Letterhead.jsx";
 import { notifySuccess, toastOnFail } from "../components/notify.js";
 
 const preferred = ["UGX", "USD", "AED", "EUR", "GBP"];
+const hardcodedRemitters = [
+  "Delta Forex Bureau Limited",
+  "Delta Trading Limited",
+];
 const sendCurrencies = [
   ...preferred,
   ...codes.filter((code) => !preferred.includes(code)).sort(),
@@ -125,6 +129,11 @@ export function TTPayment({
   );
   const [review, setReview] = useState(null),
     [busy, setBusy] = useState(false);
+  const [sendAmount, setSendAmount] = useState(() =>
+    record.id && Number(record.amount) > 0 && Number(record.rate) > 0
+      ? +(Number(record.amount) * Number(record.rate)).toFixed(2)
+      : "",
+  );
   const [adding, toggle] = useState(false),
     [error, setError] = useState(""),
     warn = toastOnFail(setError);
@@ -135,10 +144,32 @@ export function TTPayment({
   const first = r.status === "Pending",
     second = r.status === "Funding",
     approved = r.status === "Approved";
-  const eligible = data.Companies.filter((c) =>
-    c.Currencies?.some((x) => x.currency === r.target),
+  const debitAccounts = (data.Companies || []).flatMap((company) => {
+    const wallets = company.Currencies || [];
+    if (!wallets.length)
+      return [
+        {
+          value: accountLabel(company.Name, r.target || "USD"),
+          company: company.Name,
+          currency: r.target || "USD",
+        },
+      ];
+    return wallets.map((wallet) => ({
+      value: accountLabel(company.Name, wallet.currency),
+      company: company.Name,
+      currency: wallet.currency,
+    }));
+  });
+  const debitValue =
+    r.company && r.target ? accountLabel(r.company, r.target) : "";
+  const eligible = data.Companies.filter(
+    (c) =>
+      !(c.Currencies || []).length ||
+      c.Currencies.some((x) => x.currency === r.target),
   );
-  const senders = remitterNames(data, r.date);
+  const senders = [
+    ...new Set([...hardcodedRemitters, ...remitterNames(data, r.date)]),
+  ];
   const country = countries[r.destination];
   const receivingOptions = country
     ? [
@@ -165,19 +196,31 @@ export function TTPayment({
   function change(k, value) {
     if (value === r[k]) return;
     const next = { ...r, [k]: value };
-    if (k === "date" && !remitterNames(data, value).includes(r.sender))
+    if (
+      k === "date" &&
+      ![...hardcodedRemitters, ...remitterNames(data, value)].includes(r.sender)
+    )
       next.sender = "";
     if (k === "destination") next.currency = countries[value][1];
     if (["destination", "company", "currency"].includes(k)) {
       next.beneficiary = "";
     }
-    if (["destination", "currency"].includes(k)) next.amount = "";
+    if (["destination", "currency"].includes(k)) {
+      next.amount = "";
+      setSendAmount("");
+    }
     if (["destination", "currency", "target"].includes(k)) {
       next.rate = next.target === next.currency ? 1 : "";
       next.fee = "";
     }
+    if (k === "target") {
+      next.amount = "";
+      setSendAmount("");
+    }
     if (
       k === "target" &&
+      (data.Companies.find((c) => c.Name === r.company)?.Currencies || [])
+        .length &&
       !data.Companies.find((c) => c.Name === r.company)?.Currencies?.some(
         (x) => x.currency === value,
       )
@@ -186,6 +229,23 @@ export function TTPayment({
       next.beneficiary = "";
     }
     if (k === "target") next.internalRate = value === "USD" ? 1 : "";
+    set(next);
+    warn("");
+  }
+  function chooseDebit(value) {
+    const account = debitAccounts.find((row) => row.value === value);
+    if (!account) return;
+    const next = {
+      ...r,
+      company: account.company,
+      target: account.currency,
+      beneficiary: "",
+      rate: account.currency === r.currency ? 1 : "",
+      fee: "",
+      amount: "",
+      internalRate: account.currency === "USD" ? 1 : "",
+    };
+    setSendAmount("");
     set(next);
     warn("");
   }
@@ -205,6 +265,16 @@ export function TTPayment({
       inputMode: "decimal",
       ...extra,
     });
+  const quoteRate =
+    r.currency && r.target && r.currency === r.target
+      ? 1
+      : Number(r.rate) > 0
+        ? +(1 / Number(r.rate)).toFixed(12)
+        : "";
+  const receiveAmount = (send, quote) =>
+    Number(send) > 0 && Number(quote) > 0
+      ? +(Number(send) * Number(quote)).toFixed(r.currency === "JPY" ? 0 : 2)
+      : "";
   const internal = () =>
     r.target === "USD" ? null : (
       <div className="internal">
@@ -371,39 +441,65 @@ export function TTPayment({
                 options: receivingOptions,
                 disabled: !country,
               })}
-              {number(
-                "amount",
-                r.currency
-                  ? "Recipient gets · " + r.currency
-                  : "Recipient gets",
-                {
-                  type: "amount",
-                  decimals: r.currency === "JPY" ? 0 : 2,
-                  min: r.currency === "JPY" ? 1 : 0.01,
-                  disabled: !country,
+              {field("amount", r.target ? "Amount - " + r.target : "Amount", {
+                type: "amount",
+                decimals: r.target === "JPY" ? 0 : 2,
+                min: r.target === "JPY" ? 1 : 0.01,
+                disabled: !country,
+                value: sendAmount,
+                onChange: (value) => {
+                  setSendAmount(value);
+                  change("amount", receiveAmount(value, quoteRate || (r.currency === r.target ? 1 : "")));
                 },
-              )}
-              {number(
-                "rate",
-                r.currency
-                  ? "Rate · " + r.target + " per " + r.currency
-                  : "Exchange rate",
-                {
-                  min: 0.00000001,
-                  step: "any",
-                  disabled: !country,
-                  readOnly: r.currency === r.target,
-                  placeholder: "Enter rate",
+              })}
+              {field("quoteRate", r.currency ? "1 " + r.target + " = " + r.currency : "Exchange rate", {
+                type: "number",
+                min: 0.00000001,
+                step: "any",
+                inputMode: "decimal",
+                disabled: !country,
+                readOnly: r.currency === r.target,
+                placeholder: "Enter rate",
+                value: quoteRate,
+                onChange: (value) => {
+                  const quote =
+                    r.currency === r.target
+                      ? 1
+                      : Number(value) > 0
+                        ? Number(value)
+                        : "";
+                  set({
+                    ...r,
+                    rate: quote === "" ? "" : 1 / quote,
+                    amount: receiveAmount(sendAmount, quote),
+                  });
+                  warn("");
                 },
-              )}
+              })}
               {number("fee", "SWIFT charges · " + r.target, {
                 type: "amount",
                 disabled: !country,
               })}
-              {field("company", "Company · debit account", {
-                options: eligible.map((c) => c.Name),
-                formatOption: (name) => accountLabel(name, r.target),
-              })}
+              <label>
+                <span className="label-text">
+                  Company · debit account
+                  <Req />
+                </span>
+                <select
+                  required
+                  value={debitValue}
+                  onChange={(e) => chooseDebit(e.target.value)}
+                >
+                  <option value="" disabled>
+                    Select…
+                  </option>
+                  {debitAccounts.map((account) => (
+                    <option key={account.value} value={account.value}>
+                      {account.value}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {field("sender", "Remitter · shown as sender", {
                 options: senders,
               })}
@@ -428,7 +524,9 @@ export function TTPayment({
                 items={[
                   [
                     "Converted amount",
-                    r.rate && r.amount ? money(p.principal, r.target) : "—",
+                    r.rate && r.amount
+                      ? r.currency + " " + fmt(r.amount)
+                      : "—",
                   ],
                   [
                     "SWIFT charges",

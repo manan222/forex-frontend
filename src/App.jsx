@@ -323,7 +323,7 @@ export function App() {
     if (!ready || !isApiSession()) return;
     const needCompanies = [3, 6, 8, 9, 15].includes(view);
     const companyParts = {
-      currencies: view === 8,
+      currencies: view === 8 || view === 3 || view === 6,
       files: view === 8,
       beneficiaries: view === 9,
     };
@@ -1708,14 +1708,24 @@ export function App() {
           actor={current.Username}
           add={(v) => addBeneficiary(v, true)}
           data={
-            modal.trade.type === "Bank transfer" ||
-            modal.trade.type === "Forex buy" ||
-            modal.trade.type === "Forex sell"
+            modal.trade.type === "TT payment"
               ? {
                   ...data,
+                  Companies: isApiSession()
+                    ? listedCompanies.length
+                      ? listedCompanies
+                      : data.Companies
+                    : data.Companies,
                   Banks: isApiSession() ? listedBanks : data.Banks,
                 }
-              : data
+              : modal.trade.type === "Bank transfer" ||
+                  modal.trade.type === "Forex buy" ||
+                  modal.trade.type === "Forex sell"
+                ? {
+                    ...data,
+                    Banks: isApiSession() ? listedBanks : data.Banks,
+                  }
+                : data
           }
           record={modal.trade}
           can={can}

@@ -479,7 +479,7 @@ export function mapBank(raw = {}) {
     Name: raw.bankName || "",
     "Short name": raw.bankShortName || raw.bankName || "",
     Currency: raw.currency || "USD",
-    "Account title": raw.accountTitle || "",
+    "Account title": raw.accountTitle || raw.bankName || "",
     "Account number": raw.accountNumber || "",
     "Bank type": raw.bankType || "Bank",
     Use: raw.bankUse || "Transfer",
