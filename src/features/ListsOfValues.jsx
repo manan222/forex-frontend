@@ -43,7 +43,9 @@ export function ListsOfValues({
   const values = valuesOf(data, list);
   const headerFor = (name) =>
     (data.Lookups || []).find(
-      (row) => String(row.code || "").toLowerCase() === String(name || "").toLowerCase(),
+      (row) =>
+        String(row.code || "").toLowerCase() ===
+        String(name || "").toLowerCase(),
     );
   useEffect(() => {
     if (busy || !list || !openList) return;
@@ -58,7 +60,11 @@ export function ListsOfValues({
       live = false;
     };
   }, [list, busy]);
-  const { rows: listPage, pager: listPager, reset: resetLists } = usePages(names);
+  const {
+    rows: listPage,
+    pager: listPager,
+    reset: resetLists,
+  } = usePages(names);
   const {
     rows: valuePage,
     pager: valuePager,
@@ -161,81 +167,87 @@ export function ListsOfValues({
       warn("");
     }
   };
-  const editor = (x) => (
-    <tr className="editing" key={x ? x.Value : "new"}>
-      <td className="act">
-        <button
-          type="button"
-          className="icon-button save"
-          aria-label="Save value"
-          onClick={commit}
-        >
-          <Check />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Cancel edit"
-          onClick={() => {
-            setEdit(null);
-            warn("");
-          }}
-        >
-          <X />
-        </button>
-      </td>
-      <td>
-        <input
-          autoFocus={!!x?.system}
-          className="code-input"
-          aria-label={list + " code"}
-          maxLength={10}
-          value={edit.Code || ""}
-          onKeyDown={key}
-          onChange={(e) =>
-            setEdit({ ...edit, Code: e.target.value.toUpperCase() })
-          }
-        />
-      </td>
-      <td>
-        <input
-          autoFocus={!x?.system}
-          aria-label={list + " value"}
-          maxLength={60}
-          readOnly={x?.system}
-          value={edit.Value}
-          onKeyDown={key}
-          onChange={(e) => setEdit({ ...edit, Value: e.target.value })}
-          onBlur={() => {
-            // Suggest a code from the description when none is entered.
-            if (!edit.Code && edit.Value.trim())
-              setEdit({
-                ...edit,
-                Code: suggestCode(data, list, edit.Value.trim()),
-              });
-          }}
-        />
-      </td>
-      <td>
-        <label className="check status-check">
+  const editor = (x) => {
+    const isEditing = !!x;
+    return (
+      <tr className="editing" key={x ? x.Value : "new"}>
+        <td className="act">
+          <button
+            type="button"
+            className="icon-button save"
+            aria-label="Save value"
+            onClick={commit}
+          >
+            <Check />
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Cancel edit"
+            onClick={() => {
+              setEdit(null);
+              warn("");
+            }}
+          >
+            <X />
+          </button>
+        </td>
+        <td>
           <input
-            type="checkbox"
-            disabled={x?.system}
-            checked={edit.Status !== "Inactive"}
+            autoFocus={!isEditing}
+            className="code-input"
+            aria-label={list + " code"}
+            maxLength={10}
+            readOnly={isEditing}
+            disabled={isEditing}
+            value={edit.Code || ""}
             onKeyDown={key}
             onChange={(e) =>
-              setEdit({
-                ...edit,
-                Status: e.target.checked ? "Active" : "Inactive",
-              })
+              setEdit({ ...edit, Code: e.target.value.toUpperCase() })
             }
           />
-          {edit.Status !== "Inactive" ? "Active" : "Inactive"}
-        </label>
-      </td>
-      <td />
-    </tr>
-  );
+        </td>
+        <td>
+          <input
+            autoFocus={isEditing && !x?.system}
+            aria-label={list + " value"}
+            maxLength={60}
+            readOnly={x?.system}
+            disabled={x?.system}
+            value={edit.Value}
+            onKeyDown={key}
+            onChange={(e) => setEdit({ ...edit, Value: e.target.value })}
+            onBlur={() => {
+              // Suggest a code from the description when none is entered.
+              if (!isEditing && !edit.Code && edit.Value.trim())
+                setEdit({
+                  ...edit,
+                  Code: suggestCode(data, list, edit.Value.trim()),
+                });
+            }}
+          />
+        </td>
+        <td>
+          <label className="check status-check">
+            <input
+              type="checkbox"
+              disabled={x?.system}
+              checked={edit.Status !== "Inactive"}
+              onKeyDown={key}
+              onChange={(e) =>
+                setEdit({
+                  ...edit,
+                  Status: e.target.checked ? "Active" : "Inactive",
+                })
+              }
+            />
+            {edit.Status !== "Inactive" ? "Active" : "Inactive"}
+          </label>
+        </td>
+        <td />
+      </tr>
+    );
+  };
   return (
     <div className="coa lov">
       <div className="coa-bar">
@@ -300,75 +312,76 @@ export function ListsOfValues({
                 {busy ? (
                   <TableBusy columns={3} />
                 ) : (
-                <>
-                {newList !== null && (
-                  <tr className="editing">
-                    <td colSpan={3}>
-                      <form className="flex" onSubmit={addList}>
-                        <input
-                          autoFocus
-                          aria-label="New list name"
-                          maxLength={40}
-                          value={newList}
-                          onChange={(e) => setNewList(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Escape") {
-                              e.preventDefault();
-                              setNewList(null);
-                              warn("");
-                            }
-                          }}
-                        />
-                        <button
-                          className="icon-button save"
-                          aria-label="Create list"
+                  <>
+                    {newList !== null && (
+                      <tr className="editing">
+                        <td colSpan={3}>
+                          <form className="flex" onSubmit={addList}>
+                            <input
+                              autoFocus
+                              aria-label="New list name"
+                              maxLength={40}
+                              value={newList}
+                              onChange={(e) => setNewList(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  setNewList(null);
+                                  warn("");
+                                }
+                              }}
+                            />
+                            <button
+                              className="icon-button save"
+                              aria-label="Create list"
+                            >
+                              <Check />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label="Cancel new list"
+                              onClick={() => setNewList(null)}
+                            >
+                              <X />
+                            </button>
+                          </form>
+                        </td>
+                      </tr>
+                    )}
+                    {listPage.map((n) => {
+                      const header = headerFor(n);
+                      const count =
+                        header && !header.detailed
+                          ? "—"
+                          : valuesOf(data, n).filter(
+                              (x) => x.Status !== "Inactive",
+                            ).length;
+                      return (
+                        <tr
+                          key={n}
+                          className={n === list ? "selected" : ""}
+                          onClick={() => choose(n)}
                         >
-                          <Check />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label="Cancel new list"
-                          onClick={() => setNewList(null)}
-                        >
-                          <X />
-                        </button>
-                      </form>
-                    </td>
-                  </tr>
-                )}
-                {listPage.map((n) => {
-                  const header = headerFor(n);
-                  const count = header && !header.detailed
-                    ? "—"
-                    : valuesOf(data, n).filter(
-                        (x) => x.Status !== "Inactive",
-                      ).length;
-                  return (
-                    <tr
-                      key={n}
-                      className={n === list ? "selected" : ""}
-                      onClick={() => choose(n)}
-                    >
-                      <td>
-                        <button
-                          type="button"
-                          className="rowlink"
-                          aria-pressed={n === list}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            choose(n);
-                          }}
-                        >
-                          {n}
-                        </button>
-                      </td>
-                      <td className="muted">{listUse(n)}</td>
-                      <td>{count === "—" ? "—" : count + " active"}</td>
-                    </tr>
-                  );
-                })}
-                </>
+                          <td>
+                            <button
+                              type="button"
+                              className="rowlink"
+                              aria-pressed={n === list}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                choose(n);
+                              }}
+                            >
+                              {n}
+                            </button>
+                          </td>
+                          <td className="muted">{listUse(n)}</td>
+                          <td>{count === "—" ? "—" : count + " active"}</td>
+                        </tr>
+                      );
+                    })}
+                  </>
                 )}
               </tbody>
             </table>
@@ -379,7 +392,11 @@ export function ListsOfValues({
           <header>
             <div>
               <h2>{list} Values</h2>
-              <small>{listUse(list) === "Not used yet" ? "Not connected to a form yet" : listUse(list)}</small>
+              <small>
+                {listUse(list) === "Not used yet"
+                  ? "Not connected to a form yet"
+                  : listUse(list)}
+              </small>
             </div>
             {allow("Create") && (
               <button
@@ -411,86 +428,86 @@ export function ListsOfValues({
                 {busy || valuesBusy ? (
                   <TableBusy columns={5} />
                 ) : (
-                <>
-                {edit && !edit.original && editor(null)}
-                {valuePage.map((x, j) => {
-                  const i = valueStart + j;
-                  return edit?.original === x ? (
-                    editor(x)
-                  ) : (
-                    <tr
-                      key={x.Value}
-                      className={x.Status === "Inactive" ? "off" : ""}
-                    >
-                      <td className="act">
-                        {allow("Edit") && (
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={"Edit " + x.Value}
-                            disabled={!!edit}
-                            onClick={() => {
-                              setEdit({ ...x, original: x });
-                              warn("");
-                            }}
-                          >
-                            <Pencil />
-                          </button>
-                        )}
-                      </td>
-                      <td className="code">{x.Code}</td>
-                      <td>
-                        {x.Value}
-                        {x.system && (
-                          <span
-                            className="tab-count system"
-                            title="Used by posting rules"
-                          >
-                            <Lock aria-hidden="true" />
-                            System
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        {status(
-                          x.Status === "Inactive" ? "Inactive" : "Active",
-                        )}
-                      </td>
-                      <td>
-                        {allow("Edit") && (
-                          <span className="flex order">
-                            <button
-                              type="button"
-                              className="icon-button"
-                              aria-label={"Move " + x.Value + " up"}
-                              disabled={!!edit || i === 0}
-                              onClick={() => move(x, -1)}
-                            >
-                              <ArrowUp />
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-button"
-                              aria-label={"Move " + x.Value + " down"}
-                              disabled={!!edit || i === values.length - 1}
-                              onClick={() => move(x, 1)}
-                            >
-                              <ArrowDown />
-                            </button>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {!busy && !values.length && !edit && (
-                  <tr>
-                    <td colSpan={5} className="empty">
-                      No values yet. Add the first value for this list.
-                    </td>
-                  </tr>
-                )}
-                </>
+                  <>
+                    {edit && !edit.original && editor(null)}
+                    {valuePage.map((x, j) => {
+                      const i = valueStart + j;
+                      return edit?.original === x ? (
+                        editor(x)
+                      ) : (
+                        <tr
+                          key={x.Value}
+                          className={x.Status === "Inactive" ? "off" : ""}
+                        >
+                          <td className="act">
+                            {allow("Edit") && (
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label={"Edit " + x.Value}
+                                disabled={!!edit}
+                                onClick={() => {
+                                  setEdit({ ...x, original: x });
+                                  warn("");
+                                }}
+                              >
+                                <Pencil />
+                              </button>
+                            )}
+                          </td>
+                          <td className="code">{x.Code}</td>
+                          <td>
+                            {x.Value}
+                            {x.system && (
+                              <span
+                                className="tab-count system"
+                                title="Used by posting rules"
+                              >
+                                <Lock aria-hidden="true" />
+                                System
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {status(
+                              x.Status === "Inactive" ? "Inactive" : "Active",
+                            )}
+                          </td>
+                          <td>
+                            {allow("Edit") && (
+                              <span className="flex order">
+                                <button
+                                  type="button"
+                                  className="icon-button"
+                                  aria-label={"Move " + x.Value + " up"}
+                                  disabled={!!edit || i === 0}
+                                  onClick={() => move(x, -1)}
+                                >
+                                  <ArrowUp />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="icon-button"
+                                  aria-label={"Move " + x.Value + " down"}
+                                  disabled={!!edit || i === values.length - 1}
+                                  onClick={() => move(x, 1)}
+                                >
+                                  <ArrowDown />
+                                </button>
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {!busy && !values.length && !edit && (
+                      <tr>
+                        <td colSpan={5} className="empty">
+                          No values yet. Add the first value for this list.
+                        </td>
+                      </tr>
+                    )}
+                  </>
                 )}
               </tbody>
             </table>

@@ -2,7 +2,7 @@ import axios from "axios";
 import { PAGE_SIZE } from "../domain/pages.js";
 
 // Shared Axios client for the Delta Forex API.
-const API_BASE = "https://demo1.hateemtech.com/api/";
+const API_BASE = "https://api.deltafxbureau.com/api/";
 
 export function apiBase() {
   return (import.meta.env?.VITE_API_BASE_URL || API_BASE).replace(/\/?$/, "/");
@@ -126,10 +126,7 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
-    if (
-      !isLoginCall(response.config?.url) &&
-      expiredMessage(response.data)
-    )
+    if (!isLoginCall(response.config?.url) && expiredMessage(response.data))
       expireSession();
     return response;
   },
@@ -151,7 +148,9 @@ api.interceptors.response.use(
         : code >= 500
           ? "The server could not complete sign-in for this account."
           : "The request could not be completed.";
-    return Promise.reject(new ApiError(messageFrom(data, fallback), code, data));
+    return Promise.reject(
+      new ApiError(messageFrom(data, fallback), code, data),
+    );
   },
 );
 

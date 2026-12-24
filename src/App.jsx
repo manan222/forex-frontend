@@ -75,11 +75,7 @@ import {
   migrateLocation,
   pathFor,
 } from "./routes.js";
-import {
-  CardSkeleton,
-  PageSkeleton,
-  Spinner,
-} from "./components/Loaders.jsx";
+import { CardSkeleton, PageSkeleton, Spinner } from "./components/Loaders.jsx";
 import { Editor, Directory } from "./features/Directory.jsx";
 import { loadWorkspace, saveWorkspace } from "./services/workspace.js";
 import { Login } from "./features/Login.jsx";
@@ -243,9 +239,9 @@ export function App() {
     [listedUsers, setListedUsers] = useState([]);
   let current =
       (remote?.Username &&
-      user &&
-      remote.Username.toLowerCase() === String(user).toLowerCase() &&
-      remote) ||
+        user &&
+        remote.Username.toLowerCase() === String(user).toLowerCase() &&
+        remote) ||
       data.Users.find((u) => u.Username === user && canSignIn(u)),
     name = modules[view],
     pending = (isApiSession() ? listedPayments : data.rows).filter((r) =>
@@ -364,76 +360,80 @@ export function App() {
     setLoading(true);
     (async () => {
       try {
-        const [companies, banks, users, roles, forms, lookups, calendars, chart] =
-          await Promise.all([
-            needCompanies
-              ? listCompanies(companyParts)
-              : Promise.resolve(null),
-            needBanks ? listBanks() : Promise.resolve(null),
-            needUsers ? listUsers() : Promise.resolve(null),
-            needRoles && !needUsers ? listRoles() : Promise.resolve(null),
-            needForms ? listForms() : Promise.resolve(null),
-            needLookups
-              ? listLookupHeaders()
-                  .then((rows) =>
-                    ensureLookupSeeds(
-                      rows,
-                      current?.id || current?.userId || 0,
-                      false,
-                    ),
-                  )
-                  .then(async (rows) => {
-                    const preferred = [
-                      "Account type",
-                      "Bank type",
-                      "Payment mode",
-                      "Status",
-                      "Country",
-                      "City",
-                      "Gender",
-                      "gender",
-                    ];
-                    const first =
-                      preferred
-                        .map((code) =>
-                          rows.find(
-                            (row) =>
-                              String(row.code || "").toLowerCase() ===
-                              code.toLowerCase(),
-                          ),
-                        )
-                        .find(Boolean) || rows[0];
-                    if (!first?.id) return rows;
-                    const detail = await getLookup(first.id);
-                    return rows.map((row) =>
-                      row.id === detail.id ? detail : row,
-                    );
-                  })
-              : Promise.resolve(null),
-            needCalendars
-              ? listCalendars({ lines: needCalendarPeriods })
-              : Promise.resolve(null),
-            needChart
-              ? Promise.all([
-                  listChartAccounts(),
-                  view === 10
-                    ? listChartByLevel(1)
-                    : Promise.resolve(null),
-                ]).then(([rows, roots]) => {
-                  if (!roots?.length) return rows;
-                  const next = [...rows];
-                  for (const row of roots) {
-                    const index = next.findIndex(
-                      (item) =>
-                        (row.id && item.id === row.id) || item.Code === row.Code,
-                    );
-                    if (index >= 0) next[index] = { ...next[index], ...row };
-                    else next.push(row);
-                  }
-                  return next;
+        const [
+          companies,
+          banks,
+          users,
+          roles,
+          forms,
+          lookups,
+          calendars,
+          chart,
+        ] = await Promise.all([
+          needCompanies ? listCompanies(companyParts) : Promise.resolve(null),
+          needBanks ? listBanks() : Promise.resolve(null),
+          needUsers ? listUsers() : Promise.resolve(null),
+          needRoles && !needUsers ? listRoles() : Promise.resolve(null),
+          needForms ? listForms() : Promise.resolve(null),
+          needLookups
+            ? listLookupHeaders()
+                .then((rows) =>
+                  ensureLookupSeeds(
+                    rows,
+                    current?.id || current?.userId || 0,
+                    false,
+                  ),
+                )
+                .then(async (rows) => {
+                  const preferred = [
+                    "Account type",
+                    "Bank type",
+                    "Payment mode",
+                    "Status",
+                    "Country",
+                    "City",
+                    "Gender",
+                    "gender",
+                  ];
+                  const first =
+                    preferred
+                      .map((code) =>
+                        rows.find(
+                          (row) =>
+                            String(row.code || "").toLowerCase() ===
+                            code.toLowerCase(),
+                        ),
+                      )
+                      .find(Boolean) || rows[0];
+                  if (!first?.id) return rows;
+                  const detail = await getLookup(first.id);
+                  return rows.map((row) =>
+                    row.id === detail.id ? detail : row,
+                  );
                 })
-              : Promise.resolve(null),
-          ]);
+            : Promise.resolve(null),
+          needCalendars
+            ? listCalendars({ lines: needCalendarPeriods })
+            : Promise.resolve(null),
+          needChart
+            ? Promise.all([
+                listChartAccounts(),
+                view === 10 ? listChartByLevel(1) : Promise.resolve(null),
+              ]).then(([rows, roots]) => {
+                if (!roots?.length) return rows;
+                const next = [...rows];
+                for (const row of roots) {
+                  const index = next.findIndex(
+                    (item) =>
+                      (row.id && item.id === row.id) || item.Code === row.Code,
+                  );
+                  if (index >= 0) next[index] = { ...next[index], ...row };
+                  else next.push(row);
+                }
+                return next;
+              })
+            : Promise.resolve(null),
+        ]);
         if (!live) return;
         if (companies) {
           setListedCompanies(companies);
@@ -468,7 +468,9 @@ export function App() {
           patchWorkspace((current) => ({
             rows: mergeTTPayments(
               isApiSession()
-                ? current.rows.filter((row) => row.type !== "TT payment" || row.apiId)
+                ? current.rows.filter(
+                    (row) => row.type !== "TT payment" || row.apiId,
+                  )
                 : current.rows,
               payments,
               {
@@ -486,8 +488,7 @@ export function App() {
             rows: [
               ...desks,
               ...current.rows.filter(
-                (row) =>
-                  row.type !== "Forex buy" && row.type !== "Forex sell",
+                (row) => row.type !== "Forex buy" && row.type !== "Forex sell",
               ),
             ],
           }));
@@ -628,7 +629,9 @@ export function App() {
     };
   }
   async function loadLookupCodes(codes) {
-    const lookups = await Promise.all(codes.map((code) => getLookupByCode(code)));
+    const lookups = await Promise.all(
+      codes.map((code) => getLookupByCode(code)),
+    );
     patchWorkspace((current) => {
       const headers = [...(current.Lookups || [])];
       for (const lookup of lookups) {
@@ -720,21 +723,21 @@ export function App() {
           patchWorkspace({
             Roles: mergeRoles(data.Roles, roles),
           });
-          const assigned = (remote.Roles?.length ? remote.Roles : row.Roles || []).map(
-            (role) => {
-              const match = roles.find(
-                (item) =>
-                  (role.roleId && item.id === role.roleId) ||
-                  (role.Role && item.Name === role.Role),
-              );
-              return {
-                ...role,
-                Role: match?.Name || role.Role,
-                application: role.application || match?.Application || "",
-                roleId: role.roleId || match?.id,
-              };
-            },
-          );
+          const assigned = (
+            remote.Roles?.length ? remote.Roles : row.Roles || []
+          ).map((role) => {
+            const match = roles.find(
+              (item) =>
+                (role.roleId && item.id === role.roleId) ||
+                (role.Role && item.Name === role.Role),
+            );
+            return {
+              ...role,
+              Role: match?.Name || role.Role,
+              application: role.application || match?.Application || "",
+              roleId: role.roleId || match?.id,
+            };
+          });
           row = {
             ...row,
             ...remote,
@@ -812,8 +815,7 @@ export function App() {
       const next = [...(current["Chart of accounts"] || [])];
       for (const row of rows) {
         const index = next.findIndex(
-          (item) =>
-            (row.id && item.id === row.id) || item.Code === row.Code,
+          (item) => (row.id && item.id === row.id) || item.Code === row.Code,
         );
         if (index >= 0) next[index] = { ...next[index], ...row };
         else next.push(row);
@@ -906,8 +908,7 @@ export function App() {
             : data[name] || [];
     const editing = source.some(sameRow) || !!modal.row?.id;
     const remote =
-      isApiSession() &&
-      ["Users", "Banks", "Registered forms"].includes(name);
+      isApiSession() && ["Users", "Banks", "Registered forms"].includes(name);
     const { Password, ...safe } = record;
     const list = source;
     const savedMessage =
@@ -931,8 +932,7 @@ export function App() {
               createdId(created) ||
               (await listUsers()).find(
                 (row) =>
-                  row.Username?.toLowerCase() ===
-                  record.Username.toLowerCase(),
+                  row.Username?.toLowerCase() === record.Username.toLowerCase(),
               )?.id;
           }
         } else if (name === "Banks") {
@@ -1280,16 +1280,12 @@ export function App() {
     if (isApiSession() && list) {
       const saved = await saveLookupList(
         list,
-        next.filter(
-          (row) => row.List?.toLowerCase() === list.toLowerCase(),
-        ),
+        next.filter((row) => row.List?.toLowerCase() === list.toLowerCase()),
         data,
         userId,
       );
       rows = [
-        ...next.filter(
-          (row) => row.List?.toLowerCase() !== list.toLowerCase(),
-        ),
+        ...next.filter((row) => row.List?.toLowerCase() !== list.toLowerCase()),
         ...saved.rows,
       ];
       headers = [
@@ -1523,9 +1519,14 @@ export function App() {
                 ...data,
                 Banks: isApiSession() ? listedBanks : data.Banks,
               }}
-              rows={isApiSession() ? listedDesks : data.rows.filter(
-                (row) => row.type === "Forex buy" || row.type === "Forex sell",
-              )}
+              rows={
+                isApiSession()
+                  ? listedDesks
+                  : data.rows.filter(
+                      (row) =>
+                        row.type === "Forex buy" || row.type === "Forex sell",
+                    )
+              }
               userId={current?.id || current?.userId || 0}
               busy={listingBusy}
               refresh={async (saved) => {
@@ -1615,9 +1616,7 @@ export function App() {
             />
           ) : view === 14 ? (
             <CalendarList
-              rows={
-                isApiSession() ? listedCalendars : data.Calendars || []
-              }
+              rows={isApiSession() ? listedCalendars : data.Calendars || []}
               can={can}
               edit={editCalendar}
               busy={openingBusy}
@@ -1690,9 +1689,9 @@ export function App() {
                       }
                     : name === "Roles" && isApiSession()
                       ? { ...data, Roles: listedRoles, Users: [] }
-                    : name === "Users" && isApiSession()
-                      ? { ...data, Users: listedUsers }
-                      : data
+                      : name === "Users" && isApiSession()
+                        ? { ...data, Users: listedUsers }
+                        : data
                 }
                 edit={view === 9 ? editBeneficiary : openRecord}
                 busy={view === 11 ? false : listingBusy}
@@ -1852,7 +1851,11 @@ export function App() {
       {modal?.row && name === "Calendar" ? (
         <Modal
           wide
-          title={modal.row.id || modal.row.calendarId ? "Edit calendar" : "Add calendar"}
+          title={
+            modal.row.id || modal.row.calendarId
+              ? "Edit calendar"
+              : "Add calendar"
+          }
           close={close}
         >
           <CalendarForm
@@ -1865,7 +1868,9 @@ export function App() {
         <Modal
           wide
           title={
-            modal.row.id || modal.row.Name ? "Edit beneficiary" : "Add beneficiary"
+            modal.row.id || modal.row.Name
+              ? "Edit beneficiary"
+              : "Add beneficiary"
           }
           close={close}
         >

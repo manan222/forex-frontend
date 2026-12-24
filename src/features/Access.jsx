@@ -381,7 +381,7 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
                   <button
                     type="button"
                     className="outline"
-                    disabled={!freeReports.length}
+
                     onClick={() =>
                       change("Reports", [
                         ...v.Reports,
@@ -400,7 +400,7 @@ export function RoleEditor({ row, data, save, close, readOnly }) {
                   <button
                     type="button"
                     className="outline"
-                    disabled={!freeReports.length}
+
                     onClick={() =>
                       change("Reports", [
                         ...v.Reports.filter((r) => r.Report),
@@ -856,7 +856,7 @@ export function UserEditor({ row, data, save, close }) {
                           <b>{r.Role}</b>
                         )}
                       </td>
-                      <td>{role?.Application || "—"}</td>
+                      <td> </td>
                       <td>{r.Assigned ? day(r.Assigned) : "—"}</td>
                       <td>
                         {status(revoked ? "Revoked" : "Active")}
