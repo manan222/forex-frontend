@@ -472,7 +472,7 @@ export function updateUserPayload(user, data) {
     userName: body.userName,
     firstName: body.firstName,
     lastName: body.lastName,
-    password: user.Password || "",
+    password: user.Password || null,
     mobile: body.mobile,
     email: body.email,
     dateFrom: body.dateFrom,

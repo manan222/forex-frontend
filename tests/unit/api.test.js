@@ -12,6 +12,7 @@ import {
   sessionUser,
   uiFormName,
   createUserPayload,
+  updateUserPayload,
   userPayload,
 } from "../../src/services/mappers.js";
 import { pageOf } from "../../src/services/api.js";
@@ -118,6 +119,18 @@ assert.equal(created.appUserLine[0].application, "Management");
 assert.equal(created.appUserLine[0].status, true);
 assert.equal(created.appUserLine[0].userId, 0);
 assert.ok(!Number.isNaN(Date.parse(created.appUserLine[0].creationDate)));
+
+assert.equal(
+  updateUserPayload({ ...user, id: 1, Roles: [] }, seed).password,
+  null,
+);
+assert.equal(
+  updateUserPayload(
+    { ...user, id: 1, Password: "Secret#1", Roles: [] },
+    seed,
+  ).password,
+  "Secret#1",
+);
 
 const bank = mapBank({
   id: 4,
