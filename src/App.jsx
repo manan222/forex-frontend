@@ -231,6 +231,7 @@ export function App() {
     [listedCompanies, setListedCompanies] = useState([]),
     [listedBanks, setListedBanks] = useState([]),
     [listedDesks, setListedDesks] = useState([]),
+    [listedPayments, setListedPayments] = useState([]),
     [listedCalendars, setListedCalendars] = useState([]),
     [listedRoles, setListedRoles] = useState([]),
     [listedForms, setListedForms] = useState([]),
@@ -242,7 +243,9 @@ export function App() {
       remote) ||
       data.Users.find((u) => u.Username === user && canSignIn(u)),
     name = modules[view],
-    pending = data.rows.filter((r) => pendingTT(r));
+    pending = (isApiSession() ? listedPayments : data.rows).filter((r) =>
+      pendingTT(r),
+    );
   let can = (m, a = "View") => permits(data, current, m, a);
   let allowedTypes = kinds.filter(
     (k, i) =>
@@ -250,7 +253,13 @@ export function App() {
       can(moduleFor(k), "Create") &&
       can(moduleFor(k)),
   );
-  let rows = data.rows.filter(
+  let sourceRows = data.rows;
+  if (isApiSession()) {
+    if (view === 3 || view === 6) sourceRows = listedPayments;
+    else if (view === 0 || view === 1)
+      sourceRows = [...listedDesks, ...listedPayments];
+  }
+  let rows = sourceRows.filter(
     (r) => can(moduleFor(r.type)) || (pendingTT(r) && can("Approvals")),
   );
   const listingBusy = isApiSession() && loading;
@@ -450,11 +459,18 @@ export function App() {
         if (needPayments) {
           const payments = await listTTPayments(mapped);
           if (!live) return;
+          setListedPayments(payments);
           patchWorkspace((current) => ({
-            rows: mergeTTPayments(current.rows, payments, {
-              ...current,
-              ...mapped,
-            }),
+            rows: mergeTTPayments(
+              isApiSession()
+                ? current.rows.filter((row) => row.type !== "TT payment" || row.apiId)
+                : current.rows,
+              payments,
+              {
+                ...current,
+                ...mapped,
+              },
+            ),
           }));
         }
         if (needDesks) {
@@ -507,6 +523,7 @@ export function App() {
         if (needCompanies) setListedCompanies([]);
         if (needBanks) setListedBanks([]);
         if (needDesks) setListedDesks([]);
+        if (needPayments) setListedPayments([]);
         if (needCalendars) setListedCalendars([]);
         if (needRoles) setListedRoles([]);
         if (needForms) setListedForms([]);
@@ -1738,6 +1755,16 @@ export function App() {
                     row.type !== "Forex buy" && row.type !== "Forex sell",
                 ),
               ];
+            }
+            if (isApiSession() && saved.type === "TT payment") {
+              setListedPayments([
+                saved,
+                ...listedPayments.filter(
+                  (row) =>
+                    row.id !== saved.id &&
+                    (!saved.apiId || row.apiId !== saved.apiId),
+                ),
+              ]);
             }
             if (
               isApiSession() &&
