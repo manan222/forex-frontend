@@ -145,9 +145,15 @@ export function asApiDateTime(value) {
 
 const active = (value) =>
   value === false || value === "Inactive" || value === "0" ? "Inactive" : "Active";
-// This API stores user availability inverted: false is Active, true is Inactive.
+// Users API: true is Active, false is Inactive.
 const userActive = (value) =>
-  value === true || value === "Inactive" || value === "1" ? "Inactive" : "Active";
+  value === false ||
+  value === "false" ||
+  value === "Inactive" ||
+  value === "0" ||
+  value === 0
+    ? "Inactive"
+    : "Active";
 
 function asList(value) {
   if (Array.isArray(value)) return value;
@@ -369,7 +375,7 @@ export function mapUser(raw = {}) {
     Mobile: field(raw, "mobile", "phoneNumber") || "",
     From: asDate(raw.dateFrom),
     Until: asDate(raw.dateTo),
-    Status: userActive(raw.status),
+    Status: userActive(field(raw, "status", "Status")),
     Dashboard: raw.dashboard !== false,
     RestrictLogin:
       raw.loginTime === true || raw.loginTime === "true" || raw.loginTime === 1
@@ -403,7 +409,7 @@ export function userPayload(user, data) {
     loginStartTime: user.RestrictLogin ? asApiTime(user.StartTime) : null,
     loginEndTime: user.RestrictLogin ? asApiTime(user.EndTime) : null,
     sunday: !!user.Sunday,
-    status: user.Status === "Inactive",
+    status: user.Status === "Inactive" ? 0 : 1,
     userId: user.userId || user.id || 0,
     appUserLine: (user.Roles || [])
       .filter((r) => r.Role)

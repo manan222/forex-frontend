@@ -51,7 +51,7 @@ const user = mapUser({
   loginTime: true,
   loginStartTime: "08:00:00",
   loginEndTime: "17:00:00",
-  status: false,
+  status: true,
 });
 assert.equal(user.Username, "sysadmin");
 assert.equal(user.Mobile, "0700");
@@ -59,6 +59,9 @@ assert.equal(user.From, "2026-01-01");
 assert.equal(user.StartTime, "08:00");
 assert.equal(user.RestrictLogin, true);
 assert.equal(user.Status, "Active");
+assert.equal(mapUser({ status: false }).Status, "Inactive");
+assert.equal(mapUser({ status: 1 }).Status, "Active");
+assert.equal(mapUser({ status: 0 }).Status, "Inactive");
 assert.equal(user.passwordHash, undefined);
 
 const payload = userPayload(
@@ -67,7 +70,11 @@ const payload = userPayload(
 );
 assert.equal(payload.userName, "sysadmin");
 assert.equal(payload.password, "Secret#1");
-assert.equal(payload.status, false);
+assert.equal(payload.status, 1);
+assert.equal(
+  userPayload({ ...user, Status: "Inactive", Roles: [] }, seed).status,
+  0,
+);
 assert.equal(payload.dateFrom, "2026-01-01");
 assert.equal(payload.loginStartTime, "08:00:00");
 assert.equal(payload.appUserLine[0].application, "Management");
@@ -93,7 +100,7 @@ assert.equal(created.loginStartTime, "08:00:00");
 assert.equal(created.loginEndTime, "17:00:00");
 assert.equal(created.dashboard, true);
 assert.equal(created.sunday, false);
-assert.equal(created.status, false);
+assert.equal(created.status, 1);
 assert.equal(created.userId, 1);
 assert.equal(created.appUserLine[0].lineId, 0);
 assert.equal(created.appUserLine[0].application, "Management");
@@ -142,14 +149,14 @@ assert.equal(forms.find((row) => row.Name === "Banks").id, 9);
 assert.ok(forms.some((row) => row.Name === "Dashboard"));
 
 const session = sessionUser(
-  { userName: "sysadmin", firstName: "Rashid", lastName: "Butt", status: false },
+  { userName: "sysadmin", firstName: "Rashid", lastName: "Butt", status: true },
   seed,
 );
 assert.equal(session.Status, "Active");
 assert.ok(session.Roles.length > 0);
 
 const synced = sessionUser(
-  { userName: "sysadmin", firstName: "Rashid", lastName: "Butt", status: false },
+  { userName: "sysadmin", firstName: "Rashid", lastName: "Butt", status: true },
   { ...seed, Users: [{ Username: "sysadmin", Roles: [] }] },
 );
 assert.ok(synced.Roles.length > 0);
