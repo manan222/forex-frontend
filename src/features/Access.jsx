@@ -686,22 +686,15 @@ export function UserEditor({ row, data, save, close }) {
               value={v.Password}
               onChange={(x) => change("Password", x)}
             />
-            <label>
-              <span className="label-text">
-                Confirm password
-                {(!editing || v.Password) && (
-                  <span className="req" aria-hidden="true" />
-                )}
-              </span>
-              <input
-                ref={confirmRef}
-                type="password"
-                autoComplete="new-password"
-                required={!editing || !!v.Password}
-                value={v.Confirm || ""}
-                onChange={(e) => change("Confirm", e.target.value)}
-              />
-            </label>
+            <Field
+              ref={confirmRef}
+              label="Confirm password"
+              type="password"
+              optional={editing && !v.Password}
+              autoComplete="new-password"
+              value={v.Confirm || ""}
+              onChange={(x) => change("Confirm", x)}
+            />
             <span className="spacer" />
             <Field
               label="From"

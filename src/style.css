@@ -3078,6 +3078,7 @@ tbody.print-rows {
 }
 .password {
   position: relative;
+  display: block;
 }
 .password input {
   padding-right: 44px;
@@ -3085,7 +3086,8 @@ tbody.print-rows {
 .password button {
   position: absolute;
   right: 4px;
-  top: 25px;
+  top: 50%;
+  transform: translateY(-50%);
   padding: 6px;
 }
 .login [role="alert"] {

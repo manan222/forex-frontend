@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useLayoutEffect, useState } from "react";
-import { X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Eye, EyeOff, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { groupDigits, plainAmount } from "./amount.js";
 import { PAGE_SIZE, pageSizes } from "../domain/pages.js";
 import { raiseToastLayer } from "./ToastHost.jsx";
@@ -36,16 +36,21 @@ export function Modal({ title, close, children, wide }) {
     </dialog>
   );
 }
-export function Field({
-  label,
-  value,
-  onChange,
-  options,
-  type = "text",
-  formatOption,
-  optional = false,
-  ...props
-}) {
+export const Field = React.forwardRef(function Field(
+  {
+    label,
+    value,
+    onChange,
+    options,
+    type = "text",
+    formatOption,
+    optional = false,
+    ...props
+  },
+  ref,
+) {
+  const [visible, setVisible] = useState(false);
+  const secret = type === "password";
   const common = {
     value: value ?? "",
     required: !optional,
@@ -53,6 +58,15 @@ export function Field({
     ...props,
   };
   const mandatory = common.required && !props.readOnly && !props.disabled;
+  const input = (
+    <input
+      ref={ref}
+      type={secret && visible ? "text" : type}
+      min={type === "number" ? 0 : undefined}
+      step="any"
+      {...common}
+    />
+  );
   return (
     <label>
       <span className="label-text">
@@ -72,17 +86,24 @@ export function Field({
             </option>
           ))}
         </select>
+      ) : secret ? (
+        <span className="password">
+          {input}
+          <button
+            type="button"
+            aria-label={visible ? "Hide password" : "Show password"}
+            aria-pressed={visible}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff /> : <Eye />}
+          </button>
+        </span>
       ) : (
-        <input
-          type={type}
-          min={type === "number" ? 0 : undefined}
-          step="any"
-          {...common}
-        />
+        input
       )}
     </label>
   );
-}
+});
 export const status = (s) => <span className={"badge " + s}>{s}</span>;
 
 // Visual marker only: the control's `required` attribute carries the meaning.

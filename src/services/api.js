@@ -197,10 +197,21 @@ export async function apiDelete(path) {
   return data;
 }
 
+function pageRows(payload) {
+  const candidates = [
+    payload,
+    payload?.data,
+    payload?.items,
+    payload?.$values,
+    payload?.data?.data,
+    payload?.data?.items,
+    payload?.data?.$values,
+  ];
+  return candidates.find(Array.isArray) || [];
+}
+
 export function pageOf(payload, pageNumber = 1, pageSize = PAGE_SIZE) {
-  const rows = Array.isArray(payload)
-    ? payload
-    : payload?.data || payload?.items || [];
+  const rows = pageRows(payload);
   const totalRecords = payload?.totalRecords ?? rows.length;
   return {
     rows,

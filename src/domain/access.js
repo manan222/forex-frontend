@@ -7,6 +7,7 @@ import {
   seed,
   registerEntry,
 } from "../demo/data.js";
+import { uiFormName } from "../services/mappers.js";
 
 // Demo access rules. A real deployment must repeat every check on the server:
 // anyone can edit this browser's storage.
@@ -56,7 +57,7 @@ export function permits(data, user, form, right = "View", today = dateKey()) {
   if (assigned.length)
     return assigned.some(
       (f) =>
-        (f.Form === form || f.functionName === form) &&
+        (uiFormName(f.Form) === form || uiFormName(f.functionName) === form) &&
         f.Status !== "Inactive" &&
         (!f.Rights?.length || f.Rights.includes(right)),
     );
@@ -64,7 +65,9 @@ export function permits(data, user, form, right = "View", today = dateKey()) {
   return userRoles(data, user, today).some((r) =>
     r.Forms?.some(
       (f) =>
-        f.Form === form && f.Status !== "Inactive" && f.Rights?.includes(right),
+        uiFormName(f.Form) === form &&
+        f.Status !== "Inactive" &&
+        f.Rights?.includes(right),
     ),
   );
 }

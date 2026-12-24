@@ -70,14 +70,25 @@ const payload = userPayload(
 );
 assert.equal(payload.userName, "sysadmin");
 assert.equal(payload.password, "Secret#1");
-assert.equal(payload.status, 1);
+assert.equal(payload.status, true);
 assert.equal(
   userPayload({ ...user, Status: "Inactive", Roles: [] }, seed).status,
-  0,
+  false,
 );
 assert.equal(payload.dateFrom, "2026-01-01");
 assert.equal(payload.loginStartTime, "08:00:00");
 assert.equal(payload.appUserLine[0].application, "Management");
+assert.equal(payload.appUserLine[0].status, true);
+assert.equal(
+  userPayload(
+    {
+      ...user,
+      Roles: [{ Role: "Management", Status: "Revoked" }],
+    },
+    seed,
+  ).appUserLine[0].status,
+  false,
+);
 
 const created = createUserPayload(
   {
@@ -100,11 +111,11 @@ assert.equal(created.loginStartTime, "08:00:00");
 assert.equal(created.loginEndTime, "17:00:00");
 assert.equal(created.dashboard, true);
 assert.equal(created.sunday, false);
-assert.equal(created.status, 1);
+assert.equal(created.status, true);
 assert.equal(created.userId, 1);
 assert.equal(created.appUserLine[0].lineId, 0);
 assert.equal(created.appUserLine[0].application, "Management");
-assert.equal(created.appUserLine[0].status, "Active");
+assert.equal(created.appUserLine[0].status, true);
 assert.equal(created.appUserLine[0].userId, 0);
 assert.ok(!Number.isNaN(Date.parse(created.appUserLine[0].creationDate)));
 

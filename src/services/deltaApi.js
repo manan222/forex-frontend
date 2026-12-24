@@ -70,7 +70,9 @@ export async function signOutRequest() {
 }
 
 export async function listUsers() {
-  return (await apiGetAll("UsersController/GetAll")).map(mapUser);
+  return (await apiGetAll("UsersController/GetAll"))
+    .filter((row) => row && typeof row === "object")
+    .map(mapUser);
 }
 
 // Users listing: GET UsersController/GetAll?pageNumber=&pageSize=
@@ -90,7 +92,19 @@ export async function listUsersPage({ pageNumber = 1, pageSize = PAGE_SIZE } = {
 }
 
 export async function getUser(id) {
-  return mapUser(unwrap(await apiGet("UsersController/GetById/" + id)));
+  const raw = unwrap(await apiGet("UsersController/GetById/" + id));
+  const header = raw?.user && typeof raw.user === "object" ? raw.user : raw || {};
+  return mapUser({
+    ...header,
+    appUserLine:
+      raw?.appUserLine ||
+      header.appUserLine ||
+      raw?.roles ||
+      header.roles ||
+      raw?.userRoles ||
+      header.userRoles,
+    roles: raw?.roles || header.roles,
+  });
 }
 
 export async function createUser(user, data) {

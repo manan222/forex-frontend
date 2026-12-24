@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Eye, EyeOff, LogIn } from "lucide-react";
+import { LogIn } from "lucide-react";
 import { Logo } from "../documents/Letterhead.jsx";
 import { Field } from "../components/Form.jsx";
 import { signIn } from "../services/auth.js";
@@ -9,7 +9,6 @@ import { toastOnFail } from "../components/notify.js";
 export function Login({ data, onSignIn }) {
   const [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
-    [visible, setVisible] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     fail = toastOnFail(setError);
@@ -40,23 +39,13 @@ export function Login({ data, onSignIn }) {
             spellCheck={false}
             autoFocus
           />
-          <div className="password">
-            <Field
-              label="Password"
-              type={visible ? "text" : "password"}
-              value={password}
-              onChange={setPassword}
-              autoComplete="current-password"
-            />
-            <button
-              type="button"
-              aria-label={visible ? "Hide password" : "Show password"}
-              aria-pressed={visible}
-              onClick={() => setVisible(!visible)}
-            >
-              {visible ? <EyeOff /> : <Eye />}
-            </button>
-          </div>
+          <Field
+            label="Password"
+            type="password"
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+          />
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={busy}>
             {busy ? <Spinner label="Signing in" /> : <LogIn />}

@@ -282,7 +282,15 @@ export function Directory({ data, name, edit, can, update, busy }) {
           "Status",
         ]
       : name === "Users"
-        ? ["Username", "First name", "Last name", "Email", "Roles", "Status"]
+        ? [
+            "Username",
+            "First name",
+            "Last name",
+            "Email",
+            "Mobile",
+            "Roles",
+            "Status",
+          ]
         : name === "Roles"
           ? ["Name", "Application", "Description", "Forms", "Reports", "Users"]
           : name === "Beneficiaries"
@@ -312,7 +320,9 @@ export function Directory({ data, name, edit, can, update, busy }) {
                     ? "Units / USD"
                     : name === "Beneficiaries" && c === "Name"
                       ? "Beneficiary name"
-                      : c}
+                      : name === "Users" && c === "Mobile"
+                        ? "Phone number"
+                        : c}
                 </th>
               ))}
               <th />
@@ -365,6 +375,8 @@ export function Directory({ data, name, edit, can, update, busy }) {
                         : "—"
                     ) : c === "Status" ? (
                       status(o.Status)
+                    ) : name === "Users" && c === "Mobile" ? (
+                      o.Mobile || "—"
                     ) : (
                       o[c]
                     )}

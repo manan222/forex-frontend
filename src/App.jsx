@@ -99,6 +99,7 @@ import {
   createdId,
   getBank,
   getRole,
+  getUser,
   listForms,
   listUsers,
   listRoles,
@@ -170,6 +171,13 @@ function routeIndex() {
   migrateLocation();
   return indexForPath();
 }
+function functionIndex(row = {}) {
+  for (const value of [row.functionName, row.Form, row.description]) {
+    const index = indexForFunction(value);
+    if (index >= 0) return index;
+  }
+  return -1;
+}
 function roleMenus(user, data) {
   return (user?.Roles || [])
     .map((role) =>
@@ -193,14 +201,11 @@ function roleMenus(user, data) {
           return (
             row.Status !== "Inactive" &&
             rights.includes("View") &&
-            indexForFunction(row.Form || row.functionName || row.description) >=
-              0
+            functionIndex(row) >= 0
           );
         })
         .map((row) => {
-          const index = indexForFunction(
-            row.Form || row.functionName || row.description,
-          );
+          const index = functionIndex(row);
           return {
             index,
             label: row.functionName || row.Form || row.description,
@@ -331,8 +336,8 @@ export function App() {
     const needDesks = [0, 1, 2, 15].includes(view);
     const needPayments = [0, 1, 3, 6, 15].includes(view);
     const needJournals = view === 15;
-    const needUsers = view === 12;
-    const needRoles = view === 13;
+    const needUsers = name === "Users";
+    const needRoles = name === "Roles";
     const needForms = view === 16;
     const needLookups = view === 17;
     const needCalendarList = view === 14;
@@ -366,7 +371,7 @@ export function App() {
               : Promise.resolve(null),
             needBanks ? listBanks() : Promise.resolve(null),
             needUsers ? listUsers() : Promise.resolve(null),
-            needRoles ? listRoles() : Promise.resolve(null),
+            needRoles && !needUsers ? listRoles() : Promise.resolve(null),
             needForms ? listForms() : Promise.resolve(null),
             needLookups
               ? listLookupHeaders()
@@ -707,13 +712,36 @@ export function App() {
           };
         }
         if (name === "Users") {
-          const [roles] = await Promise.all([
+          const [remote, roles] = await Promise.all([
+            getUser(row.id),
             listRoles(),
             loadLookupCodes(["Status"]),
           ]);
           patchWorkspace({
             Roles: mergeRoles(data.Roles, roles),
           });
+          const assigned = (remote.Roles?.length ? remote.Roles : row.Roles || []).map(
+            (role) => {
+              const match = roles.find(
+                (item) =>
+                  (role.roleId && item.id === role.roleId) ||
+                  (role.Role && item.Name === role.Role),
+              );
+              return {
+                ...role,
+                Role: match?.Name || role.Role,
+                application: role.application || match?.Application || "",
+                roleId: role.roleId || match?.id,
+              };
+            },
+          );
+          row = {
+            ...row,
+            ...remote,
+            id: remote.id || row.id,
+            Username: remote.Username || row.Username,
+            Roles: assigned,
+          };
         }
         if (name === "Registered forms") {
           await loadLookupCodes(["Status"]);
@@ -1660,9 +1688,9 @@ export function App() {
                         ...data,
                         Banks: isApiSession() ? listedBanks : data.Banks,
                       }
-                    : view === 13 && isApiSession()
+                    : name === "Roles" && isApiSession()
                       ? { ...data, Roles: listedRoles, Users: [] }
-                    : view === 12 && isApiSession()
+                    : name === "Users" && isApiSession()
                       ? { ...data, Users: listedUsers }
                       : data
                 }

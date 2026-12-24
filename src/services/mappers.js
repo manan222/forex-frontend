@@ -41,6 +41,10 @@ const formUiAliases = {
   "registered form": "Registered forms",
   approval: "Approvals",
   transfer: "Transfers",
+  user: "Users",
+  users: "Users",
+  userscontroller: "Users",
+  "users controller": "Users",
 };
 
 export const uiFormName = (name) => {
@@ -341,7 +345,14 @@ export function mapLoginRole(line = {}) {
       field(line, "application") ||
       "",
     Status:
-      status === "Revoked" || status === "Inactive" ? "Revoked" : "Active",
+      status === false ||
+      status === "false" ||
+      status === 0 ||
+      status === "0" ||
+      status === "Revoked" ||
+      status === "Inactive"
+        ? "Revoked"
+        : "Active",
     Assigned: asDate(field(line, "creationDate") || field(header, "creationDate")) || "",
     roleId:
       field(header, "roleId") ||
@@ -409,7 +420,7 @@ export function userPayload(user, data) {
     loginStartTime: user.RestrictLogin ? asApiTime(user.StartTime) : null,
     loginEndTime: user.RestrictLogin ? asApiTime(user.EndTime) : null,
     sunday: !!user.Sunday,
-    status: user.Status === "Inactive" ? 0 : 1,
+    status: user.Status !== "Inactive",
     userId: user.userId || user.id || 0,
     appUserLine: (user.Roles || [])
       .filter((r) => r.Role)
@@ -422,7 +433,7 @@ export function userPayload(user, data) {
           creationDate: r.Assigned
             ? new Date(r.Assigned + "T00:00:00").toISOString()
             : new Date().toISOString(),
-          status: r.Status || "Active",
+          status: r.Status !== "Revoked" && r.Status !== "Inactive",
           userId: user.id || 0,
         };
       }),
