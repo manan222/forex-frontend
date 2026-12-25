@@ -112,6 +112,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 - The listing reads `GetAll`. Add and edit open in a dialog, and edit reads `GetById/${id}`.
 - Saving uses `Create` and `UpdateById/${id}`. The client sends `sDefExRate` as UGX per USD, `fDefExRate` as foreign units per USD (1 for USD), and the dealer account in both `sBankID` and `fBankID`.
+- `transType` is sent as `Buy` or `Sell`, the only values the API accepts.
 - For a currency other than USD the form asks for both USD rates and works out `exRate` as `sDefExRate / fDefExRate`. If the dealer types `exRate` instead, `fDefExRate` follows it.
 - Editing a posted ticket also updates its journal and both lines. A journal holds no ticket number, so without a link in this browser the client matches it by type, date, narration and amount. It refuses the edit when the match is not certain.
 - Cancelling a posted ticket does not change its server journal.
@@ -129,10 +130,12 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Opening balances (`GlOpenBalance`)
 
-- The page reads `GetAll` without `glType` and splits the rows over its two tabs. A row with a `customerId`, or a `lineType` naming a company or customer, is on Companies. The rest are on Cash & Bank. The Companies page and Reports read the same list for their balances.
-- Account names come from `ChartOfAccounts/GetAll` and company names from `Companies/GetAll`, matched by `accountId` and `customerId`. The form's dropdowns use the same lists. `GetBank` and `GetById` are not used.
-- Saving uses `Create` and `UpdateById/${id}`, then reads `GetAll` again. A new record sends `lineType` `Bank` or `Company`, today as `glDate` and no `periodName`. An edited one keeps what it had. `exchangeRate` is units per USD.
-- For a company the client takes `accountId` from its row in `GetCompanies`, and sends 0 when there is none.
+- Cash & Bank reads `GetAll?glType=Bank` and Companies reads `GetAll?glType=Company`, 25 rows per request until the last page. The Companies page and Reports read the same lists for their balances.
+- Edit reads `GetById/${id}`. Values missing there are kept from the listing.
+- The form's account dropdown reads `GetBank` and its company dropdown `GetCompanies`. When an answer has no usable rows, the chart of accounts and `Companies/GetAll` are offered instead. A `GetBank` row needs an `accountId`, and a `GetCompanies` row a `customerId` or `companyId`.
+- Names in the tables come from `ChartOfAccounts/GetAll` and `Companies/GetAll`, matched by `accountId` and `customerId`, else from the answer itself.
+- Saving uses `Create` and `UpdateById/${id}`, then reads both lists again. A new record sends `lineType` `Bank` or `Company`, today as `glDate` and no `periodName`. An edited one keeps what it had. `exchangeRate` is units per USD.
+- For a company, `accountId` comes from its row in `GetCompanies`, for the same currency when the row names one. It is 0 when there is none.
 - Before a company balance is saved for a new company or currency, the client reads `Companies/GetById/${id}` and refuses a second one for the same pair.
 
 ### Without an endpoint
@@ -153,7 +156,7 @@ Opening or adding any transaction reads the banks, the calendars with their peri
 8. An `Access-Control-Max-Age` header. Without it the browser repeats its `OPTIONS` check before calls when the app and API are on different addresses.
 9. The field names `BankMaster/GetGlAccount` returns. Swagger does not list them. The client expects `accountId`, `accountCode` and `accountDesc`, as in the chart of accounts, and also accepts a few similar names.
 10. A units-per-USD rate and date for each opening balance on `BankMaster` and on company currencies. The API returns balances without a rate, and `BankMasterV` has no field to save an opening balance, date or rate. Without a rate the balance shows in its own currency but is left out of the USD reports, which name the accounts concerned.
-11. On `GlOpenBalance`: the `lineType` and `glType` values, the field names `GetAll` and `GetCompanies` return, that `GetAll` without `glType` returns every row, and which `glDate` and `periodName` a new record should have. Swagger does not describe them.
+11. On `GlOpenBalance`: that `lineType` takes the same values as `glType` (`Bank` and `Company`), the field names `GetAll`, `GetById`, `GetBank` and `GetCompanies` return, and which `glDate` and `periodName` a new record should have. Swagger does not describe them.
 
 ## Local rules
 

@@ -106,6 +106,13 @@ export function DeskTicket({ record, data, banks, save, canPost }) {
             ))}
           </div>
           <div className="desk-fields desk-header">
+            {/* The same choice as the buttons above. */}
+            <Field
+              label="Trans type"
+              options={["Buy", "Sell"]}
+              value={sell ? "Sell" : "Buy"}
+              onChange={(type) => set({ ...v, sell: type === "Sell" })}
+            />
             <Field label="Transaction date" type="date" {...bind("date")} />
             <CurrencySelect
               codes={currencyCodes(data, currency)}

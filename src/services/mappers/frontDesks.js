@@ -43,7 +43,8 @@ function frontDeskPayload(record, data = {}) {
   return {
     docNum: String(record.id || ""),
     transDate: asApiDate(record.date),
-    transType: record.type || "Forex buy",
+    // The API accepts only these two words.
+    transType: record.type === "Forex sell" ? "Sell" : "Buy",
     remarks: record.note || "",
     fAmount: amount,
     // Recalculate: after an edit the stored settlement and bank id are old.

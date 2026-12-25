@@ -8,12 +8,18 @@ import { TabPanel, Tabs } from "../../components/Tabs.jsx";
 import { notifyError } from "../../components/notify.js";
 import {
   getCompany,
+  getOpeningBalance,
   listOpeningBalances,
+  listOpeningChoices,
   saveOpeningBalance,
 } from "../../services/deltaApi.js";
 import { OpeningBalanceForm } from "./components/OpeningBalanceForm.jsx";
 import { OpeningBalanceList } from "./components/OpeningBalanceList.jsx";
-import { companyBalanceProblem, isCompanyBalance } from "./openingRules.js";
+import {
+  companyBalanceProblem,
+  isCompanyBalance,
+  listedChoices,
+} from "./openingRules.js";
 
 const form = "Opening balances";
 // `blank` is the new record: a Company field makes it a company balance.
@@ -28,7 +34,8 @@ export function OpeningBalancesContainer() {
   const { api, title, can, catalogs, loading, modal, close, update } = app;
   const data = usePageData("Companies", form);
   const recordForm = useRecordForm(form);
-  const [tab, setTab] = useState("cash");
+  const [tab, setTab] = useState("cash"),
+    [choices, setChoices] = useState([]); // Accounts or companies to pick.
   const rows = data[form] || [];
   const current = tabs.find(({ id }) => id === tab);
 
@@ -36,8 +43,14 @@ export function OpeningBalancesContainer() {
     recordForm.open(
       form,
       async () => {
-        await catalogs.lookups(["Currency"]);
-        return row;
+        const company = isCompanyBalance(row);
+        const [record, offered] = await Promise.all([
+          row.apiId ? getOpeningBalance(row, data) : row,
+          api ? listOpeningChoices(company, data) : [],
+          catalogs.lookups(["Currency"]),
+        ]);
+        setChoices(offered.length ? offered : listedChoices(company, data));
+        return record;
       },
       { wide: false },
     );
@@ -50,13 +63,15 @@ export function OpeningBalancesContainer() {
         files: false,
         beneficiaries: false,
       });
-    const others = rows.filter((row) => row !== modal.row);
+    const others = rows.filter(
+      (row) => row !== modal.row && !(row.id && row.id === modal.row.id),
+    );
     const problem = companyBalanceProblem(record, company, others);
     if (problem) throw Error(problem);
   }
   // Save on the server, then show the list as the server now holds it.
   async function saveOnServer(record) {
-    await saveOpeningBalance(record, data);
+    await saveOpeningBalance(record, data, choices);
     let saved = null;
     try {
       saved = await listOpeningBalances(app.latest.current);
@@ -110,6 +125,7 @@ export function OpeningBalancesContainer() {
         <OpeningBalanceForm
           row={modal.row}
           data={data}
+          choices={choices}
           save={save}
           close={close}
         />

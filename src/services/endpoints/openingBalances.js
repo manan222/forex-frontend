@@ -1,48 +1,82 @@
 import { dateKey } from "../../staticData/data.js";
-import { apiGetAll, postRecord, putRecord } from "../api.js";
+import { apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
 import {
+  mapOpeningAccount,
   mapOpeningBalance,
+  mapOpeningCompany,
+  OPENING_TYPES,
   openingBalancePayload,
 } from "../mappers/openingBalances.js";
-import { field } from "../mappers/shared.js";
 import { readList } from "./shared.js";
 
-// Both tabs in one list. The mapper tells company and account records apart.
+// Both tables of the page in one list, one request for each.
 export async function listOpeningBalances(data) {
-  return (await apiGetAll("GlOpenBalance/GetAll")).map((row) =>
-    mapOpeningBalance(row, data),
+  const tables = await Promise.all(
+    Object.values(OPENING_TYPES).map(async (glType) =>
+      (await apiGetAll("GlOpenBalance/GetAll", 25, { glType })).map((row) =>
+        mapOpeningBalance(row, data, glType),
+      ),
+    ),
+  );
+  return tables.flat();
+}
+
+// The record to edit. Values its details leave out are kept from the list.
+export async function getOpeningBalance(row, data) {
+  const remote = await getRecord("GlOpenBalance/GetById/" + row.apiId);
+  const filled = Object.fromEntries(
+    Object.entries(remote || {}).filter(
+      ([, value]) => value !== null && value !== "",
+    ),
+  );
+  const company = row.Company !== undefined;
+  const listed = {
+    ...openingBalancePayload(row),
+    ...(company
+      ? { companyName: row.Company }
+      : { accountCode: row.Account, accountDesc: row.accountName }),
+  };
+  return mapOpeningBalance(
+    { ...listed, ...filled, id: row.apiId },
+    data,
+    company ? OPENING_TYPES.company : OPENING_TYPES.bank,
   );
 }
 
-// The ledger account the server keeps a company's opening balance on.
-async function companyAccountId(customerId) {
-  const rows = await readList("GlOpenBalance/GetCompanies");
-  const row = rows.find(
-    (item) =>
-      Number(field(item, "customerId", "companyId", "id")) === customerId,
+// What the form's first dropdown offers, for a company or an account balance.
+export async function listOpeningChoices(company, data) {
+  const rows = await readList(
+    "GlOpenBalance/" + (company ? "GetCompanies" : "GetBank"),
   );
-  return Number(field(row, "accountId")) || 0;
+  const map = company ? mapOpeningCompany : mapOpeningAccount;
+  return rows.map((row) => map(row, data)).filter((choice) => choice.name);
 }
 
-// Create or update a record. The form holds names, the API stores ids.
-export async function saveOpeningBalance(record, data) {
+// The form holds names, the API stores ids. `choices` are the ones offered.
+function withIds(record, data, choices) {
+  if (record.Company === undefined) {
+    const account =
+      choices.find((row) => row.name === record.Account)?.accountId ||
+      data["Chart of accounts"].find((row) => row.Code === record.Account)?.id;
+    return { ...record, accountId: account || record.accountId };
+  }
+  const rows = choices.filter((row) => row.name === record.Company);
+  const choice =
+    rows.find((row) => row.currency === record.Currency) || rows[0];
+  const customerId =
+    choice?.customerId ||
+    data.Companies.find((row) => row.Name === record.Company)?.id ||
+    record.customerId;
+  // The account of another company must not stay on the record.
+  const kept = customerId === record.customerId ? record.accountId : 0;
+  return { ...record, customerId, accountId: choice?.accountId || kept };
+}
+
+export async function saveOpeningBalance(record, data, choices) {
   // Listed without an id: a second Create would duplicate it.
   if (record.apiId === 0)
     throw Error("The server returned this record without an id to update.");
-  const next = { ...record };
-  if (record.Company === undefined) {
-    const account = data["Chart of accounts"].find(
-      (row) => row.Code === record.Account,
-    );
-    next.accountId = account?.id || record.accountId;
-  } else {
-    const company = data.Companies.find((row) => row.Name === record.Company);
-    const customerId = company?.id || record.customerId;
-    if (customerId !== record.customerId || !record.accountId)
-      next.accountId = await companyAccountId(customerId);
-    next.customerId = customerId;
-  }
-  const body = openingBalancePayload(next, dateKey());
+  const body = openingBalancePayload(withIds(record, data, choices), dateKey());
   return record.apiId
     ? putRecord("GlOpenBalance/UpdateById/" + record.apiId, body)
     : postRecord("GlOpenBalance/Create", body);

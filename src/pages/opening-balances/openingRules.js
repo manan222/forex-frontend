@@ -1,5 +1,14 @@
+import { postingAccounts } from "../../commonFunctions/chart.js";
+
 // A record belongs to a company or, without one, to a chart account.
 export const isCompanyBalance = (record) => record.Company !== undefined;
+
+// Dropdown choices from the company list or the chart of accounts, for when
+// GlOpenBalance offers none and for demo sessions.
+export const listedChoices = (company, data) =>
+  company
+    ? data.Companies.map((row) => ({ name: row.Name }))
+    : postingAccounts(data).map((row) => ({ name: row.Code, label: row.Name }));
 
 // Returns a message, or "" when the company balance can be saved. The ledger
 // keeps one account per company and currency, so a second opening balance for

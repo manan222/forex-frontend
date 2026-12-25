@@ -219,14 +219,14 @@ export function pageOf(payload, pageNumber = 1, pageSize = PAGE_SIZE) {
   };
 }
 
-// Follow every page of a GetAll list.
-export async function apiGetAll(path, pageSize = PAGE_SIZE) {
+// Follow every page of a GetAll list. `query` holds its other parameters.
+export async function apiGetAll(path, pageSize = PAGE_SIZE, query = {}) {
   const rows = [];
   let pageNumber = 1;
   let totalPages = 1;
   do {
     const page = pageOf(
-      await apiGet(path, { pageNumber, pageSize }),
+      await apiGet(path, { ...query, pageNumber, pageSize }),
       pageNumber,
       pageSize,
     );
