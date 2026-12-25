@@ -32,17 +32,30 @@ export async function loadLookups() {
   return rows.map((row) => (row.id === detail.id ? detail : row));
 }
 
-// Read lists by name for the dropdowns. A list that is not created yet, or that
-// fails to load, must not keep the form closed: lov() has choices for that.
+// Read lists by name for the dropdowns. A list that is empty, not created yet or
+// fails to load does not keep the form closed, but the user is told why its
+// dropdown has no choices.
 export async function readLookups(names, onError) {
+  const noValues = (name) =>
+    onError(
+      Error(
+        "The " +
+          name +
+          " list has no values. Add them on the Lists of values page.",
+      ),
+    );
   const loaded = await Promise.all(
     names.map(async (name) => {
       try {
         const lookup = await getLookupByCode(name);
+        if (!lookup.lines.length) noValues(name);
         return { ...lookup, code: lookup.code || name };
       } catch (err) {
         if (err.status === 401) throw err;
-        if (err.status === 404) return { code: name, lines: [], missing: true };
+        if (err.status === 404) {
+          noValues(name);
+          return { code: name, lines: [], missing: true };
+        }
         onError(err);
         return null; // Keep the values read earlier.
       }

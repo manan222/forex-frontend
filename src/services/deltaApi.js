@@ -8,6 +8,7 @@ export * from "./endpoints/forms.js";
 export * from "./endpoints/frontDesks.js";
 export * from "./endpoints/journals.js";
 export * from "./endpoints/lookups.js";
+export * from "./endpoints/openingBalances.js";
 export * from "./endpoints/payments.js";
 export * from "./endpoints/roles.js";
 export * from "./endpoints/session.js";

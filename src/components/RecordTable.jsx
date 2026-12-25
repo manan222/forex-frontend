@@ -4,8 +4,16 @@ import { Pager, usePages } from "./Pager.jsx";
 import { EmptyRow } from "./Status.jsx";
 
 // Searchable, paged table used by the setup pages.
-// columns: [{ label, render(row) }]. action(row) fills the last cell.
-export function RecordTable({ rows, columns, noun, action, busy }) {
+// columns: [{ label, render(row) }]. action(row) fills the last cell, and
+// `actionLabel` shows a title above it.
+export function RecordTable({
+  rows,
+  columns,
+  noun,
+  action,
+  actionLabel,
+  busy,
+}) {
   const [query, setQuery] = useState("");
   const list = rows.filter((row) =>
     JSON.stringify(row).toLowerCase().includes(query.toLowerCase()),
@@ -34,7 +42,9 @@ export function RecordTable({ rows, columns, noun, action, busy }) {
                 <th key={label}>{label}</th>
               ))}
               <th>
-                <span className="visually-hidden">Actions</span>
+                {actionLabel || (
+                  <span className="visually-hidden">Actions</span>
+                )}
               </th>
             </tr>
           </thead>

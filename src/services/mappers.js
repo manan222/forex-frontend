@@ -9,6 +9,7 @@ export * from "./mappers/forms.js";
 export * from "./mappers/frontDesks.js";
 export * from "./mappers/journals.js";
 export * from "./mappers/lookups.js";
+export * from "./mappers/openingBalances.js";
 export * from "./mappers/payments.js";
 export * from "./mappers/roles.js";
 export * from "./mappers/session.js";

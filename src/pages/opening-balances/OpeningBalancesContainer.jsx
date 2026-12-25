@@ -1,59 +1,111 @@
-import React from "react";
-import { useApp } from "../../app/AppContext.js";
+import React, { useState } from "react";
+import { useApp, usePageData } from "../../app/AppContext.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { replaceRecord } from "../../app/records.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { PageHeading } from "../../components/PageHeading.jsx";
-import { RecordTable, column } from "../../components/RecordTable.jsx";
+import { TabPanel, Tabs } from "../../components/Tabs.jsx";
+import { notifyError } from "../../components/notify.js";
+import {
+  getCompany,
+  listOpeningBalances,
+  saveOpeningBalance,
+} from "../../services/deltaApi.js";
 import { OpeningBalanceForm } from "./components/OpeningBalanceForm.jsx";
-import { openingRate } from "./openingRate.js";
+import { OpeningBalanceList } from "./components/OpeningBalanceList.jsx";
+import { companyBalanceProblem, isCompanyBalance } from "./openingRules.js";
 
 const form = "Opening balances";
-const columns = [
-  column("Account"),
-  column("Currency"),
-  { label: "Units / USD", render: (row) => openingRate(row) || "—" },
-  column("Debit"),
-  column("Credit"),
+// `blank` is the new record: a Company field makes it a company balance.
+const tabs = [
+  { id: "cash", label: "Cash & Bank", blank: {} },
+  { id: "companies", label: "Companies", blank: { Company: "" } },
 ];
 
-// Opening balances have no server endpoint: they stay in this browser.
+// In a server session both tables show what GlOpenBalance returns.
 export function OpeningBalancesContainer() {
-  const { title, data, can, catalogs, modal, close, update } = useApp();
+  const app = useApp();
+  const { api, title, can, catalogs, loading, modal, close, update } = app;
+  const data = usePageData("Companies", form);
   const recordForm = useRecordForm(form);
-  // The account list needs the current chart.
+  const [tab, setTab] = useState("cash");
+  const rows = data[form] || [];
+  const current = tabs.find(({ id }) => id === tab);
+
   const edit = (row) =>
     recordForm.open(
       form,
       async () => {
-        await Promise.all([catalogs.chart(), catalogs.lookups(["Currency"])]);
+        await catalogs.lookups(["Currency"]);
         return row;
       },
       { wide: false },
     );
-  const save = (record) =>
-    update((current) => ({
-      [form]: replaceRecord(current[form] || [], modal.row, record),
+  // The company itself can already hold an opening balance for this currency.
+  async function checkCompany(record) {
+    let company = data.Companies.find((c) => c.Name === record.Company);
+    if (api && company?.id)
+      company = await getCompany(company.id, {
+        currencies: true,
+        files: false,
+        beneficiaries: false,
+      });
+    const others = rows.filter((row) => row !== modal.row);
+    const problem = companyBalanceProblem(record, company, others);
+    if (problem) throw Error(problem);
+  }
+  // Save on the server, then show the list as the server now holds it.
+  async function saveOnServer(record) {
+    await saveOpeningBalance(record, data);
+    let saved = null;
+    try {
+      saved = await listOpeningBalances(app.latest.current);
+      app.setList(form, saved);
+    } catch (err) {
+      if (err.status === 401) throw err;
+      // The record exists, so close the form rather than invite a second save.
+      notifyError("The list could not be read again. Reload the page.");
+    }
+    update(saved ? { [form]: saved } : {}, "Opening balance saved");
+  }
+  async function save(record) {
+    const { Company, Currency } = modal.row;
+    const moved = record.Company !== Company || record.Currency !== Currency;
+    if (isCompanyBalance(record) && moved) await checkCompany(record);
+    if (api) return saveOnServer(record);
+    update((workspace) => ({
+      [form]: replaceRecord(workspace[form] || [], modal.row, record),
     }));
+  }
   return (
     <>
-      <PageHeading title={title}>
+      <PageHeading title={title} />
+      <div className="tabs-bar">
+        <Tabs
+          label="Opening balances"
+          value={tab}
+          onChange={setTab}
+          tabs={tabs}
+        />
         {can(form, "Create") && (
-          <AddButton onClick={() => edit({})}>Add record</AddButton>
+          <AddButton onClick={() => edit({ ...current.blank })}>
+            {"Create " + (tab === "cash" ? "Cash & Bank" : "Company")}
+          </AddButton>
         )}
-      </PageHeading>
-      <RecordTable
-        rows={data[form] || []}
-        columns={columns}
-        noun="opening balances"
-        action={(row) =>
-          can(form, "Edit") && (
-            <button type="button" onClick={() => edit(row)}>
-              Edit
-            </button>
-          )
-        }
-      />
+      </div>
+      {tabs.map(({ id }) => (
+        <TabPanel key={id} id={id} value={tab}>
+          <OpeningBalanceList
+            rows={rows.filter(
+              (row) => isCompanyBalance(row) === (id === "companies"),
+            )}
+            companies={id === "companies"}
+            data={data}
+            busy={loading}
+            onEdit={can(form, "Edit") ? edit : null}
+          />
+        </TabPanel>
+      ))}
       {modal?.row && (
         <OpeningBalanceForm
           row={modal.row}

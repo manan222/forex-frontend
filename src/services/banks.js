@@ -68,15 +68,21 @@ for (const code of regions) {
         : "USD"),
   ];
 }
-// [code, [name, currency]] of the countries whose code is in the Country list.
-// All of them when the list holds none. `current` stays selectable.
+// [code, [name, currency]] of the countries in the Country list, matched by ISO
+// code or by name. `current` stays selectable. Only a demo session, which has no
+// Lookup API, offers all of them when none match.
 export function countriesIn(data, current) {
   const listed = new Set(
-    activeValues(data, "Country").map((row) => row.Code.toUpperCase()),
+    activeValues(data, "Country").flatMap((row) => [
+      row.Code.toUpperCase(),
+      row.Value.toUpperCase(),
+    ]),
   );
+  const inList = ([code, [name]]) =>
+    listed.has(code) || listed.has(name.toUpperCase());
   const all = Object.entries(countries);
-  if (!all.some(([code]) => listed.has(code))) return all;
-  return all.filter(([code]) => listed.has(code) || code === current);
+  if (!Array.isArray(data.Lookups) && !all.some(inList)) return all;
+  return all.filter((row) => inList(row) || row[0] === current);
 }
 export const validBic = (s) =>
   /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(s);

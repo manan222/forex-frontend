@@ -170,12 +170,10 @@ export function lov(data, list, current) {
     if (server) labels.set(value, row.Code);
     else labels.set(row.Value, row.Value);
   }
-  // Until the list is created, built-in choices keep the form usable.
-  if (!labels.size)
-    for (const name of system || starterValues[list] || []) {
-      const value = server && !system ? seedCodes[list][name] : name;
-      labels.set(value, value);
-    }
+  // Demo sessions have no Lookup API, so built-in choices stand in there.
+  if (!server && !labels.size)
+    for (const name of system || starterValues[list] || [])
+      labels.set(name, name);
   if (current && !labels.has(current)) labels.set(current, current);
   return {
     options: [...labels.keys()],

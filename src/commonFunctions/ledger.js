@@ -151,7 +151,7 @@ export const unvaluedOpenings = (data) => [
   ),
   ...data["Opening balances"]
     .filter((o) => !canValue(o.Currency, o.Debit - o.Credit, o.usdRate))
-    .map((o) => o.Account),
+    .map((o) => (o.Company ? "(" + o.Currency + ") " + o.Company : o.Account)),
 ];
 
 // Balances in original currency units, for screens that show no USD. Units do
@@ -233,16 +233,24 @@ export function journal(data) {
       ),
     ),
   );
-  data["Opening balances"].forEach((o, i) =>
+  // A company's own balance and its record here are the same opening balance.
+  const onCompany = (o) =>
+    data.Companies.some(
+      (c) =>
+        c.Name === o.Company &&
+        c.Currencies?.some((x) => x.currency === o.Currency && +x.balance),
+    );
+  data["Opening balances"].forEach((o, i) => {
+    if (o.Company && onCompany(o)) return;
     opening(
       "OB-GL-" + (i + 1),
       "",
-      chart(o.Account),
+      o.Company ? clientName(o.Company) : chart(o.Account),
       o.Currency,
       o.Debit - o.Credit,
       o.usdRate,
-    ),
-  );
+    );
+  });
   for (const v of data.vouchers || []) {
     const add = entry(v.id, v.date, "Voucher", v.note);
     const rate = v.currency === "USD" ? 1 : v.usdRate;

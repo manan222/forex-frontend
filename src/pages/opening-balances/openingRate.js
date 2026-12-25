@@ -24,8 +24,7 @@ export const changeOpening = (record, key, value) => ({
 // An opening balance must have a rate that gives at least one US cent.
 export function openingProblem(amount, rate) {
   const valid =
-    rate > 0 &&
-    (!amount || usdCents(cents(Math.abs(amount)), rate) > 0);
+    rate > 0 && (!amount || usdCents(cents(Math.abs(amount)), rate) > 0);
   return valid
     ? ""
     : "Enter a valid USD conversion rate for this opening balance.";

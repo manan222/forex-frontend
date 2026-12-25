@@ -4,7 +4,7 @@ import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { Field } from "../../../components/Field.jsx";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { initialTicket, sideText, ticketProblem } from "../deskRules.js";
-import { deskQuote } from "../quote.js";
+import { changeRate, deskQuote } from "../quote.js";
 import { AmountCurrency } from "./AmountCurrency.jsx";
 import { CurrencySelect } from "./CurrencySelect.jsx";
 import { DeskActions } from "./DeskActions.jsx";
@@ -31,6 +31,12 @@ export function DeskTicket({ record, data, banks, save, canPost }) {
     value: v[key],
     onChange: (value) => set((prev) => ({ ...prev, [key]: value })),
   });
+  const bindRate = (key) => ({
+    type: "number",
+    inputMode: "decimal",
+    value: v[key],
+    onChange: (value) => set((prev) => changeRate(prev, key, value)),
+  });
 
   function changeCurrency(code) {
     const match = banks.find((b) => b.Currency === code);
@@ -40,6 +46,7 @@ export function DeskTicket({ record, data, banks, save, canPost }) {
       // Sample rate. The dealer can change it, and enters any missing one.
       rate: rates[code]?.toFixed(2) || "",
       usdRate: "",
+      foreignRate: "",
       amount: "",
       bank: match?.Name || v.bank,
     });
@@ -90,6 +97,7 @@ export function DeskTicket({ record, data, banks, save, canPost }) {
               <button
                 type="button"
                 key={String(selling)}
+                className={selling ? "sell" : "buy"}
                 aria-pressed={sell === selling}
                 onClick={() => set({ ...v, sell: selling })}
               >
@@ -113,12 +121,12 @@ export function DeskTicket({ record, data, banks, save, canPost }) {
               />
             )}
           </div>
-          <AmountCurrency
-            currency={currency}
-            local={local}
-            onChange={changeAmountCurrency}
-          />
           <div className="desk-fields">
+            <AmountCurrency
+              currency={currency}
+              local={local}
+              onChange={changeAmountCurrency}
+            />
             <Field
               label={"Amount (" + (local ? "UGX" : currency) + ")"}
               type="amount"
@@ -126,42 +134,48 @@ export function DeskTicket({ record, data, banks, save, canPost }) {
               {...bind("amount")}
             />
             <Field
-              label={"Rate (UGX / " + currency + ")"}
-              type="number"
-              inputMode="decimal"
+              label={"Rate (UGX/" + currency + ")"}
               min={0.000001}
-              {...bind("rate")}
+              {...bindRate("rate")}
             />
           </div>
           {currency !== "USD" && (
-            <Field
-              label="Default currency rate (UGX per USD)"
-              type="number"
-              inputMode="decimal"
-              min={0.00000001}
-              placeholder="Enter UGX for 1 USD"
-              {...bind("usdRate")}
-            />
+            <div className="desk-fields">
+              <Field
+                label={"Rate (" + currency + "/USD)"}
+                min={0.00000001}
+                placeholder={currency + " for 1 USD"}
+                {...bindRate("foreignRate")}
+              />
+              <Field
+                label="Rate (UGX/USD)"
+                min={0.00000001}
+                placeholder="UGX for 1 USD"
+                {...bindRate("usdRate")}
+              />
+            </div>
           )}
-          <DeskQuote
-            side={side}
-            currency={currency}
-            local={local}
-            amount={amount}
-            rate={rate}
-            quote={quote}
-          />
-          <label>
-            Narration (optional)
-            <textarea
-              rows="2"
-              placeholder={
-                "Defaults to “" + side.toUpperCase() + "” on the journal"
-              }
-              value={note}
-              onChange={(e) => bind("note").onChange(e.target.value)}
+          <div className="desk-summary">
+            <label>
+              Narration (optional)
+              <textarea
+                rows="2"
+                placeholder={
+                  "Defaults to “" + side.toUpperCase() + "” on the journal"
+                }
+                value={note}
+                onChange={(e) => bind("note").onChange(e.target.value)}
+              />
+            </label>
+            <DeskQuote
+              side={side}
+              currency={currency}
+              local={local}
+              amount={amount}
+              rate={rate}
+              quote={quote}
             />
-          </label>
+          </div>
           {error && <div role="alert">{error}</div>}
           <DeskActions
             record={record}

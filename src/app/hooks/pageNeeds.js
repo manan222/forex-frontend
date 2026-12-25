@@ -2,11 +2,20 @@ import { VIEW as V } from "../views.js";
 
 // Which server lists each screen needs before it can show its records.
 const screens = {
-  companies: [V.payments, V.approvals, V.companies, V.beneficiaries, V.reports],
+  companies: [
+    V.payments,
+    V.approvals,
+    V.companies,
+    V.beneficiaries,
+    V.openingBalances,
+    V.reports,
+  ],
   banks: [V.forexDesk, V.banks, V.reports],
   desks: [V.dashboard, V.transactions, V.forexDesk, V.reports],
   payments: [V.dashboard, V.transactions, V.payments, V.approvals, V.reports],
   journals: [V.reports],
+  // The ledger behind company balances and reports counts these too.
+  openings: [V.openingBalances, V.companies, V.reports],
   users: [V.users],
   roles: [V.roles],
   forms: [V.registeredForms],
@@ -14,7 +23,7 @@ const screens = {
   // The Calendar page lists calendars. Posting screens also need their periods.
   calendars: [V.calendar, V.forexDesk, V.payments, V.approvals, V.reports],
   periods: [V.forexDesk, V.payments, V.approvals, V.reports],
-  chart: [V.forexDesk, V.chartOfAccounts, V.reports],
+  chart: [V.forexDesk, V.chartOfAccounts, V.openingBalances, V.reports],
 };
 
 export function needsOf(view) {

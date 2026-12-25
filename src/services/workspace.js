@@ -59,6 +59,10 @@ export function loadWorkspace() {
     stored["Lists of values"] = (stored["Lists of values"] || []).filter(
       (row) => row.lookupId,
     );
+    // Only records read from the server, never the sample ones.
+    stored["Opening balances"] = (stored["Opening balances"] || []).filter(
+      (row) => row.apiId,
+    );
   } else upgradeLists(stored);
   return upgradeAccess(upgradeChart(upgradeDemo(stored)));
 }

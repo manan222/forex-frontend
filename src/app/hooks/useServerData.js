@@ -6,6 +6,7 @@ import {
   listForms,
   listFrontDesks,
   listJournals,
+  listOpeningBalances,
   listRoles,
   listTTPayments,
   listUsers,
@@ -34,6 +35,7 @@ const empty = {
   Roles: [],
   "Registered forms": [],
   Calendars: [],
+  "Opening balances": [],
   desks: [],
   payments: [],
 };
@@ -112,9 +114,15 @@ export function useServerData({ enabled, view, username, workspace }) {
         (rows) => ({ "Chart of accounts": rows }),
       ),
     ];
-    // Transactions hold company and bank ids. They load after the masters so
-    // those ids can be shown as names.
+    // Transactions and opening balances hold company, bank and account ids. They
+    // load after the masters so those ids can be shown as names.
     const transactions = () => [
+      load(
+        needs.openings,
+        "Opening balances",
+        () => listOpeningBalances(latest.current),
+        (rows) => ({ "Opening balances": rows }),
+      ),
       load(
         needs.payments,
         "payments",

@@ -1,4 +1,5 @@
 import { dateKey, rates } from "../../staticData/data.js";
+import { crossRate } from "./quote.js";
 
 export const AREA = "Forex desk";
 
@@ -26,6 +27,7 @@ export function initialTicket(record) {
       amount: "",
       rate: rates.USD.toFixed(2),
       usdRate: "",
+      foreignRate: "",
       note: "",
       date: dateKey(),
     };
@@ -39,6 +41,8 @@ export function initialTicket(record) {
     amount: String(record.amount),
     rate: String(record.rate),
     usdRate: record.currency === "USD" ? "" : String(record.usdRate || ""),
+    foreignRate:
+      record.currency === "USD" ? "" : crossRate(record.usdRate, record.rate),
     note: record.note === defaultNote ? "" : record.note || "",
     date: record.date,
   };
