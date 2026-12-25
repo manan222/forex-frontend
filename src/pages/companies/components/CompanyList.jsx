@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { accountLabel, codes, dateKey } from "../../../staticData/data.js";
-import { balances as balancesOf, journal } from "../../../commonFunctions/ledger.js";
+import { unitBalances } from "../../../commonFunctions/ledger.js";
 import { CardSkeleton } from "../../../components/Loaders.jsx";
 import { NO_RECORDS } from "../../../components/Status.jsx";
 import { CompanyCard } from "./CompanyCard.jsx";
@@ -26,7 +26,9 @@ function findCompanies(companies, query, currency) {
         (row) =>
           (!currency || currency === row.currency) &&
           matches(
-            profileText(company) + " " + accountLabel(company.Name, row.currency),
+            profileText(company) +
+              " " +
+              accountLabel(company.Name, row.currency),
           ),
       );
       const empty = !currency && !accounts.length;
@@ -40,10 +42,7 @@ function findCompanies(companies, query, currency) {
 export function CompanyList({ data, busy, onEdit }) {
   const [query, setQuery] = useState(""),
     [currency, setCurrency] = useState("");
-  const balances = useMemo(
-    () => balancesOf(journal(data).filter((line) => line.date <= dateKey())),
-    [data],
-  );
+  const balances = useMemo(() => unitBalances(data, dateKey()), [data]);
   const list = findCompanies(
     data.Companies,
     query.trim().toLowerCase(),
@@ -84,9 +83,7 @@ export function CompanyList({ data, busy, onEdit }) {
             />
           ))
         )}
-        {!busy && !list.length && (
-          <p className="no-records">{NO_RECORDS}</p>
-        )}
+        {!busy && !list.length && <p className="no-records">{NO_RECORDS}</p>}
       </div>
     </section>
   );

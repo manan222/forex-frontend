@@ -6,10 +6,19 @@ import { RecordForm } from "../../../components/RecordForm.jsx";
 import { changeOpening } from "../../opening-balances/openingRate.js";
 import { bankProblem, editableBank, newBank } from "../bankRules.js";
 
-export function BankForm({ row, data, save, close }) {
+export function BankForm({ row, data, glAccounts, save, close }) {
   const adding = !row.Name;
   const [v, set] = useState(() => (adding ? newBank() : editableBank(row)));
   const field = fieldsOf(v, (key, value) => set(changeOpening(v, key, value)));
+  const glLabel = (code) =>
+    glAccounts.find((account) => account.value === code)?.label || code;
+  // The bank's own account stays selectable when the list leaves it out.
+  const glCodes = [
+    ...new Set([
+      ...glAccounts.map((account) => account.value),
+      ...(v["GL code"] ? [v["GL code"]] : []),
+    ]),
+  ];
   return (
     <RecordForm
       wide
@@ -30,7 +39,7 @@ export function BankForm({ row, data, save, close }) {
       {field("Currency", "Currency", { options: codes })}
       {field("Account title")}
       {field("Account number")}
-      {field("GL code")}
+      {field("GL code", "GL code", { options: glCodes, formatOption: glLabel })}
       {field("Bank type", "Bank type", {
         options: lov(data, "Bank type", row["Bank type"]),
       })}
@@ -44,7 +53,6 @@ export function BankForm({ row, data, save, close }) {
       {field("Display on reports", "Display on reports", {
         options: ["Yes", "No"],
       })}
-      {field("Operating unit")}
       {field("Status", "Status", { options: lov(data, "Status", row.Status) })}
     </RecordForm>
   );

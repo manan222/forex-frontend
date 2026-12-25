@@ -1,3 +1,4 @@
+import { postingAccounts } from "../../commonFunctions/chart.js";
 import { othersOf } from "../../commonFunctions/others.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { dateKey } from "../../staticData/data.js";
@@ -14,18 +15,24 @@ export const newBank = () => ({
   "Opening balance": 0,
   usdRate: 1,
   "Display on reports": "Yes",
-  "Operating unit": "Head office",
   Status: "Active",
 });
 
 // Server records can miss fields the form requires. Fill them for editing.
 export const editableBank = (row) => ({
   ...row,
-  "Operating unit": row["Operating unit"] || "Head office",
   "Opening date": row["Opening date"] || dateKey(),
-  "GL code": row["GL code"] || "0000",
+  // "0000" stands for no account, so the user has to choose one.
+  "GL code": row["GL code"] === "0000" ? "" : row["GL code"] || "",
   usdRate: openingRate(row),
 });
+
+// GL code choices in the demo workspace, which has no server list.
+export const demoGlAccounts = (data) =>
+  postingAccounts(data).map((account) => ({
+    value: account.Code,
+    label: account.Code + " · " + account.Name,
+  }));
 
 // Next code in the demo workspace. In a server session mapBank makes it.
 export function nextBankCode(banks) {
@@ -36,7 +43,7 @@ export function nextBankCode(banks) {
 }
 
 const unique = ["Account number", "GL code", "Name"];
-const required = [...unique, "Short name", "Account title", "Operating unit"];
+const required = [...unique, "Short name", "Account title"];
 const text = (value) => String(value ?? "").trim();
 
 // Returns a message, or "" when the bank can be saved. `row` is the bank being

@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { dateKey } from "../../../staticData/data.js";
-import { balances, journal } from "../../../commonFunctions/ledger.js";
+import { unitBalances } from "../../../commonFunctions/ledger.js";
 import {
   bankExpense,
   buildBankTransfer,
@@ -63,10 +63,7 @@ export function Transfer({
 
   const accounts = useMemo(() => transferAccounts(data, bank), [data, bank]);
   const choices = useMemo(() => pickerChoices(accounts), [accounts]);
-  const sums = useMemo(
-    () => balances(journal(data).filter((line) => line.date <= v.date)),
-    [data, v.date],
-  );
+  const sums = useMemo(() => unitBalances(data, v.date), [data, v.date]);
   const expense = bank ? bankExpense(v) : null;
 
   // Build the posting on every change. Its error is the hint in the footer.

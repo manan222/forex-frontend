@@ -1,4 +1,4 @@
-import { active, asDate } from "./shared.js";
+import { active, asDate, field } from "./shared.js";
 
 // The API has no bank code. Until it returns one, the record id makes it.
 const bankCode = (raw, id) =>
@@ -18,7 +18,6 @@ export function mapBank(raw = {}) {
     "Display on reports": ["No", false].includes(raw.displayReport)
       ? "No"
       : "Yes",
-    "Operating unit": raw.operatingUnit || "Head office",
     "Bank code": bankCode(raw, raw.id || raw.bankId),
     "GL code": raw.accountId ? String(raw.accountId) : "0000",
     accountId: raw.accountId || 0,
@@ -33,6 +32,25 @@ export function mapBank(raw = {}) {
   };
 }
 
+// Swagger does not describe this answer, so the likely names are all tried.
+// `value` is the account id: a bank stores it as accountId and "GL code".
+export function mapGlAccount(raw = {}) {
+  const id = field(raw, "accountId", "glAccountId", "id", "value");
+  const code = field(raw, "accountCode", "glCode", "glAccount", "code");
+  const name = field(
+    raw,
+    "accountDesc",
+    "accountName",
+    "description",
+    "name",
+    "text",
+  );
+  return {
+    value: id ? String(id) : "",
+    label: [code, name].filter(Boolean).join(" · ") || String(id || ""),
+  };
+}
+
 export function bankPayload(bank, userId) {
   return {
     bankName: bank.Name,
@@ -43,9 +61,8 @@ export function bankPayload(bank, userId) {
     bankType: bank["Bank type"] || "Bank",
     bankUse: bank.Use || "Transfer",
     status: bank.Status !== "Inactive",
-    accountId: Number(bank.accountId || bank["GL code"]) || 0,
+    accountId: Number(bank["GL code"]) || 0,
     displayReport: bank["Display on reports"] || "Yes",
-    operatingUnit: bank["Operating unit"] || "Head office",
     userId: userId || bank.userId || 0,
   };
 }

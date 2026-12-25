@@ -1,5 +1,5 @@
 import { upgradeDemo, seed } from "../staticData/data.js";
-import { journal } from "../commonFunctions/ledger.js";
+import { journal, unvaluedOpenings } from "../commonFunctions/ledger.js";
 import { upgradeAccess } from "../commonFunctions/access.js";
 import { upgradeChart } from "../commonFunctions/chart.js";
 import { upgradeLists } from "../commonFunctions/lists.js";
@@ -12,9 +12,18 @@ function storedWorkspace() {
     return null; // Damaged storage: start from the demo data instead of failing.
   }
 }
+// The sample interbank transfers, also in workspaces saved with them. Transfers
+// entered in the app, or samples edited there, have debit and credit lines.
+const isSampleTransfer = (row) =>
+  row.type === "Bank transfer" &&
+  row.note === "Sample transaction" &&
+  !row.debit &&
+  !row.debits;
+
 export function loadWorkspace() {
   // Copy the seed: the upgrades below change the object they are given.
   const stored = storedWorkspace() || structuredClone(seed);
+  stored.rows = stored.rows.filter((row) => !isSampleTransfer(row));
   if (!stored.ttSetup) {
     stored.Banks = [
       ...stored.Banks,
@@ -55,5 +64,9 @@ export function loadWorkspace() {
 }
 export function saveWorkspace(next) {
   journal(next); // Check both sides before persisting any workspace change.
+  // The server may leave rates out. The demo workspace must have them all.
+  const missing = isApiSession() ? [] : unvaluedOpenings(next);
+  if (missing.length)
+    throw Error("Enter a USD rate for the opening balance of " + missing[0]);
   localStorage.setItem("delta-v1", JSON.stringify(next));
 }

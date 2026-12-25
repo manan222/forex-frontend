@@ -2,12 +2,17 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useApp } from "../../app/AppContext.js";
 import { reportLabel } from "../../commonFunctions/access.js";
 import { ageingBook } from "../../commonFunctions/ageing.js";
-import { journal, scenario } from "../../commonFunctions/ledger.js";
+import {
+  journal,
+  scenario,
+  unvaluedOpenings,
+} from "../../commonFunctions/ledger.js";
 import { saveJournal } from "../../services/deltaApi.js";
 import { journalLinesFrom } from "../../services/mappers.js";
 import { ReportPage } from "./components/ReportPage.jsx";
 import { ReportsHome } from "./components/ReportsHome.jsx";
 import { VoucherForm } from "./components/VoucherForm.jsx";
+import { MissingRates } from "./components/MissingRates.jsx";
 import { ReceivablesReport } from "./receivables/ReceivablesReport.jsx";
 import {
   REPORT,
@@ -41,6 +46,7 @@ export function ReportsContainer() {
 
   const bookData = [data, scenario, ageingBook][book];
   const lines = useMemo(() => journal(bookData), [bookData]);
+  const missingRates = <MissingRates names={unvaluedOpenings(bookData)} />;
   const labelOf = (name) => reportLabel(data, user, name);
   const canPrint = can("Reports", "Print");
   const back = () => open(book, null);
@@ -88,19 +94,23 @@ export function ReportsContainer() {
   const title = report && labelOf(report);
   if (title && report === REPORT.receivables)
     return (
-      <ReceivablesReport
-        key={book}
-        title={title}
-        companies={bookData.Companies}
-        lines={lines}
-        bookName={books[book].name}
-        canPrint={canPrint}
-        back={back}
-      />
+      <>
+        {missingRates}
+        <ReceivablesReport
+          key={book}
+          title={title}
+          companies={bookData.Companies}
+          lines={lines}
+          bookName={books[book].name}
+          canPrint={canPrint}
+          back={back}
+        />
+      </>
     );
   if (title)
     return (
       <div className="reports">
+        {missingRates}
         <ReportPage
           key={book + report}
           name={report}
@@ -120,6 +130,7 @@ export function ReportsContainer() {
     book === 0 && can("Reports", "Create") && can("Reports", "Post");
   return (
     <div className="reports">
+      {missingRates}
       <ReportsHome
         book={book}
         data={bookData}

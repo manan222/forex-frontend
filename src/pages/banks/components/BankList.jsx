@@ -1,15 +1,16 @@
 import React, { useMemo } from "react";
 import { dateKey, fmt } from "../../../staticData/data.js";
-import { balances, bankName, desk, journal } from "../../../commonFunctions/ledger.js";
+import {
+  bankName,
+  desk,
+  unitBalances,
+} from "../../../commonFunctions/ledger.js";
 import { RecordTable, column } from "../../../components/RecordTable.jsx";
 import { status } from "../../../components/Status.jsx";
 
 export function BankList({ data, busy, onEdit }) {
   // Balances come from the ledger up to today, in the bank's own currency.
-  const totals = useMemo(
-    () => balances(journal(data).filter((line) => line.date <= dateKey())),
-    [data],
-  );
+  const totals = useMemo(() => unitBalances(data, dateKey()), [data]);
   function balance(bank) {
     const account = bank.Use === "Desk" ? desk(bank.Name) : bankName(bank.Name);
     const total = totals.find(

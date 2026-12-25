@@ -1,13 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { useApp, usePageData } from "../../app/AppContext.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { VIEW } from "../../app/views.js";
-import { getBank, saveBank } from "../../services/deltaApi.js";
+import { getBank, listGlAccounts, saveBank } from "../../services/deltaApi.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { TransactionList } from "../transactions/components/TransactionList.jsx";
-import { nextBankCode } from "./bankRules.js";
+import { demoGlAccounts, nextBankCode } from "./bankRules.js";
 import { BankForm } from "./components/BankForm.jsx";
 import { BankList } from "./components/BankList.jsx";
 
@@ -16,17 +16,24 @@ export function BanksContainer() {
   const { api, title, can, catalogs, modal, close } = app;
   const form = useRecordForm("Banks");
   const data = usePageData("Banks");
-  const lookups = () => catalogs.lookups(["Bank type", "Status"]);
+  const [serverAccounts, setServerAccounts] = useState([]);
+  const glAccounts = api ? serverAccounts : demoGlAccounts(data);
+  // The lists behind the form's dropdowns.
+  const choices = () =>
+    Promise.all([
+      catalogs.lookups(["Bank type", "Status"]),
+      api && listGlAccounts().then(setServerAccounts),
+    ]);
 
   const add = () =>
     form.open("Add bank account", async () => {
-      await lookups();
+      await choices();
       return {};
     });
   const edit = (bank) =>
     form.open("Banks", async () => {
       if (!api || !bank.id) return bank;
-      const [remote] = await Promise.all([getBank(bank.id), lookups()]);
+      const [remote] = await Promise.all([getBank(bank.id), choices()]);
       return {
         ...bank,
         ...remote,
@@ -82,7 +89,13 @@ export function BanksContainer() {
         </div>
       )}
       {modal?.row && (
-        <BankForm row={modal.row} data={data} save={save} close={close} />
+        <BankForm
+          row={modal.row}
+          data={data}
+          glAccounts={glAccounts}
+          save={save}
+          close={close}
+        />
       )}
     </>
   );

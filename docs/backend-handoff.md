@@ -73,9 +73,11 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Banks (`BankMaster`)
 
-- The listing reads `GetAll`. Opening a bank reads `GetById/${id}` and the lookups Bank type and Status.
+- The listing reads `GetAll`. Opening a bank reads `GetById/${id}`, `GetGlAccount` and the lookups Bank type and Status. Adding one reads the same lists.
 - Saving uses `Create` and `UpdateById/${id}`.
 - The bank code is read-only on screen. `BankMaster` has no field for it, so the client builds it from the id: bank 5 is `BNK-005`. If the server returns `bankCode`, that value is shown instead.
+- GL code is a dropdown filled from `GetGlAccount`. The chosen account's id is saved as `accountId`.
+- Operating unit is not on the form, and `operatingUnit` is not sent in `Create` or `UpdateById`.
 
 ### Companies and beneficiaries (`Companies`)
 
@@ -137,6 +139,8 @@ Opening or adding any transaction reads the banks, the calendars with their peri
 6. Whether `UsersController/GetById` returns `appUserLine`. In earlier checks it was missing, so assigned roles could not be read back.
 7. Whether `UsersController/UpdateById` accepts an unchanged username. In earlier checks it returned 409 `Username already exists.`
 8. An `Access-Control-Max-Age` header. Without it the browser repeats its `OPTIONS` check before calls when the app and API are on different addresses.
+9. The field names `BankMaster/GetGlAccount` returns. Swagger does not list them. The client expects `accountId`, `accountCode` and `accountDesc`, as in the chart of accounts, and also accepts a few similar names.
+10. A units-per-USD rate and date for each opening balance on `BankMaster` and on company currencies. The API returns balances without a rate, and `BankMasterV` has no field to save an opening balance, date or rate. Without a rate the balance shows in its own currency but is left out of the USD reports, which name the accounts concerned.
 
 ## Local rules
 

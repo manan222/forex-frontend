@@ -131,6 +131,46 @@ export const scenario = {
     },
   ],
 };
+// An opening balance needs units per USD to enter the USD ledger. The server can
+// leave that rate out, and one is never made up.
+const canValue = (currency, amount, usdRate) =>
+  !+amount ||
+  Number.isSafeInteger(
+    usdCents(cents(+amount), currency === "USD" ? 1 : usdRate),
+  );
+const bankValued = (b) => canValue(b.Currency, b["Opening balance"], b.usdRate);
+const walletValued = (x) => canValue(x.currency, x.balance, x.usdRate);
+
+// Names of the accounts whose opening balance journal() leaves out.
+export const unvaluedOpenings = (data) => [
+  ...data.Banks.filter((b) => !bankValued(b)).map((b) => b.Name),
+  ...data.Companies.flatMap((c) =>
+    (c.Currencies || [])
+      .filter((x) => !walletValued(x))
+      .map((x) => "(" + x.currency + ") " + c.Name),
+  ),
+  ...data["Opening balances"]
+    .filter((o) => !canValue(o.Currency, o.Debit - o.Credit, o.usdRate))
+    .map((o) => o.Account),
+];
+
+// Balances in original currency units, for screens that show no USD. Units do
+// not depend on the rate, so 1 stands in for a missing one. The `usd` values
+// are meaningless here: never show or post them.
+export function unitBalances(data, until) {
+  const rated = (valued) => (row) =>
+    valued(row) ? row : { ...row, usdRate: 1 };
+  const lines = journal({
+    ...data,
+    Banks: data.Banks.map(rated(bankValued)),
+    Companies: data.Companies.map((c) => ({
+      ...c,
+      Currencies: c.Currencies?.map(rated(walletValued)),
+    })),
+  });
+  return balances(lines.filter((line) => line.date <= until));
+}
+
 export function journal(data) {
   const lines = [];
   const chart = (code) => {
@@ -163,7 +203,8 @@ export function journal(data) {
   function opening(id, date, account, currency, amount, usdRate) {
     // Server banks and companies may omit the opening balance or its date.
     const post = entry(id, date || "", "Opening balance");
-    if (!amount) return;
+    // One record without a rate must not stop every page that reads the ledger.
+    if (!amount || !canValue(currency, amount, usdRate)) return;
     const rate = currency === "USD" ? 1 : usdRate;
     const units = cents(amount),
       usd = usdCents(units, rate);
@@ -329,7 +370,7 @@ export function journal(data) {
   }
   // Opening inventory supersedes earlier movements. Preserve history and
   // explicitly remove its carrying value before applying the opening stock.
-  for (const b of data.Banks.filter((b) => b.Use === "Desk")) {
+  for (const b of data.Banks.filter((b) => b.Use === "Desk" && bankValued(b))) {
     const account = desk(b.Name),
       date = b["Opening date"];
     const prior = balances(

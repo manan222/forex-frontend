@@ -1,5 +1,6 @@
-import { apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
-import { bankPayload, mapBank } from "../mappers/banks.js";
+import { apiGet, apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
+import { bankPayload, mapBank, mapGlAccount } from "../mappers/banks.js";
+import { listRows } from "./shared.js";
 
 export async function listBanks() {
   return (await apiGetAll("BankMaster/GetAll")).map(mapBank);
@@ -9,6 +10,13 @@ export async function getBank(id) {
   // The details can come without the id, which also makes the bank code.
   const bank = await getRecord("BankMaster/GetById/" + id);
   return mapBank({ ...bank, id });
+}
+
+// The accounts offered in the GL code dropdown.
+export async function listGlAccounts() {
+  return listRows(await apiGet("BankMaster/GetGlAccount"))
+    .map(mapGlAccount)
+    .filter((account) => account.value);
 }
 
 export async function createBank(bank, userId) {
