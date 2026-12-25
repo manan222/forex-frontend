@@ -1,7 +1,7 @@
-import { customerCopy } from "../domain/tt.js";
+import { customerCopy } from "../commonFunctions/tt.js";
 import { jsPDF } from "jspdf";
 import { brand } from "./brand.js";
-import { day, fmt } from "../demo/data.js";
+import { day, fmt } from "../staticData/data.js";
 
 const navy = brand.navy,
   gold = brand.gold,

@@ -53,9 +53,9 @@ import {
   mapChartAccount,
   chartAccountPayload,
 } from "./mappers.js";
-import { buildPeriods, periodMap } from "../domain/calendar.js";
-import { lookupRows, lookupSeeds } from "../domain/lists.js";
-import { PAGE_SIZE } from "../domain/pages.js";
+import { buildPeriods, periodMap } from "../commonFunctions/calendar.js";
+import { lookupRows, lookupSeeds } from "../commonFunctions/lists.js";
+import { PAGE_SIZE } from "../commonFunctions/pages.js";
 
 export async function signInRequest(username, password) {
   return apiPost("Login/SignIn", { username, password });
@@ -63,7 +63,7 @@ export async function signInRequest(username, password) {
 
 export async function signOutRequest() {
   try {
-    await apiPost("Login/SignOut");
+    await apiPost("Login/SignOut", {}, undefined, { timeout: 5000 });
   } catch (err) {
     if (err.status !== 401) throw err;
   }
@@ -193,17 +193,20 @@ export async function getFrontDesk(id, data) {
   return mapFrontDesk(unwrap(await apiGet("FrontDesks/GetById/" + id)), data);
 }
 
-export async function createFrontDesk(record, data) {
+export async function createFrontDesk(record, data, userId) {
   return unwrap(
-    await apiPost("FrontDesks/Create", createFrontDeskPayload(record, data)),
+    await apiPost(
+      "FrontDesks/Create",
+      createFrontDeskPayload(record, data, userId),
+    ),
   );
 }
 
-export async function updateFrontDesk(record, data) {
+export async function updateFrontDesk(record, data, userId) {
   return unwrap(
     await apiPut(
       "FrontDesks/UpdateById/" + record.apiId,
-      updateFrontDeskPayload(record, data),
+      updateFrontDeskPayload(record, data, userId),
     ),
   );
 }
@@ -230,7 +233,7 @@ export function createdId(created) {
 }
 
 async function resolveFrontDeskId(record, created, data) {
-  const id = record.apiId || createdId(created);
+  const id = createdId(created);
   if (id) return id;
   const match = (await listFrontDesks(data)).find(
     (row) => row.id === record.id,
@@ -238,31 +241,19 @@ async function resolveFrontDeskId(record, created, data) {
   return match?.apiId || 0;
 }
 
-function savedFrontDesk(record, created, apiId, data) {
-  const remote = mapFrontDesk(
-    typeof created === "object" && created
-      ? { ...created, id: apiId || created.id }
-      : { id: apiId },
-    data,
-  );
+// Create or update a ticket. The answer may hold only an id or a message, so
+// keep the values that were sent and take just the id from it.
+export async function saveFrontDesk(record, data, userId) {
+  if (record.apiId) {
+    await updateFrontDesk(record, data, userId);
+    return record;
+  }
+  const created = await createFrontDesk(record, data, userId);
   return {
     ...record,
-    ...remote,
-    id: record.id || remote.id,
-    apiId: apiId || remote.apiId,
-    bank: record.bank || remote.bank,
-    note: record.note || remote.note,
-    usdRate: record.usdRate ?? remote.usdRate,
-    status: record.status || remote.status,
+    apiId: await resolveFrontDeskId(record, created, data),
+    createdBy: userId || 0,
   };
-}
-
-export async function saveFrontDesk(record, data) {
-  const created = record.apiId
-    ? await updateFrontDesk(record, data)
-    : await createFrontDesk(record, data);
-  const apiId = await resolveFrontDeskId(record, created, data);
-  return savedFrontDesk(record, created, apiId, data);
 }
 
 export async function listJournals(data) {
@@ -329,6 +320,10 @@ export async function saveJournal(record, data, userId) {
   const created = payload.apiId
     ? await updateJournal(payload, data, userId)
     : await createJournal(payload, data, userId);
+  // Lines that already exist are saved through their own endpoint.
+  if (payload.apiId)
+    for (const line of payload.lines)
+      if (line.lineId) await updateJournalLine(line, data, userId);
   const apiId = await resolveJournalId(payload, created, data);
   let remote = mapJournal(
     typeof created === "object" && created
@@ -354,6 +349,37 @@ export async function saveJournal(record, data, userId) {
     apiId: apiId || remote.apiId,
     lines: remote.lines?.length ? remote.lines : payload.lines,
   };
+}
+
+// The server journal of a posted desk ticket, or null when it is not certain.
+// `known` are the journals this browser has linked to transactions.
+export async function findDeskJournal(record, known = [], data) {
+  const linked =
+    record.journalId ||
+    known.find((row) => row.apiId && row.id === record.id)?.apiId;
+  if (linked) return getJournal(linked, data);
+  // The server keeps no ticket number on a journal. Compare its contents, and
+  // skip journals that belong to another transaction ("DF-…").
+  const others = new Set(
+    known.filter((row) => /^DF-/.test(row.id || "")).map((row) => row.apiId),
+  );
+  const matches = (await listJournals(data)).filter(
+    (row) =>
+      !others.has(row.apiId) &&
+      row.type === record.type &&
+      row.date === record.date &&
+      row.note === (record.note || record.id),
+  );
+  const units = Math.round(Number(record.amount) * 100);
+  const same = (
+    await Promise.all(matches.map((row) => getJournal(row.apiId, data)))
+  ).filter((row) =>
+    row.lines.some(
+      (line) =>
+        line.currency === record.currency && Math.abs(line.units) === units,
+    ),
+  );
+  return same.length === 1 ? same[0] : null;
 }
 
 export function postedJournal(record, lines) {
@@ -608,10 +634,16 @@ function listRows(payload) {
   return [];
 }
 
-async function readList(path) {
+// Read a child list such as a company's currencies. A 404 means it has none.
+// Other failures go to `onError` so one bad record cannot empty a listing;
+// without `onError` they are thrown.
+async function readList(path, onError) {
   try {
     return listRows(await apiGet(path));
-  } catch {
+  } catch (err) {
+    if (err.status === 404) return [];
+    if (!onError || err.status === 401) throw err;
+    onError(err);
     return [];
   }
 }
@@ -835,18 +867,18 @@ function companyHasParts(raw = {}) {
 
 async function withCompanyParts(
   company,
-  { currencies = true, files = true, beneficiaries = true } = {},
+  { currencies = true, files = true, beneficiaries = true, onError } = {},
 ) {
   if (!company.id) return company;
   const [currencyRows, fileRows, beneficiaryRows] = await Promise.all([
     currencies && !(company.Currencies || []).length
-      ? readList("Companies/GetCurrencies/" + company.id)
+      ? readList("Companies/GetCurrencies/" + company.id, onError)
       : Promise.resolve(null),
     files && !(company.files || []).length
-      ? readList("Companies/GetFiles/" + company.id)
+      ? readList("Companies/GetFiles/" + company.id, onError)
       : Promise.resolve(null),
     beneficiaries && !(company.Beneficiaries || []).length
-      ? readList("Companies/GetBeneficiaries/" + company.id)
+      ? readList("Companies/GetBeneficiaries/" + company.id, onError)
       : Promise.resolve(null),
   ]);
   const nextCurrencies = currencyRows
@@ -1180,22 +1212,25 @@ function fillCalendarLines(calendar, lines) {
   });
 }
 
-async function withCalendarLines(calendar) {
+// Without its lines a calendar falls back to generated "Not Opened" periods,
+// which block posting rather than allow it by mistake.
+async function withCalendarLines(calendar, onError) {
   if (!calendar.id) return calendar;
   if ((calendar.lines || []).length)
     return { ...calendar, lines: fillCalendarLines(calendar, calendar.lines) };
   try {
     const lines = await listCalendarLines(calendar.id, calendar);
     return { ...calendar, lines: fillCalendarLines(calendar, lines) };
-  } catch {
+  } catch (err) {
+    if (err.status !== 404) onError?.(err);
     return { ...calendar, lines: fillCalendarLines(calendar, []) };
   }
 }
 
-export async function listCalendars({ lines = false } = {}) {
+export async function listCalendars({ lines = false, onError } = {}) {
   const rows = (await apiGetAll("Calendar/GetAll")).map(mapCalendar);
   if (!lines) return rows;
-  return Promise.all(rows.map((row) => withCalendarLines(row)));
+  return Promise.all(rows.map((row) => withCalendarLines(row, onError)));
 }
 
 export async function getCalendar(id) {
@@ -1232,29 +1267,45 @@ export async function updateCalendarLine(line, userId) {
   );
 }
 
-async function resolveCalendarId(calendar, created) {
-  const id = calendar.id || calendar.calendarId || createdId(created);
-  if (id) return id;
-  const match = (await listCalendars()).find(
-    (row) =>
-      row.FiscalYear === String(calendar.FiscalYear) &&
-      row.Description === calendar.Description,
+// Create a calendar and return it with the code, year, dates and periods from
+// the answer. Values missing there are read with GetById.
+async function addCalendar(calendar, userId) {
+  const created = await createCalendar(calendar, userId);
+  const answer = mapCalendar(
+    created && typeof created === "object"
+      ? created
+      : { id: Number(created) || 0 },
   );
-  return match?.id || 0;
+  const complete = answer.FiscalYear && answer.StartDate && answer.EndDate;
+  try {
+    if (answer.id && complete)
+      return {
+        ...(await withCalendarLines(answer)),
+        Description: answer.Description || calendar.Description,
+      };
+    // An answer without an id: the newest calendar with this description.
+    const id =
+      answer.id ||
+      Math.max(
+        0,
+        ...(await listCalendars())
+          .filter((row) => row.Description === calendar.Description)
+          .map((row) => row.id),
+      );
+    if (id) return await getCalendar(id);
+  } catch (err) {
+    if (err.status === 401) throw err;
+  }
+  // The calendar exists, so do not invite a second save.
+  throw Error(
+    "The calendar was saved, but its details could not be read. Close this form and reload the page.",
+  );
 }
 
 export async function saveCalendar(calendar, userId) {
-  const created = calendar.id
-    ? await updateCalendar(calendar, userId)
-    : await createCalendar(calendar, userId);
-  const id = await resolveCalendarId(calendar, created);
-  let saved = id
-    ? await getCalendar(id)
-    : {
-        ...calendar,
-        ...mapCalendar(typeof created === "object" && created ? created : {}),
-        id,
-      };
+  if (!calendar.id) return addCalendar(calendar, userId);
+  await updateCalendar(calendar, userId);
+  const saved = await getCalendar(calendar.id);
   const wanted = calendar.lines || [];
   const nextLines = [];
   for (const line of saved.lines || []) {
@@ -1266,12 +1317,11 @@ export async function saveCalendar(calendar, userId) {
       await updateCalendarLine(next, userId);
     nextLines.push(next);
   }
-  saved = {
+  return {
     ...saved,
     Description: calendar.Description,
     lines: nextLines.length ? nextLines : wanted,
   };
-  return saved;
 }
 
 export async function listChartAccounts() {

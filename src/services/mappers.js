@@ -1,5 +1,5 @@
-import { applications, formApplication, modules } from "../demo/data.js";
-import { periodKey } from "../domain/calendar.js";
+import { applications, formApplication, modules } from "../staticData/data.js";
+import { periodKey } from "../commonFunctions/calendar.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -428,7 +428,12 @@ export function userPayload(user, data) {
         const role = roles.find((x) => x.Name === r.Role);
         return {
           lineId: r.lineId || 0,
-          roleId: r.roleId || roles.findIndex((x) => x.Name === r.Role) + 1,
+          // Send the role's own id. The list position is only a fallback for
+          // demo roles, which have none.
+          roleId:
+            r.roleId ||
+            role?.id ||
+            roles.findIndex((x) => x.Name === r.Role) + 1,
           application: r.application || role?.Application || "",
           creationDate: r.Assigned
             ? new Date(r.Assigned + "T00:00:00").toISOString()
@@ -911,7 +916,7 @@ export function mapFrontDesk(raw = {}, data = {}) {
   return {
     type: deskType(raw.transType),
     apiId: raw.id,
-    id: raw.docNum || raw.transNum || (raw.id ? "FD-" + raw.id : ""),
+    id: raw.docNum || (raw.id ? "FD-" + raw.id : ""),
     date: asDate(raw.transDate),
     bank: bank.Name || raw.bank || "",
     bankId: raw.fBankID || raw.sBankID || 0,
@@ -920,45 +925,73 @@ export function mapFrontDesk(raw = {}, data = {}) {
     amount: raw.fAmount ?? "",
     settlement: raw.sAmount ?? "",
     rate: raw.exRate ?? "",
-    usdRate: raw.defExRate ?? "",
+    // Shillings per USD. The server stores 0 when it was never entered.
+    usdRate:
+      raw.sDefExRate || (raw.fCurrency === "USD" ? raw.exRate : "") || "",
     fee: 0,
     note: raw.remarks || "",
     status: raw.status || (posted ? "Posted" : "Draft"),
     operatingUnit: raw.operatingUnit || "",
+    // Sent back on an update, so the server does not lose them.
+    createdBy: raw.createdBy || 0,
+    creationDate: raw.creationDate || null,
   };
 }
 
-export function frontDeskPayload(record, data = {}) {
+// Body of the FrontDesks endpoints. F is the foreign currency, S the shilling
+// side. Default rates are units per USD, so a USD ticket has an F rate of 1.
+function frontDeskPayload(record, data = {}) {
   const bank = (data.Banks || []).find((row) => row.Name === record.bank);
   const amount = Number(record.amount) || 0;
   const rate = Number(record.rate) || 0;
+  const usdRate = Number(record.usdRate) || 0;
+  const bankId = bank?.id || record.bankId || 0;
   return {
-    id: record.apiId || 0,
     docNum: String(record.id || ""),
-    transNum: String(record.id || ""),
-    transDate: asApiDate(record.date) || asDate(record.date),
+    transDate: asApiDate(record.date),
     transType: record.type || "Forex buy",
     remarks: record.note || "",
     fAmount: amount,
-    sAmount: Number(record.settlement) || amount * rate,
+    // Recalculate: after an edit the stored settlement and bank id are old.
+    sAmount: Math.round(amount * rate * 100) / 100,
     fCurrency: record.currency || "",
     sCurrency: record.target || "UGX",
     exRate: rate,
-    defExRate: Number(record.usdRate) || 0,
-    sBankID: record.bankId || bank?.id || 0,
-    fBankID: record.bankId || bank?.id || 0,
+    sDefExRate: usdRate,
+    fDefExRate:
+      record.currency === "USD"
+        ? 1
+        : rate
+          ? Number((usdRate / rate).toFixed(8))
+          : 0,
+    // One dealer account holds both currencies of a ticket.
+    sBankID: bankId,
+    fBankID: bankId,
     isPosted: record.status === "Posted",
     status: record.status || "Draft",
     operatingUnit: record.operatingUnit || "DF",
   };
 }
 
-export function createFrontDeskPayload(record, data) {
-  return { ...frontDeskPayload(record, data), id: 0 };
+// POST FrontDesks/Create body.
+export function createFrontDeskPayload(record, data, userId) {
+  return {
+    ...frontDeskPayload(record, data),
+    id: 0,
+    createdBy: userId || 0,
+    updatedBy: userId || 0,
+  };
 }
 
-export function updateFrontDeskPayload(record, data) {
-  return { ...frontDeskPayload(record, data), id: record.apiId || 0 };
+// PUT FrontDesks/UpdateById/${id} body.
+export function updateFrontDeskPayload(record, data, userId) {
+  return {
+    ...frontDeskPayload(record, data),
+    id: record.apiId,
+    createdBy: record.createdBy || 0,
+    creationDate: record.creationDate || null,
+    updatedBy: userId || 0,
+  };
 }
 
 export function mergeFrontDesks(localRows, remote, data = {}) {
@@ -986,16 +1019,20 @@ export function mergeFrontDesks(localRows, remote, data = {}) {
 function accountIdOf(account, data = {}) {
   const text = String(account || "");
   const code = text.split(" · ")[0];
-  const chart = (data["Chart of accounts"] || []).find(
-    (row) => row.Code === code || text.endsWith(row.Name),
-  );
-  if (chart?.id) return chart.id;
-  const bank = (data.Banks || []).find(
-    (row) =>
-      text.includes(row.Name) ||
-      (row.accountId && text.includes(String(row.accountId))),
-  );
+  const chart = data["Chart of accounts"] || [];
+  const banks = data.Banks || [];
+  // Try exact matches first. A partial match alone would post
+  // "Bank · Stanbic USD" to the account of a bank called "Stanbic".
+  const exact = chart.find((row) => row.Code === code || row.Name === text);
+  if (exact?.id) return exact.id;
+  const bank =
+    banks.find((row) =>
+      ["Bank · ", "Desk · "].some((prefix) => prefix + row.Name === text),
+    ) ||
+    banks.find((row) => row.accountId && text.includes(String(row.accountId)));
   if (bank?.accountId) return bank.accountId;
+  const named = chart.find((row) => row.Name && text.endsWith(row.Name));
+  if (named?.id) return named.id;
   const digits = Number(code.replace(/\D/g, ""));
   return Number.isSafeInteger(digits) ? digits : 0;
 }

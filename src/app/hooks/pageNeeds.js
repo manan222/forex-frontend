@@ -1,0 +1,40 @@
+import { VIEW as V } from "../views.js";
+
+// Which server lists each screen needs before it can show its records.
+const screens = {
+  companies: [V.payments, V.approvals, V.companies, V.beneficiaries, V.reports],
+  banks: [V.forexDesk, V.banks, V.reports],
+  desks: [V.dashboard, V.transactions, V.forexDesk, V.reports],
+  payments: [
+    V.dashboard,
+    V.transactions,
+    V.payments,
+    V.approvals,
+    V.reports,
+  ],
+  journals: [V.reports],
+  users: [V.users],
+  roles: [V.roles],
+  forms: [V.registeredForms],
+  lookups: [V.listsOfValues],
+  // The Calendar page lists calendars. Posting screens also need their periods.
+  calendars: [V.calendar, V.forexDesk, V.payments, V.approvals, V.reports],
+  periods: [V.forexDesk, V.payments, V.approvals, V.reports],
+  chart: [V.forexDesk, V.chartOfAccounts, V.reports],
+};
+
+export function needsOf(view) {
+  const needs = Object.fromEntries(
+    Object.entries(screens).map(([key, views]) => [key, views.includes(view)]),
+  );
+  // Currencies, files and beneficiaries cost one request per company each, so
+  // ask only for the parts this screen shows.
+  needs.companyParts = {
+    currencies: [V.companies, V.payments, V.approvals].includes(view),
+    files: view === V.companies,
+    beneficiaries: view === V.beneficiaries,
+  };
+  // The first level of the chart comes from its own endpoint.
+  needs.chartRoots = view === V.chartOfAccounts;
+  return needs;
+}

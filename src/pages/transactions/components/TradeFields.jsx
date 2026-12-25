@@ -1,0 +1,149 @@
+import React from "react";
+import { codes, fmt, rates } from "../../../staticData/data.js";
+import { postingAccounts } from "../../../commonFunctions/chart.js";
+import { deskBalance } from "../../../commonFunctions/ledger.js";
+import { Field } from "../../../components/Field.jsx";
+import { lineTotal } from "../tradeRules.js";
+import { LineBreakdown } from "./LineBreakdown.jsx";
+
+// Editable fields of a transaction. `shape` says which ones its type needs.
+export function TradeFields({
+  record,
+  setRecord,
+  kind,
+  shape,
+  data,
+  beneficiaries,
+  beneficiary,
+}) {
+  const { fx, exchange, bankAllocations, needRate, rateCurrency, summed } =
+    shape;
+  const banks = data.Banks.filter((b) => b.Status === "Active").map(
+    (b) => b.Name,
+  );
+  // Changing a currency restarts the rate from the visible sample table.
+  function change(key, value) {
+    setRecord((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === "company") next.beneficiary = "";
+      if (key === "currency" || key === "target") {
+        next.usdRate = "";
+        next.rate = +(rates[next.currency] / rates[next.target]).toFixed(6);
+      }
+      return next;
+    });
+  }
+  const setLines = (edit) =>
+    setRecord((prev) => {
+      const lines = edit(prev.lines || []);
+      return { ...prev, lines, ...(summed ? { amount: lineTotal(lines) } : {}) };
+    });
+  const field = (key, label, props = {}) => (
+    <Field
+      label={label}
+      value={record[key]}
+      onChange={(value) => change(key, value)}
+      {...props}
+    />
+  );
+  const currencyLabel = fx
+    ? kind
+      ? "Sell currency"
+      : "Buy currency"
+    : "Currency";
+  return (
+    <div className="fields">
+      {field("date", "Transaction date", { type: "date" })}
+      {field("bank", fx ? "Dealer account" : "Bank", { options: banks })}
+      {fx && record.bank && (
+        <div className="hint full">
+          Desk balance · {record.currency}{" "}
+          {fmt(deskBalance(data, record.bank, record.currency))} / UGX{" "}
+          {fmt(deskBalance(data, record.bank, "UGX"))}
+        </div>
+      )}
+      {bankAllocations && (
+        <>
+          {field("company", "Company", {
+            options: data.Companies.map((c) => c.Name),
+          })}
+          {field("beneficiary", "Beneficiary", {
+            options: beneficiaries.map((b) => b.Name),
+          })}
+          {beneficiary && (
+            <div className="full hint">
+              {beneficiary.Bank} · {beneficiary["Account number"]} ·{" "}
+              {beneficiary.SWIFT} · {beneficiary.Country}
+            </div>
+          )}
+        </>
+      )}
+      {kind === 6 &&
+        field("destination", "Destination bank", { options: banks })}
+      {/* Keeps currency under bank, and rate beside amount. */}
+      {summed && <span className="grid-spacer" aria-hidden="true" />}
+      {field("currency", currencyLabel, {
+        // UGX, the last code, is always the settlement side of a desk trade.
+        options: fx ? codes.slice(0, -1) : codes,
+      })}
+      {summed &&
+        (needRate ? (
+          field("usdRate", "Ex. rate · " + record.currency + " per USD", {
+            type: "number",
+            min: 0.00000001,
+            placeholder: "Units per USD",
+          })
+        ) : (
+          <Field
+            label="Ex. rate · USD per USD"
+            value="1"
+            readOnly
+            optional
+            onChange={() => {}}
+          />
+        ))}
+      {summed
+        ? field("amount", "Amount", {
+            type: "amount",
+            readOnly: true,
+            optional: true,
+            className: "total-field",
+            "aria-describedby": "breakdown-hint",
+          })
+        : field("amount", "Amount", { type: "amount", min: 0.01 })}
+      {exchange && (
+        <>
+          {!fx && field("target", "Settlement currency", { options: codes })}
+          {field("rate", "Rate · " + record.target + " per " + record.currency, {
+            type: "number",
+            min: 0.000001,
+          })}
+          {!fx && field("fee", "Charges · " + record.target, { type: "amount" })}
+        </>
+      )}
+      {needRate &&
+        !summed &&
+        field("usdRate", rateCurrency + " per USD", {
+          type: "number",
+          min: 0.00000001,
+          placeholder: "Enter USD conversion rate",
+        })}
+      {shape.hasLines && (
+        <LineBreakdown
+          title={bankAllocations ? "Bank allocations" : "Account breakdown"}
+          accountLabel={bankAllocations ? "Bank" : "Account"}
+          accounts={
+            bankAllocations
+              ? banks
+              : postingAccounts(data).map((a) => a.Code + " · " + a.Name)
+          }
+          currency={record.currency}
+          lines={record.lines}
+          summed={summed}
+          onChange={setLines}
+        />
+      )}
+      {field("note", "Description (optional)", { optional: true })}
+    </div>
+  );
+}

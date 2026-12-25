@@ -1,5 +1,14 @@
 import axios from "axios";
-import { PAGE_SIZE } from "../domain/pages.js";
+import { PAGE_SIZE } from "../commonFunctions/pages.js";
+import {
+  ApiError,
+  isExpiredBody,
+  messages,
+  networkError,
+  responseError,
+} from "./apiErrors.js";
+
+export { ApiError };
 
 // Shared Axios client for the Delta Forex API.
 const API_BASE = "https://api.deltafxbureau.com/api/";
@@ -8,26 +17,9 @@ export function apiBase() {
   return (import.meta.env?.VITE_API_BASE_URL || API_BASE).replace(/\/?$/, "/");
 }
 
-function messageFrom(body, fallback) {
-  if (!body) return fallback;
-  if (typeof body === "string" && body.trim()) return body.trim();
-  if (body.message) return body.message;
-  if (body.errors) {
-    const text = Object.values(body.errors).flat().filter(Boolean).join(" ");
-    if (text) return text;
-  }
-  return body.title || fallback;
-}
-
-export class ApiError extends Error {
-  constructor(message, status, body) {
-    super(message);
-    this.status = status;
-    this.body = body;
-  }
-}
-
 export const TOKEN_KEY = "delta-api-token";
+// Signed-in server profile, written by auth.js.
+export const API_SESSION_KEY = "delta-api-session";
 export const AUTH_EXPIRED_EVENT = "delta-auth-expired";
 
 export function currentToken() {
@@ -80,31 +72,39 @@ export function readToken(payload) {
   return "";
 }
 
-function expiredMessage(body) {
-  const text = messageFrom(body, "").toLowerCase();
-  return (
-    text.includes("expired") &&
-    (text.includes("token") ||
-      text.includes("session") ||
-      text.includes("jwt") ||
-      text.includes("login"))
-  );
+// Sign-in and sign-out answer 401 for their own reasons, not for expiry.
+function isAuthCall(url = "") {
+  return /Login\/Sign(In|Out)/i.test(String(url));
 }
 
-function isLoginCall(url = "") {
-  return /Login\/SignIn/i.test(String(url));
+function hasServerSession() {
+  try {
+    return !!(
+      currentToken() ||
+      localStorage.getItem(API_SESSION_KEY) ||
+      sessionStorage.getItem(API_SESSION_KEY)
+    );
+  } catch {
+    return false;
+  }
 }
 
-let expiring = false;
-function expireSession() {
-  if (expiring || !currentToken()) return;
-  expiring = true;
-  clearToken();
+// End the session: clear everything this app stored in the browser, then let
+// useSession.js show the message and open the login page. Storage is cleared
+// synchronously, so parallel 401 responses raise the event only once.
+function expireSession(config) {
+  if (!hasServerSession()) return;
+  // Ignore a late answer to a request sent before the current sign-in.
+  const sent = config?.headers?.Authorization;
+  if (sent && currentToken() && sent !== "Bearer " + currentToken()) return;
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+  } catch {
+    /* storage can be unavailable in private mode */
+  }
   if (typeof window !== "undefined")
     window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
-  setTimeout(() => {
-    expiring = false;
-  }, 0);
 }
 
 export const api = axios.create({
@@ -126,31 +126,25 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
-    if (!isLoginCall(response.config?.url) && expiredMessage(response.data))
-      expireSession();
+    if (!isAuthCall(response.config?.url) && isExpiredBody(response.data)) {
+      expireSession(response.config);
+      throw new ApiError(messages.sessionExpired, 401, response.data);
+    }
     return response;
   },
-  (error) => {
-    if (!error.response)
-      return Promise.reject(
-        new ApiError("The server could not be reached.", 0),
-      );
+  async (error) => {
+    if (!error.response) throw await networkError(error, apiBase());
     const { status, data } = error.response;
-    const code = status === 302 ? 401 : status;
-    if (
-      !isLoginCall(error.config?.url) &&
-      (expiredMessage(data) || (code === 401 && currentToken()))
-    )
-      expireSession();
-    const fallback =
-      code === 401
-        ? "Sign in to continue."
-        : code >= 500
-          ? "The server could not complete sign-in for this account."
-          : "The request could not be completed.";
-    return Promise.reject(
-      new ApiError(messageFrom(data, fallback), code, data),
-    );
+    const authCall = isAuthCall(error.config?.url);
+    // A redirect to a login page and an "expired" body both mean 401.
+    const code =
+      status === 302 ||
+      // Not for 5xx: SQL errors also say "timeout expired … login".
+      (!authCall && status < 500 && isExpiredBody(data))
+        ? 401
+        : status;
+    if (code === 401 && !authCall) expireSession(error.config);
+    throw responseError(code, data, { signingIn: authCall });
   },
 );
 
@@ -177,8 +171,9 @@ export async function apiGet(path, query) {
   return pending;
 }
 
-export async function apiPost(path, body, query) {
+export async function apiPost(path, body, query, config) {
   const { data } = await api.post(path, body ?? {}, {
+    ...config,
     params: cleanQuery(query),
   });
   return data;

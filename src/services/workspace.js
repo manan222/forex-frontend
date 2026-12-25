@@ -1,12 +1,20 @@
-import { upgradeDemo, seed } from "../demo/data.js";
-import { journal } from "../domain/ledger.js";
-import { upgradeAccess } from "../domain/access.js";
-import { upgradeChart } from "../domain/chart.js";
-import { upgradeLists } from "../domain/lists.js";
+import { upgradeDemo, seed } from "../staticData/data.js";
+import { journal } from "../commonFunctions/ledger.js";
+import { upgradeAccess } from "../commonFunctions/access.js";
+import { upgradeChart } from "../commonFunctions/chart.js";
+import { upgradeLists } from "../commonFunctions/lists.js";
 import { isApiSession } from "./auth.js";
 
+function storedWorkspace() {
+  try {
+    return JSON.parse(localStorage.getItem("delta-v1"));
+  } catch {
+    return null; // Damaged storage: start from the demo data instead of failing.
+  }
+}
 export function loadWorkspace() {
-  const stored = JSON.parse(localStorage.getItem("delta-v1")) || seed;
+  // Copy the seed: the upgrades below change the object they are given.
+  const stored = storedWorkspace() || structuredClone(seed);
   if (!stored.ttSetup) {
     stored.Banks = [
       ...stored.Banks,

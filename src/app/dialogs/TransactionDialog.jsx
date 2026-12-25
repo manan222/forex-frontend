@@ -1,0 +1,37 @@
+import React from "react";
+import { nextId } from "../../pages/transactions/transactionConfig.js";
+import { Trade } from "../../pages/transactions/components/Trade.jsx";
+import { TTPayment } from "../../pages/payments/components/TTPayment.jsx";
+import { Transfer } from "../../pages/transfers/components/Transfer.jsx";
+import { useApp } from "../AppContext.js";
+
+// The form for a transaction: TT payments and double-entry transfers have their
+// own. Older one-rate transfers, saved without debit lines, still use Trade.
+function formFor(record) {
+  if (record.type === "TT payment") return TTPayment;
+  const transfer = ["Transfer", "Bank transfer"].includes(record.type);
+  const doubleEntry = !record.id || record.debit || record.debits;
+  return transfer && doubleEntry ? Transfer : Trade;
+}
+
+// Transactions open from many pages, so their dialog lives in the shell. It must
+// stay a direct child of .app: the print styles hide everything else there.
+export function TransactionDialog() {
+  const { modal, close, data, can, user, commit, addBeneficiary } = useApp();
+  const record = modal?.trade;
+  if (!record) return null;
+  const Form = formFor(record);
+  return (
+    <Form
+      record={record}
+      data={data}
+      can={can}
+      actor={user.Username}
+      proposedId={record.id || nextId(data.rows)}
+      close={close}
+      commit={commit}
+      // Keep the payment open after adding a beneficiary from inside it.
+      add={(beneficiary) => addBeneficiary(beneficiary, true)}
+    />
+  );
+}

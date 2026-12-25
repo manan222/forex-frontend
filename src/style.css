@@ -1,4 +1,7 @@
 :root {
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fast: 150ms;
+  --slow: 260ms;
   --solar: #e4f222;
   --ink: #161714;
   --muted: #737570;
@@ -242,19 +245,6 @@ kbd {
   padding: 2px 5px;
   margin-left: auto;
   border-radius: 5px;
-}
-.bell {
-  position: relative;
-}
-.bell i {
-  position: absolute;
-  background: #b6c800;
-  width: 8px;
-  height: 8px;
-  border: 1px solid white;
-  top: 7px;
-  right: 7px;
-  border-radius: 50%;
 }
 .content {
   padding: 32px 3.1% 50px;
@@ -1051,9 +1041,14 @@ section header select {
     display: block;
   }
 }
-.dealer {
-  max-width: 740px;
-  margin: auto;
+dialog:has(.dealer) {
+  width: min(740px, 95vw);
+}
+/* The dialog already frames the form. */
+.dealer .ticket {
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
 }
 .funds,
 .desk-fields,
@@ -1086,7 +1081,6 @@ section header select {
 .ticket form {
   display: grid;
   gap: 20px;
-  padding: 28px 32px;
 }
 .ticket form > * {
   min-width: 0;
@@ -1108,83 +1102,6 @@ section header select {
   color: white;
   font-weight: 600;
 }
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  font-size: 13px;
-  font-weight: 520;
-}
-.currency-box {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  margin-top: 7px;
-  padding: 0 13px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  height: 50px;
-  position: relative;
-  background: var(--soft);
-}
-.pair > div:first-child .currency-box {
-  background: white;
-  border-color: #cdd2ca;
-  box-shadow: 0 2px 3px #15181006;
-}
-.pair > div:first-child .currency-box:is(:hover, :focus-within) {
-  border-color: var(--green);
-  box-shadow: 0 0 0 3px #087b5114;
-}
-.currency-box span:first-child {
-  font-size: 22px;
-}
-.currency-box b {
-  font-size: 15px;
-}
-.currency-name {
-  font-weight: 430;
-  color: #636760;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-.currency-box svg {
-  margin-left: auto;
-}
-.currency-box select {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.amount-entry {
-  display: grid;
-  gap: 7px;
-  position: relative;
-  min-width: 0;
-}
-.ticket .amount-entry input {
-  padding-right: 80px;
-}
-.amount-entry button {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  height: calc(100% - 32px);
-  font-size: 12px;
-  gap: 6px;
-  border: 1px solid var(--border);
-  background: white;
-}
-.amount-entry button:hover {
-  background: #eff8f3;
-  color: var(--green);
-}
-.amount-entry svg {
-  width: 14px;
-}
 .ticket input,
 .ticket select,
 .ticket textarea {
@@ -1196,6 +1113,54 @@ section header select {
   border-radius: 8px;
   color: var(--ink);
   width: 100%;
+}
+.desk-currency > span {
+  font-size: 13px;
+  font-weight: 520;
+}
+.desk-currency > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 7px;
+}
+.desk-currency button {
+  min-height: 46px;
+  border: 1px solid var(--border);
+  background: white;
+  color: #535951;
+}
+.desk-currency button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: #eff8f3;
+  color: var(--green);
+  font-weight: 600;
+}
+.desk-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.desk-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.desk-notice p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.ticket .amount-input {
+  background: var(--soft);
 }
 .ticket input[type="number"] {
   appearance: textfield;
@@ -1217,15 +1182,6 @@ section header select {
   border-radius: 10px;
   border: 1px solid var(--border);
 }
-.dealer summary {
-  cursor: pointer;
-  font-size: 13px;
-  color: #565d54;
-  font-weight: 510;
-}
-.dealer details[open] summary {
-  margin-bottom: 16px;
-}
 .desk-actions {
   display: flex;
   flex-direction: row-reverse;
@@ -1245,36 +1201,13 @@ section header select {
   opacity: 0.55;
   cursor: not-allowed;
 }
-.desk-history {
-  margin-top: 22px;
-}
 @media (max-width: 600px) {
   .ticket form {
-    padding: 16px;
     gap: 16px;
   }
   .funds,
-  .desk-fields,
-  .pair {
+  .desk-fields {
     gap: 8px;
-  }
-  .currency-name {
-    display: none;
-  }
-  .pair {
-    font-size: 12px;
-  }
-  .currency-box {
-    padding: 0 9px;
-    gap: 6px;
-  }
-  .ticket .amount-entry input {
-    padding-right: 65px;
-  }
-  .amount-entry button {
-    padding: 4px;
-    gap: 3px;
-    font-size: 11px;
   }
   .funds section {
     padding: 13px 10px;
@@ -1302,9 +1235,6 @@ section header select {
   }
   .ticket .desk-fields label {
     font-size: 12px;
-  }
-  .dealer .records .scroll {
-    max-width: 100%;
   }
 }
 .reports {
@@ -3374,6 +3304,33 @@ table.grid .empty {
   gap: 16px;
   align-items: start;
 }
+/* Every level has the same height, so panels keep their place when another
+   account is selected. Long lists scroll between the header and the pager. */
+.coa-panels .level {
+  display: flex;
+  flex-direction: column;
+  height: 430px;
+}
+.coa-panels .level > * {
+  flex: none;
+}
+.coa-panels .level > .scroll {
+  flex: 1;
+  min-height: 0;
+}
+.coa-panels .level th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.coa-panels .inline-alert {
+  margin: 10px 18px;
+}
+@media print {
+  .coa-panels .level {
+    height: auto;
+  }
+}
 .coa .level > header {
   padding: 14px 18px;
   justify-content: space-between;
@@ -3638,8 +3595,8 @@ button .spinner {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
-.page-busy {
-  min-height: 240px;
+.modal-busy {
+  min-height: 280px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3689,5 +3646,139 @@ button .spinner {
   .calendar-form .fields,
   .calendar-dates {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Shown by ErrorBoundary when a page fails to render. */
+.page-error {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 24px;
+}
+
+/* Tooltip, see TooltipHost.jsx */
+.tooltip {
+  display: none;
+  position: fixed;
+  inset: auto;
+  z-index: 10;
+  margin: 0;
+  padding: 6px 10px;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  border: 0;
+  border-radius: 7px;
+  background: var(--ink);
+  color: white;
+  font-size: 12px;
+  font-weight: 480;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 20px #15181026;
+  pointer-events: none;
+}
+.tooltip.shown {
+  display: block;
+}
+@media print {
+  .tooltip.shown {
+    display: none;
+  }
+}
+
+/* Motion. Short and quiet, and only when the user has not asked for less. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+}
+@keyframes menu-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  button,
+  input,
+  select,
+  textarea,
+  tbody tr,
+  .report-grid section {
+    transition:
+      background-color var(--fast) ease,
+      border-color var(--fast) ease,
+      color var(--fast) ease,
+      box-shadow var(--fast) ease,
+      opacity var(--fast) ease,
+      transform var(--fast) var(--ease);
+  }
+  button svg {
+    transition: transform var(--fast) var(--ease);
+  }
+  button:hover .lucide-arrow-right {
+    transform: translateX(3px);
+  }
+  button:hover .lucide-arrow-left {
+    transform: translateX(-3px);
+  }
+  .report-grid section:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px #15181012;
+  }
+  /* Sidebar opening and collapsing. */
+  nav {
+    overflow: hidden;
+    transition: width var(--slow) var(--ease);
+  }
+  .app > main {
+    transition: margin-left var(--slow) var(--ease);
+  }
+  .mobile nav {
+    animation: menu-in var(--slow) var(--ease);
+  }
+  /* A page rises in when it opens: the heading first, then its content. */
+  .content > :not(dialog) {
+    animation: rise-in var(--slow) var(--ease) backwards;
+  }
+  .content > :not(dialog):nth-child(n + 2) {
+    animation-delay: 50ms;
+  }
+  .login section {
+    animation: rise-in 420ms var(--ease) backwards;
+  }
+  .records tbody tr,
+  [role="tabpanel"],
+  /* Toasts are alerts too, and need their own animation to be removed. */
+  [role="alert"]:not([class*="Toastify"]),
+  .bic-dropdown,
+  .tooltip.shown,
+  .shade {
+    animation: fade-in var(--fast) ease;
+  }
+  dialog[open] {
+    animation: dialog-in var(--slow) var(--ease);
+  }
+  dialog[open]::backdrop {
+    animation: fade-in var(--slow) ease;
+  }
+  dialog[data-swap],
+  dialog[data-swap]::backdrop {
+    animation: none;
+  }
+  dialog[data-swap] article {
+    animation: fade-in var(--slow) ease;
   }
 }

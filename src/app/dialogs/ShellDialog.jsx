@@ -1,0 +1,26 @@
+import React from "react";
+import { Modal } from "../../components/Modal.jsx";
+import { useApp } from "../AppContext.js";
+import { NewTransaction } from "./NewTransaction.jsx";
+import { Profile } from "./Profile.jsx";
+import { SampleRates } from "./SampleRates.jsx";
+import { WorkspaceSearch } from "./WorkspaceSearch.jsx";
+
+// Dialogs any page can open by name with show("search"), show("rates") …
+const dialogs = {
+  new: ["New transaction", NewTransaction],
+  rates: ["Exchange rates", SampleRates],
+  profile: ["Demo workspace", Profile],
+  search: ["Search workspace", WorkspaceSearch],
+};
+
+export function ShellDialog() {
+  const { modal, close } = useApp();
+  if (typeof modal !== "string" || !dialogs[modal]) return null;
+  const [title, Content] = dialogs[modal];
+  return (
+    <Modal title={title} close={close}>
+      <Content />
+    </Modal>
+  );
+}

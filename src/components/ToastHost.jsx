@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { ToastContainer } from "react-toastify";
+import { Slide, ToastContainer } from "react-toastify";
 
 // Native modal dialogs sit in the top layer. Re-open the toast popover after
 // them so notifications stay visible without closing the modal.
@@ -52,6 +52,7 @@ export function ToastHost() {
       newestOnTop
       limit={3}
       theme="light"
+      transition={Slide}
       closeOnClick
       pauseOnHover
       draggable={false}

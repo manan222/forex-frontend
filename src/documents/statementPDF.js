@@ -1,6 +1,6 @@
 import { zipSync } from "fflate";
-import { fmt, day } from "../demo/data.js";
-import { bands, signed } from "../domain/ageing.js";
+import { fmt, day } from "../staticData/data.js";
+import { bands, signed } from "../commonFunctions/ageing.js";
 import { documentLayout, logoBytes } from "./documentPDF.js";
 import { brand } from "./brand.js";
 export function statementPDF(client, source, logo) {

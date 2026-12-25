@@ -1,6 +1,7 @@
-import { dateKey } from "../demo/data.js";
-import { roleNames } from "../domain/access.js";
+import { dateKey } from "../staticData/data.js";
+import { roleNames } from "../commonFunctions/access.js";
 import {
+  API_SESSION_KEY as API_KEY,
   ApiError,
   clearToken,
   currentToken,
@@ -18,7 +19,6 @@ import { sessionUser, usableFunctions } from "./mappers.js";
 // with a slow algorithm such as Argon2 on the server, lock out repeated
 // failures and enforce roles on every request.
 const KEY = "delta-session";
-const API_KEY = "delta-api-session";
 
 // Synchronous SHA-256 so hashing also works where crypto.subtle is missing
 // (plain http on a LAN address).
@@ -129,8 +129,12 @@ function localSignIn(data, login, password) {
   )
     throw Error("Email, username or password is incorrect.");
   if (!canSignIn(user))
-    throw Error(
-      "This account is inactive, outside its access dates or login hours, or has no active role. Contact an administrator.",
+    // `verified`: the password matched, so this reason is safe to show.
+    throw Object.assign(
+      Error(
+        "This account is inactive, outside its access dates or login hours, or has no active role. Contact an administrator.",
+      ),
+      { verified: true },
     );
   sessionStorage.setItem(KEY, user.Username);
   sessionStorage.removeItem(API_KEY);
@@ -142,7 +146,11 @@ function localSignIn(data, login, password) {
 
 function storeApiSession(user) {
   localStorage.setItem(KEY, user.Username);
-  localStorage.setItem(API_KEY, JSON.stringify(user));
+  // `hasToken`: without its token this session is no longer valid.
+  localStorage.setItem(
+    API_KEY,
+    JSON.stringify({ ...user, hasToken: !!currentToken() }),
+  );
   sessionStorage.removeItem(KEY);
   sessionStorage.removeItem(API_KEY);
 }
@@ -169,6 +177,32 @@ export function dropApiSession() {
   sessionStorage.removeItem(KEY);
   sessionStorage.removeItem(API_KEY);
   clearToken();
+}
+
+// Whether a JWT is past its expiry, with a minute for clock differences.
+// A token that cannot be read is left for the server to judge.
+function tokenExpired(token) {
+  try {
+    const body = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(body));
+    return Number.isFinite(exp) && exp * 1000 + 60000 < Date.now();
+  } catch {
+    return false;
+  }
+}
+
+// Remove a stored server session that no longer counts as signed in: its token
+// expired or is gone, or only part of it is left. Runs before the app opens.
+export function dropStaleSession() {
+  const user = currentApiUser(),
+    token = currentToken();
+  const stale = user
+    ? token
+      ? tokenExpired(token)
+      : user.hasToken
+    : // Only server sessions use local storage for these.
+      !!(token || localStorage.getItem(KEY));
+  if (stale) dropApiSession();
 }
 
 function named(raw) {
@@ -227,6 +261,8 @@ function loginUser(raw) {
   return roles ? { ...user, roles } : user;
 }
 
+// Login may return roles without their screens. Read the missing ones so the
+// menu can be built, then store the completed profile.
 async function withRoleFunctions(user) {
   const roles = await Promise.all(
     (user.Roles || []).map(async (role) => {
@@ -243,11 +279,17 @@ async function withRoleFunctions(user) {
             : usableFunctions(role.Functions).length
               ? role.Functions
               : forms.length
-                ? forms.map((row) => ({ ...row, Status: "Active", Rights: row.Rights?.length ? row.Rights : ["View"] }))
+                ? forms.map((row) => ({
+                    ...row,
+                    Status: "Active",
+                    Rights: row.Rights?.length ? row.Rights : ["View"],
+                  }))
                 : role.Functions || [],
           Reports: role.Reports?.length ? role.Reports : remote.Reports || [],
         };
-      } catch {
+      } catch (err) {
+        // An expired session was just cleared: do not store it again below.
+        if (err.status === 401) throw err;
         return role;
       }
     }),
@@ -275,36 +317,36 @@ function apiProfile(signedIn, login, data) {
 export async function restoreSession() {
   const user = currentApiUser();
   if (!user?.Username) return null;
-  return withRoleFunctions(user);
+  try {
+    return await withRoleFunctions(user);
+  } catch (err) {
+    if (err.status === 401) return null;
+    throw err;
+  }
 }
 
 export async function signIn(data, login, password) {
   const name = login.trim();
   if (!name || !password)
     throw Error("Enter your email or username and password.");
+  let signedIn;
   try {
-    const signedIn = await signInRequest(name, password);
-    const token = readToken(signedIn);
-    if (token) storeToken(token);
-    const user = await withRoleFunctions(apiProfile(signedIn, name, data));
-    return user.Username;
+    signedIn = await signInRequest(name, password);
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
-    const status = err.status;
-    if (status && ![400, 401, 500, 0].includes(status)) throw err;
+    // The demo account still works when the API rejects or cannot serve it.
+    if (![0, 400, 401].includes(err.status) && err.status < 500) throw err;
     try {
       return localSignIn(data, login, password);
     } catch (local) {
-      if (status === 500)
-        throw Error(
-          err.message && err.message !== "The request could not be completed."
-            ? err.message
-            : "The server could not complete sign-in for this account.",
-        );
-      if (status === 0) throw local;
-      throw err instanceof Error ? err : local;
+      // Report the API failure (offline, CORS, 500 …), not the demo lookup.
+      throw local.verified ? local : err;
     }
   }
+  const token = readToken(signedIn);
+  if (token) storeToken(token);
+  const user = await withRoleFunctions(apiProfile(signedIn, name, data));
+  return user.Username;
 }
 
 export function currentSession() {
@@ -314,7 +356,12 @@ export function currentSession() {
 }
 
 export async function signOut() {
-  const remote = isApiSession();
-  dropApiSession();
-  if (remote) await signOutRequest();
+  try {
+    // Tell the server first: the request needs the token dropped below.
+    if (isApiSession()) await signOutRequest();
+  } catch {
+    // Signing out of this browser must work even when the server is down.
+  } finally {
+    dropApiSession();
+  }
 }

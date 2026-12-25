@@ -1,0 +1,50 @@
+// Small list helpers shared by the page containers.
+
+// Put a saved record into its list. `opened` is the row the form was opened
+// with: matched by id, or by reference for demo records, which have no id.
+// A record that was not listed yet goes first.
+export function replaceRecord(list, opened, saved) {
+  const same = (row) =>
+    row === opened ||
+    (!!opened?.id && row.id === opened.id) ||
+    (!!saved.id && row.id === saved.id);
+  return list.some(same)
+    ? list.map((row) => (same(row) ? { ...row, ...saved } : row))
+    : [saved, ...list];
+}
+
+const lower = (text) => String(text || "").toLowerCase();
+
+// Put freshly loaded lookup lists over the ones already in the workspace.
+export function mergeLookupHeaders(headers = [], loaded = []) {
+  const next = [...headers];
+  for (const lookup of loaded) {
+    const index = next.findIndex((row) => lower(row.code) === lower(lookup.code));
+    if (index >= 0) next[index] = lookup;
+    else next.push(lookup);
+  }
+  return next;
+}
+
+// Update chart accounts by id or code and add the ones not listed yet.
+export function mergeAccounts(accounts = [], loaded = []) {
+  const next = [...accounts];
+  for (const row of loaded) {
+    const index = next.findIndex(
+      (item) => (row.id && item.id === row.id) || item.Code === row.Code,
+    );
+    if (index >= 0) next[index] = { ...next[index], ...row };
+    else next.push(row);
+  }
+  return next;
+}
+
+// Every company's beneficiaries as one list, each linked to its company.
+export const beneficiariesOf = (companies) =>
+  companies.flatMap((company) =>
+    (company.Beneficiaries || []).map((row) => ({
+      ...row,
+      Company: row.Company || company.Name,
+      companyId: company.id,
+    })),
+  );

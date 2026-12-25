@@ -1,0 +1,138 @@
+import { accountLabel, codes, dateKey, fmt } from "../../staticData/data.js";
+import { remitterNames } from "../../commonFunctions/tt.js";
+import { countries } from "../../services/banks.js";
+
+const preferred = ["UGX", "USD", "AED", "EUR", "GBP"];
+export const sendCurrencies = [
+  ...preferred,
+  ...codes.filter((code) => !preferred.includes(code)).sort(),
+];
+
+// Cents to text, e.g. "USD 1,000.00".
+export const centsText = (n, currency = "USD") =>
+  Number.isFinite(n) ? currency + " " + fmt(n / 100) : "—";
+
+const defaultRemitters = [
+  "Delta Forex Bureau Limited",
+  "Delta Trading Limited",
+];
+export const senderOptions = (data, date) => [
+  ...new Set([...defaultRemitters, ...remitterNames(data, date)]),
+];
+
+export const isPeriodOpen = (data, date) =>
+  (data.Calendar[date.slice(0, 7)] || "Open") === "Open";
+
+// Field naming used across TT records: `target` is the currency the client
+// sends, `currency` is the one the beneficiary receives, and `rate` is the
+// number of `target` units per one unit of `currency`. The form shows the
+// opposite direction, "1 UGX = … JPY".
+export function initialPayment(record, data) {
+  if (!record.id)
+    return {
+      type: "TT payment",
+      date: dateKey(),
+      currency: "",
+      destination: "",
+      target: "UGX",
+      mode: "Cash",
+      fee: "",
+      rate: "",
+      internalRate: "",
+    };
+  const saved = data.Beneficiaries.find(
+    (b) => b.Company === record.company && b.Name === record.beneficiary,
+  );
+  const country = record.recipientCountry || saved?.Country;
+  return {
+    ...record,
+    // Server payments store the country name; the form works with its code.
+    destination:
+      (countries[record.destination] && record.destination) ||
+      record.countryCode ||
+      Object.keys(countries).find((code) => countries[code][0] === country) ||
+      "",
+    internalRate: record.internalRate ?? (record.target === "USD" ? 1 : ""),
+  };
+}
+
+export const initialSendAmount = (record) =>
+  record.id && Number(record.amount) > 0 && Number(record.rate) > 0
+    ? +(Number(record.amount) * Number(record.rate)).toFixed(2)
+    : "";
+
+// The rate as shown to the user: receiving units per one sent unit.
+export function shownRate(payment) {
+  if (payment.currency && payment.currency === payment.target) return 1;
+  return Number(payment.rate) > 0
+    ? +(1 / Number(payment.rate)).toFixed(12)
+    : "";
+}
+
+// What the beneficiary receives for a sent amount. The yen has no cents.
+export const receiveAmount = (sent, shown, currency) =>
+  Number(sent) > 0 && Number(shown) > 0
+    ? +(Number(sent) * Number(shown)).toFixed(currency === "JPY" ? 0 : 2)
+    : "";
+
+const holds = (company, currency) =>
+  !(company?.Currencies || []).length ||
+  company.Currencies.some((x) => x.currency === currency);
+
+export const eligibleCompanies = (data, currency) =>
+  data.Companies.filter((company) => holds(company, currency));
+
+// One debit account per company and currency.
+export const debitAccounts = (data, currency) =>
+  (data.Companies || []).flatMap((company) => {
+    const wallets = company.Currencies?.length
+      ? company.Currencies
+      : [{ currency: currency || "USD" }];
+    return wallets.map((wallet) => ({
+      value: accountLabel(company.Name, wallet.currency),
+      company: company.Name,
+      currency: wallet.currency,
+    }));
+  });
+
+// Currencies offered for a destination: its own, USD, and any a saved
+// beneficiary there already uses.
+export function receivingCurrencies(data, country) {
+  if (!country) return [];
+  const [name, local] = country;
+  return [
+    ...new Set([
+      local,
+      "USD",
+      ...data.Beneficiaries.filter((b) => b.Country === name).map(
+        (b) => b.Currency,
+      ),
+    ]),
+  ];
+}
+
+// Apply one field change and clear every value that depended on the old one.
+export function changePayment(payment, key, value, data) {
+  const next = { ...payment, [key]: value };
+  const currencyChanged = ["destination", "currency", "target"].includes(key);
+  if (key === "destination") next.currency = countries[value][1];
+  if (key === "date" && !senderOptions(data, value).includes(payment.sender))
+    next.sender = "";
+  if (["destination", "company", "currency"].includes(key))
+    next.beneficiary = "";
+  if (currencyChanged) {
+    next.amount = "";
+    next.rate = next.target === next.currency ? 1 : "";
+    next.fee = "";
+  }
+  if (key === "target") {
+    next.internalRate = value === "USD" ? 1 : "";
+    // The chosen client may have no account in the new currency.
+    const company = data.Companies.find((c) => c.Name === payment.company);
+    if (company && !holds(company, value)) {
+      next.company = "";
+      next.beneficiary = "";
+    }
+  }
+  return next;
+}

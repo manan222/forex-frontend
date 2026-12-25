@@ -1,0 +1,160 @@
+import { useEffect, useState } from "react";
+import {
+  listBanks,
+  listCalendars,
+  listCompanies,
+  listForms,
+  listFrontDesks,
+  listJournals,
+  listRoles,
+  listTTPayments,
+  listUsers,
+} from "../../services/deltaApi.js";
+import {
+  flattenLookups,
+  mergeJournals,
+  mergeTTPayments,
+} from "../../services/mappers.js";
+import { periodMap } from "../../commonFunctions/calendar.js";
+import { markLookupRows } from "../../commonFunctions/lists.js";
+import { notifyError } from "../../components/notify.js";
+import { beneficiariesOf } from "../records.js";
+import { needsOf } from "./pageNeeds.js";
+import { loadChart, loadLookups } from "./loaders.js";
+
+const empty = {
+  Companies: [],
+  Banks: [],
+  Users: [],
+  Roles: [],
+  "Registered forms": [],
+  Calendars: [],
+  desks: [],
+  payments: [],
+};
+const isDesk = (row) => row.type === "Forex buy" || row.type === "Forex sell";
+
+// In a server session, load the lists the open screen needs each time it opens.
+export function useServerData({ enabled, view, username, userId, workspace }) {
+  const [lists, setLists] = useState(empty),
+    [loading, setLoading] = useState(false);
+  const setList = (key, rows) => setLists((all) => ({ ...all, [key]: rows }));
+
+  useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
+    // Leaving the page makes this run stale: its late answers are ignored.
+    let live = true;
+    const { patch, latest } = workspace;
+    const needs = needsOf(view);
+    const onError = (err) => live && notifyError(err.message);
+    // Load one list, show it, then save it to the workspace.
+    async function load(needed, key, request, changes) {
+      if (!needed) return null;
+      if (key) setList(key, []);
+      const rows = await request();
+      if (!live) return null;
+      if (key) setList(key, rows);
+      patch(changes(rows));
+      return rows;
+    }
+
+    // Independent lists.
+    const masters = () => [
+      load(
+        needs.companies,
+        "Companies",
+        () => listCompanies({ ...needs.companyParts, onError }),
+        (rows) => ({
+          Companies: rows,
+          ...(needs.companyParts.beneficiaries
+            ? { Beneficiaries: beneficiariesOf(rows) }
+            : {}),
+        }),
+      ),
+      load(needs.banks, "Banks", listBanks, (Banks) => ({ Banks })),
+      load(needs.users, "Users", listUsers, (Users) => ({ Users })),
+      load(needs.roles, "Roles", listRoles, (Roles) => ({ Roles })),
+      load(needs.forms, "Registered forms", listForms, (rows) => ({
+        "Registered forms": rows,
+      })),
+      load(
+        needs.lookups,
+        null,
+        () => loadLookups(userId),
+        (rows) => ({
+          Lookups: rows,
+          "Lists of values": markLookupRows(flattenLookups(rows)),
+        }),
+      ),
+      load(
+        needs.calendars,
+        "Calendars",
+        () => listCalendars({ lines: needs.periods, onError }),
+        (rows) => ({
+          Calendars: rows,
+          ...(needs.periods ? { Calendar: periodMap(rows) } : {}),
+        }),
+      ),
+      load(
+        needs.chart,
+        null,
+        () => loadChart(needs.chartRoots),
+        (rows) => ({ "Chart of accounts": rows }),
+      ),
+    ];
+    // Transactions hold company and bank ids. They load after the masters so
+    // those ids can be shown as names.
+    const transactions = () => [
+      load(
+        needs.payments,
+        "payments",
+        () => listTTPayments(latest.current),
+        (rows) => (current) => ({
+          // Drop demo TT payments; keep rows already saved on the server.
+          rows: mergeTTPayments(
+            current.rows.filter((r) => r.type !== "TT payment" || r.apiId),
+            rows,
+            current,
+          ),
+        }),
+      ),
+      load(
+        needs.desks,
+        "desks",
+        () => listFrontDesks(latest.current),
+        (rows) => (current) => ({
+          rows: [...rows, ...current.rows.filter((row) => !isDesk(row))],
+        }),
+      ),
+      load(
+        needs.journals,
+        null,
+        () => listJournals(latest.current),
+        (rows) => (current) => ({
+          journals: mergeJournals(current.journals, rows),
+        }),
+      ),
+    ];
+
+    setLoading(true);
+    // Lists that load are kept even when another one fails. Equal messages
+    // share one toast, see notify.js.
+    async function settle(tasks) {
+      for (const result of await Promise.allSettled(tasks))
+        if (result.status === "rejected") onError(result.reason);
+    }
+    settle(masters())
+      .then(() => live && settle(transactions()))
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [enabled, view, username]);
+
+  return { lists, setList, loading, clearLists: () => setLists(empty) };
+}

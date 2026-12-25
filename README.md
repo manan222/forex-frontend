@@ -17,25 +17,22 @@ The backend base URL is `VITE_API_BASE_URL` in `.env` (see `.env.example`). Axio
 
 | Command | What it runs |
 | --- | --- |
-| `npm test` | USD, ledger, transfers, TT and document tests |
 | `npm run build` | Production build in `dist/` |
-| `npm run test:browser` | Build and run desktop and phone flows on an isolated preview server |
-| `npm run check` | Unit tests, build and browser checks |
-
-Install Chromium once with `npx playwright install chromium` before browser checks. The live beneficiary test needs network access to bicswiftcode.com. The browser suites write temporary screenshots and exports to `/tmp` on macOS or Linux. Each suite uses an independent browser context.
 
 ## Find the code
 
 | Location | Responsibility |
 | --- | --- |
-| `src/main.jsx`, `src/App.jsx` | React entry point, navigation, session and workspace changes |
-| `src/features/` | Dashboard, trading, transfers, payments, companies, beneficiaries, administration and reports |
+| `src/main.jsx`, `src/App.jsx` | React entry point and application shell |
+| `src/app/` | Shared state (`AppContext.js`), session, routing, data loading and transaction hooks and shell dialogs |
+| `src/layout/sidebar/`, `src/layout/header/` | Navigation sidebar and the bar above every page |
+| `src/routes/` | `authRoutes.js` lists the signed-out pages, `dashboardRoutes.js` the signed-in pages with path, icon and container, and `index.js` finds the route of an address |
+| `src/pages/<page>/` | One folder per page. `<Page>Container.jsx` loads and saves data, `components/` holds its small components, and plain `.js` files hold its rules |
 | `src/components/`, `src/style.css` | Shared form controls, dialogs and design system |
-| `src/domain/` | Posting rules, USD conversions, journal, TT stages, ageing, role access (`access.js`) and chart codes (`chart.js`) |
+| `src/commonFunctions/` | Posting rules, USD conversions, journal, TT stages, ageing, role access (`access.js`) and chart codes (`chart.js`) |
 | `src/services/` | Axios API client, browser storage, company attachments and bank directory lookup |
-| `src/demo/` | Sample records, currency lists, permissions and legacy demo upgrades |
+| `src/staticData/` | Sample records, currency lists, permissions and legacy demo upgrades |
 | `src/documents/` | Letterhead, customer PDFs and report exports |
-| `tests/unit/`, `tests/browser/` | Accounting tests and end-to-end workflows |
-| `public/`, `output/pdf/` | Brand assets, BIC snapshot and sample documents used by tests |
+| `public/`, `output/pdf/` | Brand assets, BIC snapshot and sample documents |
 
 See [backend handoff](docs/backend-handoff.md) for integration points and [project instructions](AGENTS.md) for conventions. The shared branch is `develop`. Create a working branch from it and target it when opening pull requests.

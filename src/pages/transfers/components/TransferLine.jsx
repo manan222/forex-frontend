@@ -1,0 +1,113 @@
+import React from "react";
+import { Trash2 } from "lucide-react";
+import { fmt } from "../../../staticData/data.js";
+import { conversion } from "../../../commonFunctions/transfer.js";
+import { Field } from "../../../components/Field.jsx";
+import { accountTitle, blankLine, withCurrency } from "../voucher.js";
+import { AccountPicker } from "./AccountPicker.jsx";
+
+// Ledger balances are signed: positive is debit, negative is credit.
+const balanceText = (units) =>
+  fmt(Math.abs(units) / 100) + (units < 0 ? " Cr" : units > 0 ? " Dr" : "");
+
+// One debit or credit line: account, currency, amount, rate and its effect on
+// the account balance. `expense` is the bank charge added to a credit line.
+export function TransferLine({
+  side,
+  label,
+  line,
+  account,
+  choices,
+  opening,
+  expense,
+  posted,
+  fixedCurrency,
+  linked,
+  onChange,
+  onRemove,
+  removeLabel,
+}) {
+  const result = conversion(line);
+  const sign = side === "debit" ? 1 : -1;
+  const closing = result
+    ? (opening || 0) + sign * result.units - (expense?.units || 0)
+    : null;
+  return (
+    <div className={"transfer-line " + side}>
+      <div className="transfer-grid">
+        <b>{label.slice(0, 1)}r</b>
+        {posted ? (
+          <Field
+            label={label + " account"}
+            readOnly
+            value={accountTitle(line)}
+          />
+        ) : (
+          <AccountPicker
+            label={label}
+            accounts={choices}
+            value={accountTitle(line)}
+            choose={(item) =>
+              onChange({
+                ...blankLine,
+                account: item?.name || "",
+                ...withCurrency(item?.selected || item?.currencies[0] || ""),
+              })
+            }
+          />
+        )}
+        <Field
+          label={label + " currency"}
+          options={posted ? [line.currency] : account?.currencies || []}
+          disabled={!account || posted || fixedCurrency}
+          value={line.currency}
+          onChange={(currency) => onChange(withCurrency(currency))}
+        />
+        <Field
+          label={label + " amount"}
+          type="amount"
+          readOnly={posted || linked}
+          value={line.amount}
+          onChange={(amount) => onChange({ amount })}
+        />
+        <Field
+          label={(line.currency || "Units") + " per USD"}
+          aria-label={label + " rate"}
+          type="text"
+          inputMode="decimal"
+          readOnly={posted || linked || line.currency === "USD"}
+          value={line.rate}
+          onChange={(rate) => onChange({ rate })}
+        />
+        <label>
+          USD amount
+          <strong>
+            {result ? fmt((result.usd + (expense?.usd || 0)) / 100) : "—"}
+          </strong>
+        </label>
+      </div>
+      <div className="transfer-balance">
+        <span>{account?.code || line.code || "Account code"}</span>
+        <span>
+          Balance <b>{line.account ? balanceText(opening || 0) : "—"}</b>
+        </span>
+        <span>
+          Closing{" "}
+          <b>
+            {closing !== null && line.account ? balanceText(closing || 0) : "—"}
+          </b>
+        </span>
+        {onRemove && (
+          <button
+            type="button"
+            className="remove-transfer-line"
+            aria-label={removeLabel}
+            onClick={onRemove}
+          >
+            <Trash2 /> Remove
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
