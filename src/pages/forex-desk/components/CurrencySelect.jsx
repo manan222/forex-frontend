@@ -1,8 +1,7 @@
 import React from "react";
-import { codes } from "../../../staticData/data.js";
 
 const names = new Intl.DisplayNames(["en-US"], { type: "currency" });
-const groups = {
+const known = {
   "Major currencies": [
     "USD",
     "EUR",
@@ -16,18 +15,26 @@ const groups = {
   ],
   "East Africa": ["KES", "TZS", "RWF"],
 };
-const grouped = Object.values(groups).flat();
-groups["Other currencies"] = codes
-  .filter((code) => code !== "UGX" && !grouped.includes(code))
-  .sort();
+const grouped = Object.values(known).flat();
+
+// The offered `codes` by group. The shilling is the other side of the trade.
+const groupsOf = (codes) =>
+  Object.entries({
+    ...known,
+    "Other currencies": codes
+      .filter((code) => code !== "UGX" && !grouped.includes(code))
+      .sort(),
+  })
+    .map(([group, list]) => [group, list.filter((x) => codes.includes(x))])
+    .filter(([, list]) => list.length);
 
 // The currency traded against the shilling.
-export function CurrencySelect({ value, onChange }) {
+export function CurrencySelect({ codes, value, onChange }) {
   return (
     <label>
       Foreign currency
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {Object.entries(groups).map(([group, list]) => (
+        {groupsOf(codes).map(([group, list]) => (
           <optgroup key={group} label={group}>
             {list.map((code) => (
               <option key={code} value={code}>

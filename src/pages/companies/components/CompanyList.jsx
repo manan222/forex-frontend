@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { accountLabel, codes, dateKey } from "../../../staticData/data.js";
+import { accountLabel, dateKey } from "../../../staticData/data.js";
+import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { unitBalances } from "../../../commonFunctions/ledger.js";
 import { CardSkeleton } from "../../../components/Loaders.jsx";
 import { NO_RECORDS } from "../../../components/Status.jsx";
@@ -64,9 +65,11 @@ export function CompanyList({ data, busy, onEdit }) {
           onChange={(e) => setCurrency(e.target.value)}
         >
           <option value="">All currencies</option>
-          {[...codes].sort().map((code) => (
-            <option key={code}>{code}</option>
-          ))}
+          {currencyCodes(data, currency)
+            .sort()
+            .map((code) => (
+              <option key={code}>{code}</option>
+            ))}
         </select>
       </header>
       <div className="scroll list-scroll">

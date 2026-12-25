@@ -19,7 +19,7 @@ export function DashboardContainer() {
     const ready = await load(
       async () => {
         await Promise.all([
-          catalogs.lookups(["Account type", "Country"]),
+          catalogs.lookups(["Account type", "Country", "Currency"]),
           catalogs.companies(),
         ]);
         return true;

@@ -1,12 +1,16 @@
-import { accountLabel, codes, dateKey, fmt } from "../../staticData/data.js";
+import { accountLabel, dateKey, fmt } from "../../staticData/data.js";
+import { currencyCodes } from "../../commonFunctions/currencies.js";
 import { remitterNames } from "../../commonFunctions/tt.js";
 import { countries } from "../../services/banks.js";
 
 const preferred = ["UGX", "USD", "AED", "EUR", "GBP"];
-export const sendCurrencies = [
-  ...preferred,
-  ...codes.filter((code) => !preferred.includes(code)).sort(),
-];
+export function sendCurrencies(data, current) {
+  const codes = currencyCodes(data, current);
+  return [
+    ...preferred.filter((code) => codes.includes(code)),
+    ...codes.filter((code) => !preferred.includes(code)).sort(),
+  ];
+}
 
 // Cents to text, e.g. "USD 1,000.00".
 export const centsText = (n, currency = "USD") =>

@@ -1,4 +1,4 @@
-import { canonical, countries, validBic } from "../../services/banks.js";
+import { canonical, countriesIn, validBic } from "../../services/banks.js";
 
 export const emptyBank = {
   SWIFT: "",
@@ -10,9 +10,8 @@ export const emptyBank = {
   Country: "",
 };
 
-export const countryOptions = Object.entries(countries).sort((a, b) =>
-  a[1][0].localeCompare(b[1][0]),
-);
+export const countryOptions = (data, current) =>
+  countriesIn(data, current).sort((a, b) => a[1][0].localeCompare(b[1][0]));
 
 const required = [
   "Name",

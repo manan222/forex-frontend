@@ -11,7 +11,9 @@ export function mapLookupLine(raw = {}, list = "", order = 1) {
   };
 }
 
-export function mapLookup(raw = {}) {
+export function mapLookup(answer) {
+  // GetByCode can answer with the lines alone, without a header.
+  const raw = Array.isArray(answer) ? { lines: answer } : answer || {};
   const header =
     raw.header && typeof raw.header === "object" ? raw.header : raw;
   const list = lookupName(header);

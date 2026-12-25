@@ -66,8 +66,8 @@ export function buildPeriods(fiscalYear, startDate, endDate) {
   return lines;
 }
 
-// Year and dates for a new calendar: the year after the latest one. The API
-// requires them on Create, but the values in its answer are the ones used.
+// Year and dates for a new calendar in the demo workspace: the year after the
+// latest one. In a server session getCalendar assigns them.
 export function nextFiscalYear(calendars = []) {
   const years = calendars
     .map((calendar) => Number(String(calendar.FiscalYear || "").slice(0, 4)))

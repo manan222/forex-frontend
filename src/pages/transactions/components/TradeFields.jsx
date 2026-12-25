@@ -1,6 +1,7 @@
 import React from "react";
-import { codes, fmt, rates } from "../../../staticData/data.js";
+import { fmt, rates } from "../../../staticData/data.js";
 import { postingAccounts } from "../../../commonFunctions/chart.js";
+import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { deskBalance } from "../../../commonFunctions/ledger.js";
 import { Field, fieldsOf } from "../../../components/Field.jsx";
 import { lineTotal } from "../tradeRules.js";
@@ -28,7 +29,9 @@ export function TradeFields({
       if (key === "company") next.beneficiary = "";
       if (key === "currency" || key === "target") {
         next.usdRate = "";
-        next.rate = +(rates[next.currency] / rates[next.target]).toFixed(6);
+        // Empty for a listed currency without a sample rate.
+        next.rate =
+          +(rates[next.currency] / rates[next.target]).toFixed(6) || "";
       }
       return next;
     });
@@ -80,8 +83,10 @@ export function TradeFields({
       {/* Keeps currency under bank, and rate beside amount. */}
       {summed && <span className="grid-spacer" aria-hidden="true" />}
       {field("currency", currencyLabel, {
-        // UGX, the last code, is always the settlement side of a desk trade.
-        options: fx ? codes.slice(0, -1) : codes,
+        // UGX is always the settlement side of a desk trade.
+        options: currencyCodes(data, record.currency).filter(
+          (code) => !fx || code !== "UGX",
+        ),
       })}
       {summed &&
         (needRate ? (
@@ -110,7 +115,10 @@ export function TradeFields({
         : field("amount", "Amount", { type: "amount", min: 0.01 })}
       {exchange && (
         <>
-          {!fx && field("target", "Settlement currency", { options: codes })}
+          {!fx &&
+            field("target", "Settlement currency", {
+              options: currencyCodes(data, record.target),
+            })}
           {field(
             "rate",
             "Rate · " + record.target + " per " + record.currency,

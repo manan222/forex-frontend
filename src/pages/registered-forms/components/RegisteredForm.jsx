@@ -67,7 +67,7 @@ export function RegisteredForm({ row, data, save, close }) {
       {field("Trans type", "Trans type", { options: kinds, optional: true })}
       {field("Application", "Application", { options: applications })}
       {field("Linked", "Linked", { options: ["No", "Yes"] })}
-      {field("Status", "Status", { options: lov(data, "Status", row.Status) })}
+      {field("Status", "Status", lov(data, "Status", row.Status))}
     </RecordForm>
   );
 }

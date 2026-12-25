@@ -1,3 +1,4 @@
+import { activeValues } from "../commonFunctions/lists.js";
 import { regions } from "./bicRegions.js";
 // The directory supplies routing references only. It cannot verify account ownership.
 export const countries = {
@@ -66,6 +67,16 @@ for (const code of regions) {
         ? "EUR"
         : "USD"),
   ];
+}
+// [code, [name, currency]] of the countries whose code is in the Country list.
+// All of them when the list holds none. `current` stays selectable.
+export function countriesIn(data, current) {
+  const listed = new Set(
+    activeValues(data, "Country").map((row) => row.Code.toUpperCase()),
+  );
+  const all = Object.entries(countries);
+  if (!all.some(([code]) => listed.has(code))) return all;
+  return all.filter(([code]) => listed.has(code) || code === current);
 }
 export const validBic = (s) =>
   /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(s);

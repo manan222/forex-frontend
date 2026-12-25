@@ -65,6 +65,11 @@ export async function getCalendar(id) {
   return withCalendarLines(mapped);
 }
 
+// Fiscal year, dates and operating unit the server assigns to the next calendar.
+export async function getNextCalendar() {
+  return mapCalendar(await getRecord("Calendar/getCalendar"));
+}
+
 export async function createCalendar(calendar, userId) {
   return postRecord("Calendar/Create", {
     ...calendarPayload(calendar, userId),

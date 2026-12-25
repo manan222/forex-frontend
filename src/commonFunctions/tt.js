@@ -1,3 +1,4 @@
+import { currencyCodes } from "./currencies.js";
 import { usdCents } from "./usd.js";
 import { codes, dateKey, fmt, day } from "../staticData/data.js";
 export const pendingTT = (r) =>
@@ -103,7 +104,7 @@ export function authorise(record, inputs, data, actor) {
     };
     const p = price(pay);
     if (
-      !codes.includes(pay.target) ||
+      ![...codes, ...currencyCodes(data)].includes(pay.target) ||
       !valid(p.total) ||
       !valid(p.usdTotal) ||
       !valid(p.usdPrincipal) ||

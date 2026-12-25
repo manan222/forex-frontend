@@ -75,7 +75,6 @@ export function App() {
     enabled: ready && api && !!user && !redirect && can(name),
     view,
     username: session.username,
-    userId,
     workspace,
   });
   const { lists, setList, loading } = server;
@@ -179,7 +178,9 @@ export function App() {
     <AppContext.Provider value={app}>
       <div
         className={
-          "app " + (collapsed ? "collapsed " : "") + (mobileMenu ? "mobile" : "")
+          "app " +
+          (collapsed ? "collapsed " : "") +
+          (mobileMenu ? "mobile" : "")
         }
       >
         {/* Behind the phone menu. Always there, so it can fade out as well. */}

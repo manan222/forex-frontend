@@ -1,5 +1,6 @@
 import { postingAccounts } from "./chart.js";
-import { codes, dateKey } from "../staticData/data.js";
+import { currencyCodes } from "./currencies.js";
+import { dateKey } from "../staticData/data.js";
 export function transferAccounts(data, bankOnly = false) {
   return [
     ...(bankOnly ? [] : data.Companies).map((c) => ({
@@ -22,7 +23,7 @@ export function transferAccounts(data, bankOnly = false) {
     ...(bankOnly ? [] : postingAccounts(data)).map((a) => ({
       name: a.Code + " · " + a.Name,
       code: a.Code,
-      currencies: codes,
+      currencies: currencyCodes(data),
     })),
   ].filter((a) => a.currencies.length);
 }

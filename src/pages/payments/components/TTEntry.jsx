@@ -1,7 +1,7 @@
 import React from "react";
 import { accountLabel, dateKey, fmt } from "../../../staticData/data.js";
 import { lov } from "../../../commonFunctions/lists.js";
-import { countries } from "../../../services/banks.js";
+import { countries, countriesIn } from "../../../services/banks.js";
 import { DocumentTotals } from "../../../documents/Letterhead.jsx";
 import { Req } from "../../../components/Field.jsx";
 import {
@@ -20,11 +20,7 @@ function PlainSelect({ label, value, onChange, placeholder, children }) {
         {label}
         <Req />
       </span>
-      <select
-        required
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
+      <select required value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="" disabled>
           {placeholder}
         </option>
@@ -55,14 +51,16 @@ export function TTEntry({
     <>
       <h3 className="tt-heading">Currency &amp; account details</h3>
       <div className="fields quote-fields">
-        {field("target", "Send currency", { options: sendCurrencies })}
+        {field("target", "Send currency", {
+          options: sendCurrencies(data, r.target),
+        })}
         <PlainSelect
           label="Receiving country"
           placeholder="Select country"
           value={r.destination}
           onChange={(code) => onChange("destination", code)}
         >
-          {Object.entries(countries).map(([code, [name]]) => (
+          {countriesIn(data, r.destination).map(([code, [name]]) => (
             <option key={code} value={code}>
               {name}
             </option>
@@ -115,7 +113,7 @@ export function TTEntry({
         {field("sender", "Remitter · shown as sender", { options: senders })}
         <div className="tt-method">
           {field("mode", "Payment mode", {
-            options: lov(data, "Payment mode", savedMode),
+            ...lov(data, "Payment mode", savedMode),
           })}
           {field("date", "Transaction date", { type: "date", max: dateKey() })}
         </div>
@@ -127,7 +125,10 @@ export function TTEntry({
               "Converted amount",
               priced ? r.currency + " " + fmt(r.amount) : "—",
             ],
-            ["SWIFT charges", r.fee !== "" ? centsText(price.fee, r.target) : "—"],
+            [
+              "SWIFT charges",
+              r.fee !== "" ? centsText(price.fee, r.target) : "—",
+            ],
             [
               "Total payable",
               priced && r.fee !== "" ? centsText(price.total, r.target) : "—",

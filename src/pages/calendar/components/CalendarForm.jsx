@@ -5,7 +5,7 @@ import { initialCalendar } from "../calendarForm.js";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { CalendarPeriods } from "./CalendarPeriods.jsx";
 
-// A field the server fills in. It is empty until the calendar is saved.
+// A field the server fills in. The code stays empty until the calendar is saved.
 function Assigned({ label, value, type = "text" }) {
   return (
     <Field
@@ -19,8 +19,8 @@ function Assigned({ label, value, type = "text" }) {
   );
 }
 
-// A new calendar needs only a description. Saving it fills in the other fields
-// and the periods, and the form stays open to set the period statuses.
+// A new calendar needs only a description. The server assigns the fiscal year,
+// dates and operating unit when the form opens. Saving adds the code and the periods, and the form stays open to set the period statuses.
 export function CalendarForm({ row, save, close, canEdit }) {
   const [v, set] = useState(() => initialCalendar(row));
   const { error, warn, busy, attempt } = useAttempt();
@@ -59,6 +59,7 @@ export function CalendarForm({ row, save, close, canEdit }) {
             <Assigned label="Fiscal year" value={v.FiscalYear} />
             <Assigned label="Start date" type="date" value={v.StartDate} />
             <Assigned label="End date" type="date" value={v.EndDate} />
+            <Assigned label="Operating unit" value={v["Operating unit"]} />
           </div>
         </div>
         {v.lines.length > 0 ? (

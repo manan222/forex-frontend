@@ -1,19 +1,28 @@
 import React from "react";
 import { Check, Lock, X } from "lucide-react";
-import { accountLabel, codes } from "../../../staticData/data.js";
+import { accountLabel } from "../../../staticData/data.js";
 
 const frequent = ["USD", "UGX", "AED", "EUR", "GBP", "CNY", "JPY"];
 const names = new Intl.DisplayNames(["en"], { type: "currency" });
 
 // Currency accounts of a company. `saved` are the ones it already has: they
 // can hold postings, so they are locked. New ones can be checked and unchecked
-// until the company is saved.
-export function CurrencyPicker({ accountName, selected, saved, onChange }) {
+// until the company is saved. `codes` are the currencies offered.
+export function CurrencyPicker({
+  accountName,
+  codes,
+  selected,
+  saved,
+  onChange,
+}) {
   const has = (list, code) => list.some((row) => row.currency === code);
   const remaining = codes.filter((code) => !has(selected, code)).sort();
   // Currencies picked from the dropdown get a button too, to uncheck them.
   const shown = [
-    ...new Set([...frequent, ...selected.map((row) => row.currency)]),
+    ...new Set([
+      ...frequent.filter((code) => codes.includes(code)),
+      ...selected.map((row) => row.currency),
+    ]),
   ];
   function toggle(code) {
     if (!code || has(saved, code)) return;

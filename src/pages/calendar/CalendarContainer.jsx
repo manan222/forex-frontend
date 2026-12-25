@@ -6,7 +6,11 @@ import {
   nextFiscalYear,
   periodMap,
 } from "../../commonFunctions/calendar.js";
-import { getCalendar, saveCalendar } from "../../services/deltaApi.js";
+import {
+  getCalendar,
+  getNextCalendar,
+  saveCalendar,
+} from "../../services/deltaApi.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { newCalendar } from "./calendarForm.js";
@@ -15,10 +19,18 @@ import { CalendarList } from "./components/CalendarList.jsx";
 
 export function CalendarContainer() {
   const app = useApp();
-  const { api, title, can, modal, show, close } = app;
+  const { api, title, can, modal, close } = app;
   const rows = usePageData("Calendars").Calendars || [];
   const form = useRecordForm("Calendars");
 
+  const add = () =>
+    form.open("Add calendar", async () =>
+      newCalendar(
+        api
+          ? await getNextCalendar()
+          : { ...nextFiscalYear(rows), "Operating unit": "DF" },
+      ),
+    );
   // The list has no period lines. Read them with the calendar.
   const edit = (calendar) =>
     form.open("Edit calendar", async () =>
@@ -41,10 +53,9 @@ export function CalendarContainer() {
   // Returns the saved calendar, so the form can show the assigned values.
   async function save(calendar) {
     const adding = !calendar.id;
-    const record = adding ? { ...calendar, ...nextFiscalYear(rows) } : calendar;
     const saved = api
-      ? await saveCalendar(record, app.userId)
-      : saveLocal(record);
+      ? await saveCalendar(calendar, app.userId)
+      : saveLocal(calendar);
     form.store(
       modal.row,
       saved,
@@ -63,9 +74,7 @@ export function CalendarContainer() {
     <>
       <PageHeading title={title}>
         {can("Calendar", "Create") && (
-          <AddButton onClick={() => show({ row: newCalendar() })}>
-            Add calendar
-          </AddButton>
+          <AddButton onClick={add}>Add calendar</AddButton>
         )}
       </PageHeading>
       <CalendarList

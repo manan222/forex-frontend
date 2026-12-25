@@ -21,7 +21,7 @@ export function BanksContainer() {
   // The lists behind the form's dropdowns.
   const choices = () =>
     Promise.all([
-      catalogs.lookups(["Bank type", "Status"]),
+      catalogs.lookups(["Currency", "Bank type", "Status"]),
       api && listGlAccounts().then(setServerAccounts),
     ]);
 

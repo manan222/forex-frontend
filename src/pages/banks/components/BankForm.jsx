@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { codes } from "../../../staticData/data.js";
+import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { lov } from "../../../commonFunctions/lists.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { RecordForm } from "../../../components/RecordForm.jsx";
@@ -36,12 +36,14 @@ export function BankForm({ row, data, glAccounts, save, close }) {
       {/* Ledger accounts are named after the bank, so its name is fixed. */}
       {field("Name", "Bank account name", { disabled: !adding })}
       {field("Short name")}
-      {field("Currency", "Currency", { options: codes })}
+      {field("Currency", "Currency", {
+        options: currencyCodes(data, row.Currency),
+      })}
       {field("Account title")}
       {field("Account number")}
       {field("GL code", "GL code", { options: glCodes, formatOption: glLabel })}
       {field("Bank type", "Bank type", {
-        options: lov(data, "Bank type", row["Bank type"]),
+        ...lov(data, "Bank type", row["Bank type"]),
       })}
       {field("Use", "Use", { options: ["TT", "Desk", "Transfer"] })}
       {field("Opening date", "Opening date", { type: "date" })}
@@ -53,7 +55,7 @@ export function BankForm({ row, data, glAccounts, save, close }) {
       {field("Display on reports", "Display on reports", {
         options: ["Yes", "No"],
       })}
-      {field("Status", "Status", { options: lov(data, "Status", row.Status) })}
+      {field("Status", "Status", lov(data, "Status", row.Status))}
     </RecordForm>
   );
 }

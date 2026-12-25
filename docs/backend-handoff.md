@@ -73,7 +73,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Banks (`BankMaster`)
 
-- The listing reads `GetAll`. Opening a bank reads `GetById/${id}`, `GetGlAccount` and the lookups Bank type and Status. Adding one reads the same lists.
+- The listing reads `GetAll`. Opening a bank reads `GetById/${id}`, `GetGlAccount` and the lookups Currency, Bank type and Status. Adding one reads the same lists.
 - Saving uses `Create` and `UpdateById/${id}`.
 - The bank code is read-only on screen. `BankMaster` has no field for it, so the client builds it from the id: bank 5 is `BNK-005`. If the server returns `bankCode`, that value is shown instead.
 - GL code is a dropdown filled from `GetGlAccount`. The chosen account's id is saved as `accountId`.
@@ -90,7 +90,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 ### Calendar (`Calendar`)
 
 - The listing reads `GetAll`. Edit reads `GetById/${id}`, and `GetLines/${headerId}` when the answer has no lines.
-- Add asks only for a description. Swagger requires `fiscalYear`, `startDate` and `endDate`, so the client sends the year after the latest calendar. It then shows the code, fiscal year, dates and periods from the answer.
+- Opening Add reads `getCalendar`, which returns `fiscalYear`, `startDate`, `endDate` and `operatingUnit`. They are shown read-only and sent back in `Create` with the description the user types. The form then shows the code and periods from the answer.
 - Saving an existing calendar uses `UpdateById/${id}`, and `UpdateLineById/${lineId}` for each period whose status changed.
 
 ### Chart of accounts (`ChartOfAccounts`)
@@ -101,8 +101,11 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 ### Lists of values (`Lookup`)
 
 - The page reads `GetAll`, then the values of the open list with `GetById/${id}`, which returns `{header, lines}`. Forms read only the lists they use, with `GetByCode/${code}`.
-- When the page opens, it creates any missing starter list: Account type, Bank type, Payment mode, Status, Country, City and Gender.
-- A new list asks for a name and **Used by**, the page it belongs to. That page name is sent in `application`, for example `Companies`. Lists made before this, and the starter lists, hold `Management`.
+- The client never creates lists on its own. An empty table shows an empty page.
+- Dropdowns show the `lineCode` of the lists `Currency`, `Country`, `Account type`, `Bank type`, `Payment mode` and `Status`, read by those names. Currency and Country also save it. The other four save the name the posting rules use (for example `Credit`), so `lineCode` or `codeDesc` must match that name.
+- A currency `lineCode` must be a three-letter ISO code. On beneficiaries and TT payments a country `lineCode` must be a two-letter ISO code.
+- `GetByCode` may answer with `{header, lines}` or with the lines alone. A 404 means the list is not created yet: the form then offers built-in choices and saves nothing to `Lookup`.
+- A new list asks for a name and **Used by**, the page it belongs to. That page name is sent in `application`, for example `Companies`. Lists made before this hold `Management`.
 - Saving uses `Create` or `UpdateById/${id}`, `UpdateLineById/${lineId}` for a changed value and `DeleteLineById/${lineId}` for one that is switched off.
 
 ### Forex desk (`FrontDesks`)
@@ -127,7 +130,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 Transfers, expenses, loan receipts and opening balances are kept in this browser. Transfers, expenses and loan receipts still write their journal to the server when posted.
 
-Opening or adding any transaction reads the banks, the calendars with their periods and the chart of accounts. TT payments and transfers also read the companies, and TT payments the Payment mode lookup.
+Opening or adding any transaction reads the banks, the calendars with their periods and the chart of accounts. TT payments and transfers also read the companies, and TT payments the lookups Payment mode and Country. All of them read the Currency lookup.
 
 ## To confirm with the backend
 
@@ -154,7 +157,7 @@ Expenses and Loan receipts are separate Workspace screens, each with its own reg
 
 ### Lists of values
 
-`src/commonFunctions/lists.js` and the Lists of values screen (Management) hold dropdown options as rows of list, code, description (value), order and status. Codes are unique within a list, use up to 10 letters, numbers, - or _, and are suggested from the description when left blank. Seeded countries use ISO codes and cities use airport-style codes. Account type, Bank type, Payment mode, Status (users, banks and the form register) and Country (company accounts) read from it through `lov()`. On an API session those lists, plus City and Gender, come from Lookup. City and Gender are seeded but not used by a form yet. Their seeded values are marked `system`, because posting and display rules read them (for example, payment mode Credit debits the client, and bank type Bank is used for interbank transfers). Users can reorder them but cannot rename or switch them off. A switched-off value stays on existing records and remains selectable when such a record is edited. New lists can be created for future dropdowns, with the page they are used by. That page is only a label: a list does nothing until a form reads it. In a demo session it is kept in `listUses` in the workspace.
+`src/commonFunctions/lists.js` and the Lists of values screen (Management) hold dropdown options as rows of list, code, description (value), order and status. Codes are unique within a list, use up to 10 letters, numbers, - or _, and are suggested from the description when left blank. Seeded countries use ISO codes and cities use airport-style codes. Account type, Bank type, Payment mode, Status (users, banks and the form register) and Country (company accounts) read from it through `lov()`. On an API session they come from Lookup, along with Currency, and nothing is seeded there. In the demo, City and Gender are seeded but not used by a form yet. Their seeded values are marked `system`, because posting and display rules read them (for example, payment mode Credit debits the client, and bank type Bank is used for interbank transfers). Users can reorder them but cannot rename or switch them off. A switched-off value stays on existing records and remains selectable when such a record is edited. New lists can be created for future dropdowns, with the page they are used by. That page is only a label: a list does nothing until a form reads it. In a demo session it is kept in `listUses` in the workspace.
 
 ### Chart of accounts codes
 

@@ -29,7 +29,8 @@ export const listUses = {
   "Bank type": "Banks",
   "Payment mode": "TT payments",
   Status: "Users, banks and form register",
-  Country: "Company accounts",
+  Country: "Company accounts, beneficiaries and TT payments",
+  Currency: "All currency dropdowns",
   City: "Addresses",
   Gender: "Not used yet",
 };
@@ -54,21 +55,6 @@ export const seedCodes = {
   Gender: { Male: "MALE", Female: "FEMALE" },
 };
 
-export const lookupSeeds = [
-  ...Object.entries(systemValues).map(([code, values]) => ({
-    code,
-    aliases: [code],
-    application: "Management",
-    values,
-  })),
-  ...Object.entries(starterValues).map(([code, values]) => ({
-    code,
-    aliases: code === "Gender" ? ["Gender", "gender"] : [code],
-    application: "Management",
-    values,
-  })),
-];
-
 export function markLookupRows(rows = []) {
   return rows.map((row) => {
     const list = Object.keys(systemValues).find((name) =>
@@ -80,16 +66,6 @@ export function markLookupRows(rows = []) {
   });
 }
 
-export const lookupRows = (code, values) =>
-  values.map((Value, i) => ({
-    List: code,
-    Code:
-      seedCodes[code]?.[Value] ||
-      suggestCode({ "Lists of values": [] }, code, Value),
-    Value,
-    Order: i + 1,
-    Status: "Active",
-  }));
 // Code for a value without one: the seeded code, else its first letters,
 // numbered if that code is already taken in the list.
 export function suggestCode(data, list, value) {
@@ -172,16 +148,39 @@ export const valuesOf = (data, list) =>
     .filter((x) => sameText(x.List, list))
     .sort((a, b) => a.Order - b.Order);
 
-// Active options for a dropdown. A record's current value stays selectable
-// even after it is switched off, so old records still open correctly.
+export const activeValues = (data, list) =>
+  valuesOf(data, list).filter((row) => row.Status !== "Inactive");
+
+// The dropdown props of a list, for Field: `options` and `formatOption`.
+// Server lists show and save the line code. The system lists are the exception:
+// they show the code but save the name the posting rules read, e.g. "Credit".
+// A record's current value stays selectable after it is switched off.
 export function lov(data, list, current) {
-  let values = valuesOf(data, list)
-    .filter((x) => x.Status !== "Inactive")
-    .map((x) => x.Value);
-  if (!values.length && !Array.isArray(data.Lookups))
-    values = [...(systemValues[list] || starterValues[list] || [])];
-  if (current && !values.includes(current)) values.push(current);
-  return values;
+  const server = Array.isArray(data.Lookups);
+  const system = systemValues[list];
+  const systemName = (row) =>
+    system?.find(
+      (name) => sameText(name, row.Value) || sameText(name, row.Code),
+    );
+  const labels = new Map();
+  for (const row of activeValues(data, list)) {
+    // Older records hold the description. Show its code, keep what is saved.
+    const kept = !system && current && sameText(row.Value, current);
+    const value = kept ? current : systemName(row) || row.Code;
+    if (server) labels.set(value, row.Code);
+    else labels.set(row.Value, row.Value);
+  }
+  // Until the list is created, built-in choices keep the form usable.
+  if (!labels.size)
+    for (const name of system || starterValues[list] || []) {
+      const value = server && !system ? seedCodes[list][name] : name;
+      labels.set(value, value);
+    }
+  if (current && !labels.has(current)) labels.set(current, current);
+  return {
+    options: [...labels.keys()],
+    formatOption: (value) => labels.get(value),
+  };
 }
 
 // Returns a message, or "" when the value can be saved.

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { codes } from "../../../staticData/data.js";
+import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import {
   beneficiaryProblem,
@@ -46,6 +46,8 @@ export function BeneficiaryForm({
   const [source, setSource] = useState(record ? "Saved details" : "");
   const { error, warn, busy, attempt } = useAttempt();
   const searchBox = useRef();
+
+  const shownCountry = source ? v["Country code"] : bankSearch.country;
 
   // Typing starts a new search, so details of the earlier bank are cleared.
   function searchFor(text) {
@@ -98,14 +100,14 @@ export function BeneficiaryForm({
           Beneficiary bank country
           <select
             disabled={!!destination}
-            value={source ? v["Country code"] : bankSearch.country}
+            value={shownCountry}
             onChange={(e) => {
               bankSearch.setCountry(e.target.value);
               searchFor("");
             }}
           >
             <option value="">All countries</option>
-            {countryOptions.map(([code, [name]]) => (
+            {countryOptions(data, shownCountry).map(([code, [name]]) => (
               <option key={code} value={code}>
                 {name}
               </option>
@@ -134,7 +136,7 @@ export function BeneficiaryForm({
           <h3 className="tt-heading">Beneficiary details</h3>
           <div className="fields">
             {field("Currency", "Account currency", {
-              options: codes,
+              options: currencyCodes(data, v.Currency),
               disabled: !!receiving,
             })}
             {field("Name", "Beneficiary name")}

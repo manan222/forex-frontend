@@ -59,7 +59,7 @@ export function UserForm({ row, data, save, close }) {
               autoComplete: "off",
             })}
             {field("Status", "Status", {
-              options: lov(data, "Status", row.Status),
+              ...lov(data, "Status", row.Status),
             })}
             <label className="check inline-check">
               <input

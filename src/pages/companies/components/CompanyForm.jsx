@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { lov } from "../../../commonFunctions/lists.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
@@ -68,7 +69,7 @@ export function CompanyForm({ row = {}, data, save, close }) {
         </div>
         <div className="fields">
           {field("Type", "Account type", {
-            options: lov(data, "Account type", accountType(row.Type)),
+            ...lov(data, "Account type", accountType(row.Type)),
           })}
           {/* Ledger accounts are named after the company, so it is fixed. */}
           {field("Name", "Account name", {
@@ -84,7 +85,7 @@ export function CompanyForm({ row = {}, data, save, close }) {
             placeholder: "Street, building and city",
           })}
           {field("Country", "Country", {
-            options: lov(data, "Country", row.Country),
+            ...lov(data, "Country", row.Country),
           })}
           {field("Email", "Email (optional)", {
             type: "email",
@@ -97,6 +98,7 @@ export function CompanyForm({ row = {}, data, save, close }) {
         </div>
         <CurrencyPicker
           accountName={v.Name}
+          codes={currencyCodes(data)}
           selected={v.Currencies}
           saved={row.Currencies || []}
           onChange={(rows) => change("Currencies", rows)}

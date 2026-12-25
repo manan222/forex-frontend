@@ -26,7 +26,7 @@ export function OpeningBalancesContainer() {
     recordForm.open(
       form,
       async () => {
-        await catalogs.chart();
+        await Promise.all([catalogs.chart(), catalogs.lookups(["Currency"])]);
         return row;
       },
       { wide: false },

@@ -6,12 +6,11 @@ import {
   listChartAccounts,
   listCompanies,
 } from "../../services/deltaApi.js";
-import { flattenLookups } from "../../services/mappers.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { periodMap } from "../../commonFunctions/calendar.js";
-import { markLookupRows } from "../../commonFunctions/lists.js";
 import { notifyError } from "../../components/notify.js";
-import { beneficiariesOf, mergeLookupHeaders } from "../records.js";
+import { beneficiariesOf } from "../records.js";
+import { lookupChanges, readLookups } from "./loaders.js";
 
 // Reference lists a form needs before it opens. Demo sessions already hold
 // them, so every loader does nothing there.
@@ -19,18 +18,10 @@ export function useCatalogs({ api, workspace, setList }) {
   const { patch, latest } = workspace;
   const onError = (err) => notifyError(err.message);
 
-  const withLookups = (current, loaded) => {
-    const Lookups = mergeLookupHeaders(current.Lookups, loaded);
-    return {
-      Lookups,
-      "Lists of values": markLookupRows(flattenLookups(Lookups)),
-    };
-  };
-
   async function lookups(names) {
     if (!api) return;
-    const loaded = await Promise.all(names.map(getLookupByCode));
-    patch((current) => withLookups(current, loaded));
+    const loaded = await readLookups(names, onError);
+    patch((current) => lookupChanges(current, loaded));
   }
 
   // Values of one list, read the first time it is opened.
@@ -44,7 +35,7 @@ export function useCatalogs({ api, workspace, setList }) {
       ? await getLookup(header.id)
       : await getLookupByCode(name);
     patch((current) =>
-      withLookups(current, [{ ...loaded, code: loaded.code || name }]),
+      lookupChanges(current, [{ ...loaded, code: loaded.code || name }]),
     );
   }
 
@@ -69,7 +60,7 @@ export function useCatalogs({ api, workspace, setList }) {
   async function trade(type) {
     if (!api) return;
     const tt = type === "TT payment";
-    const [companyRows, Banks, mode, Calendars, accounts] = await Promise.all([
+    const [companyRows, Banks, lists, Calendars, accounts] = await Promise.all([
       tt || type === "Transfer"
         ? listCompanies({
             currencies: true,
@@ -79,7 +70,10 @@ export function useCatalogs({ api, workspace, setList }) {
           })
         : null,
       listBanks(),
-      tt ? getLookupByCode("Payment mode") : null,
+      readLookups(
+        ["Currency", ...(tt ? ["Payment mode", "Country"] : [])],
+        onError,
+      ),
       listCalendars({ lines: true, onError }),
       listChartAccounts(),
     ]);
@@ -97,7 +91,7 @@ export function useCatalogs({ api, workspace, setList }) {
       Calendars,
       Calendar: { ...current.Calendar, ...periodMap(Calendars) },
       "Chart of accounts": accounts,
-      ...(mode ? withLookups(current, [mode]) : {}),
+      ...lookupChanges(current, lists),
     }));
   }
 

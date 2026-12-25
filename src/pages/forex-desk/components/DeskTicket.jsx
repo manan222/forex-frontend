@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { kinds, rates } from "../../../staticData/data.js";
+import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { Field } from "../../../components/Field.jsx";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { initialTicket, sideText, ticketProblem } from "../deskRules.js";
@@ -36,7 +37,8 @@ export function DeskTicket({ record, data, banks, save, canPost }) {
     set({
       ...v,
       currency: code,
-      rate: rates[code].toFixed(2), // Sample rate. The dealer can change it.
+      // Sample rate. The dealer can change it, and enters any missing one.
+      rate: rates[code]?.toFixed(2) || "",
       usdRate: "",
       amount: "",
       bank: match?.Name || v.bank,
@@ -97,7 +99,11 @@ export function DeskTicket({ record, data, banks, save, canPost }) {
           </div>
           <div className="desk-fields desk-header">
             <Field label="Transaction date" type="date" {...bind("date")} />
-            <CurrencySelect value={currency} onChange={changeCurrency} />
+            <CurrencySelect
+              codes={currencyCodes(data, currency)}
+              value={currency}
+              onChange={changeCurrency}
+            />
             {banks.length > 1 && (
               <Field
                 label="Dealer account"

@@ -1,4 +1,3 @@
-import { lookupRows, lookupSeeds } from "../../commonFunctions/lists.js";
 import { sameText } from "../../commonFunctions/text.js";
 import {
   apiGetAll,
@@ -16,39 +15,6 @@ import { createdId } from "./shared.js";
 
 export async function listLookupHeaders() {
   return (await apiGetAll("Lookup/GetAll")).map(mapLookup);
-}
-
-let lookupSeedRun = null;
-
-async function seedLookups(rows, userId) {
-  let changed = false;
-  for (const seed of lookupSeeds) {
-    const match = rows.find((row) =>
-      seed.aliases.some((alias) => sameText(alias, row.code)),
-    );
-    if (match) continue;
-    try {
-      await createLookup(
-        { id: 0, code: seed.code, application: seed.application },
-        lookupRows(seed.code, seed.values),
-        userId,
-      );
-      changed = true;
-    } catch {
-      // Keep the lists already loaded if a seed write is refused.
-    }
-  }
-  return changed ? listLookupHeaders() : rows;
-}
-
-// Create the starter lists the server does not have yet. Calls made at the same
-// time share one run, so no list is created twice.
-export async function ensureLookupSeeds(existing, userId) {
-  if (lookupSeedRun) return lookupSeedRun;
-  lookupSeedRun = seedLookups(existing || [], userId).finally(() => {
-    lookupSeedRun = null;
-  });
-  return lookupSeedRun;
 }
 
 export async function getLookup(id) {

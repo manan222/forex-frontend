@@ -5,13 +5,7 @@ const screens = {
   companies: [V.payments, V.approvals, V.companies, V.beneficiaries, V.reports],
   banks: [V.forexDesk, V.banks, V.reports],
   desks: [V.dashboard, V.transactions, V.forexDesk, V.reports],
-  payments: [
-    V.dashboard,
-    V.transactions,
-    V.payments,
-    V.approvals,
-    V.reports,
-  ],
+  payments: [V.dashboard, V.transactions, V.payments, V.approvals, V.reports],
   journals: [V.reports],
   users: [V.users],
   roles: [V.roles],
@@ -34,6 +28,14 @@ export function needsOf(view) {
     files: view === V.companies,
     beneficiaries: view === V.beneficiaries,
   };
+  // Lists for dropdowns on the page itself, or in forms that open without a
+  // request of their own. Other forms read their lists when they open.
+  needs.dropdowns = [
+    ...([V.companies, V.forexDesk, V.beneficiaries, V.reports].includes(view)
+      ? ["Currency"]
+      : []),
+    ...(view === V.beneficiaries ? ["Country"] : []),
+  ];
   // The first level of the chart comes from its own endpoint.
   needs.chartRoots = view === V.chartOfAccounts;
   return needs;

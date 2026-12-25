@@ -20,7 +20,12 @@ import { markLookupRows } from "../../commonFunctions/lists.js";
 import { notifyError } from "../../components/notify.js";
 import { beneficiariesOf } from "../records.js";
 import { needsOf } from "./pageNeeds.js";
-import { loadChart, loadLookups } from "./loaders.js";
+import {
+  loadChart,
+  loadLookups,
+  lookupChanges,
+  readLookups,
+} from "./loaders.js";
 
 const empty = {
   Companies: [],
@@ -35,7 +40,7 @@ const empty = {
 const isDesk = (row) => row.type === "Forex buy" || row.type === "Forex sell";
 
 // In a server session, load the lists the open screen needs each time it opens.
-export function useServerData({ enabled, view, username, userId, workspace }) {
+export function useServerData({ enabled, view, username, workspace }) {
   const [lists, setLists] = useState(empty),
     [loaded, setLoaded] = useState(""); // Screen whose lists have arrived.
   // Compared while rendering, so a page is "loading" from its first render and
@@ -81,14 +86,15 @@ export function useServerData({ enabled, view, username, userId, workspace }) {
       load(needs.forms, "Registered forms", listForms, (rows) => ({
         "Registered forms": rows,
       })),
+      load(needs.lookups, null, loadLookups, (rows) => ({
+        Lookups: rows,
+        "Lists of values": markLookupRows(flattenLookups(rows)),
+      })),
       load(
-        needs.lookups,
+        needs.dropdowns.length > 0,
         null,
-        () => loadLookups(userId),
-        (rows) => ({
-          Lookups: rows,
-          "Lists of values": markLookupRows(flattenLookups(rows)),
-        }),
+        () => readLookups(needs.dropdowns, onError),
+        (loaded) => (current) => lookupChanges(current, loaded),
       ),
       load(
         needs.calendars,

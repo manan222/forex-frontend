@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { accountLabel, codes, fmt } from "../../../staticData/data.js";
+import { accountLabel, fmt } from "../../../staticData/data.js";
+import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { Letterhead } from "../../../documents/Letterhead.jsx";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
@@ -46,7 +47,9 @@ export function VoucherForm({ data, post, close }) {
         <Letterhead label="Double-entry voucher · Demo" />
         <div className="fields">
           {field("date", "Voucher date", { type: "date" })}
-          {field("currency", "Currency", { options: codes })}
+          {field("currency", "Currency", {
+            options: currencyCodes(data, v.currency),
+          })}
           {field("debit", "Debit account", accountOptions)}
           {field("credit", "Credit account", accountOptions)}
           {field("amount", "Amount", { type: "amount", min: 0.01 })}
