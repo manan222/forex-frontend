@@ -12,11 +12,12 @@ import { isApiSession } from "./services/auth.js";
 import { saveBeneficiary } from "./services/deltaApi.js";
 import { notifySuccess } from "./components/notify.js";
 import { ErrorBoundary } from "./components/ErrorBoundary.jsx";
-import { PageHeading } from "./components/PageHeading.jsx";
 import { Header } from "./layout/header/Header.jsx";
 import { Sidebar } from "./layout/sidebar/Sidebar.jsx";
 import { PageSkeleton } from "./components/Loaders.jsx";
 import { Letterhead } from "./documents/Letterhead.jsx";
+import { NoAccess } from "./pages/no-access/NoAccess.jsx";
+import { NotFound } from "./pages/not-found/NotFound.jsx";
 import { AppContext } from "./app/AppContext.js";
 import { roleMenus } from "./app/navigation.js";
 import { VIEW } from "./app/views.js";
@@ -57,8 +58,21 @@ export function App() {
   });
   const { current: user, userId, ready } = session;
   const api = isApiSession();
+
+  const missing = view === VIEW.notFound;
+  const name = modules[view];
+  const can = (form, right = "View") => permits(data, user, form, right);
+  const menus = roleMenus(user, data);
+  // The page a signed-in user starts on: the dashboard, or else the first page
+  // their roles allow.
+  const first = menus.flatMap((role) => role.items)[0]?.index;
+  const home = can("Dashboard") ? VIEW.dashboard : (first ?? VIEW.dashboard);
+  // Protects every dashboard page, see redirectFor.
+  const redirect = ready ? redirectFor(!!user, routeOf(home).path) : "";
+
   const server = useServerData({
-    enabled: ready && api && !!user,
+    // No requests for a page the user may not open or is about to leave.
+    enabled: ready && api && !!user && !redirect && can(name),
     view,
     username: session.username,
     userId,
@@ -66,9 +80,6 @@ export function App() {
   });
   const { lists, setList, loading } = server;
   const catalogs = useCatalogs({ api, workspace, setList });
-
-  const name = modules[view];
-  const can = (form, right = "View") => permits(data, user, form, right);
 
   const transactions = useTransactions({
     api,
@@ -82,7 +93,6 @@ export function App() {
     load,
     show,
   });
-  const menus = roleMenus(user, data);
 
   // Used by the Beneficiaries page and from inside a TT payment.
   async function addBeneficiary(record, keepOpen = false) {
@@ -108,19 +118,11 @@ export function App() {
     return () => window.removeEventListener("keydown", key);
   }, [user, modal]);
 
-  // Protect every dashboard page, see redirectFor. A signed-in user without
-  // access to the open page goes to the first one their roles allow.
   useEffect(() => {
-    if (!ready) return;
-    const first = menus.flatMap((role) => role.items)[0]?.index;
-    const home = can("Dashboard") ? VIEW.dashboard : (first ?? VIEW.dashboard);
-    const redirect = redirectFor(!!user, routeOf(home).path);
-    if (!user) {
-      if (redirect) goTo(redirect, true);
-    } else if (redirect) go(home, { replace: true });
-    else if (!can(name) && first !== undefined && first !== view)
-      go(first, { replace: true });
-  }, [ready, user, route, data]);
+    if (!redirect) return;
+    if (user) go(home, { replace: true });
+    else goTo(redirect, true);
+  }, [redirect, user, route]);
 
   if (!ready) return <PageSkeleton />;
   if (!user) {
@@ -133,12 +135,16 @@ export function App() {
         onSignIn={(username) => {
           workspace.reload();
           session.enter(username);
-          go(VIEW.dashboard, { replace: true });
+          // "/" leads to the first page this user's roles allow.
+          goTo("/", true);
           notifySuccess("Signed in");
         }}
       />
     );
   }
+
+  // The effect above is about to open another page.
+  if (redirect) return <PageSkeleton />;
 
   const app = {
     api,
@@ -164,11 +170,11 @@ export function App() {
       close();
       server.clearLists();
     },
-    title: prompt(data, name),
+    title: missing ? "Page not found" : prompt(data, name),
     addBeneficiary,
     ...transactions,
   };
-  const { Page } = routeOf(view);
+  const Page = routeOf(view)?.Page;
   return (
     <AppContext.Provider value={app}>
       <div
@@ -176,9 +182,8 @@ export function App() {
           "app " + (collapsed ? "collapsed " : "") + (mobileMenu ? "mobile" : "")
         }
       >
-        {mobileMenu && (
-          <div className="shade" onClick={() => setMobileMenu(false)} />
-        )}
+        {/* Behind the phone menu. Always there, so it can fade out as well. */}
+        <div className="shade" onClick={() => setMobileMenu(false)} />
         <Sidebar
           menus={menus}
           loading={loading}
@@ -200,15 +205,19 @@ export function App() {
             onSearch={() => show("search")}
           />
           <div className="content">
-            {can(name) ? (
+            {missing ? (
+              <NotFound onBack={() => go(home, { replace: true })} />
+            ) : can(name) ? (
               <ErrorBoundary key={view}>
                 <Page key={view} />
               </ErrorBoundary>
             ) : (
-              <>
-                <PageHeading title={app.title} />
-                <p>Select an available module from the sidebar.</p>
-              </>
+              <NoAccess
+                page={app.title}
+                onBack={
+                  view === home ? null : () => go(home, { replace: true })
+                }
+              />
             )}
           </div>
         </main>

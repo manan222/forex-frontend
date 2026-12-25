@@ -1,7 +1,6 @@
-import React, { useState } from "react";
+import React from "react";
 import { Modal } from "./Modal.jsx";
-import { toastOnFail } from "./notify.js";
-import { useBusy } from "./useBusy.js";
+import { useAttempt } from "./useAttempt.js";
 
 // Dialog with a form: runs one save at a time and shows its error.
 // `check` returns a message, or "" when the values can be saved.
@@ -14,20 +13,12 @@ export function RecordForm({
   close,
   children,
 }) {
-  const [error, setError] = useState(""),
-    warn = toastOnFail(setError),
-    [busy, run] = useBusy();
+  const { error, warn, busy, attempt } = useAttempt();
   function submit(e) {
     e.preventDefault();
     const problem = check?.();
     if (problem) return warn(problem);
-    run(async () => {
-      try {
-        await save();
-      } catch (err) {
-        warn(err.message);
-      }
-    });
+    attempt(() => save());
   }
   const cancel = () => !busy && close();
   return (

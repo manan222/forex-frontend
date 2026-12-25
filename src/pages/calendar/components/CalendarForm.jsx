@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { Field } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
-import { toastOnFail } from "../../../components/notify.js";
-import { useBusy } from "../../../components/useBusy.js";
 import { initialCalendar } from "../calendarForm.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { CalendarPeriods } from "./CalendarPeriods.jsx";
 
 // A field the server fills in. It is empty until the calendar is saved.
@@ -23,10 +22,8 @@ function Assigned({ label, value, type = "text" }) {
 // A new calendar needs only a description. Saving it fills in the other fields
 // and the periods, and the form stays open to set the period statuses.
 export function CalendarForm({ row, save, close, canEdit }) {
-  const [v, set] = useState(() => initialCalendar(row)),
-    [error, setError] = useState(""),
-    warn = toastOnFail(setError),
-    [busy, run] = useBusy();
+  const [v, set] = useState(() => initialCalendar(row));
+  const { error, warn, busy, attempt } = useAttempt();
   const saved = !!v.id,
     locked = saved && !canEdit;
 
@@ -34,20 +31,12 @@ export function CalendarForm({ row, save, close, canEdit }) {
     e.preventDefault();
     const Description = v.Description.trim();
     if (!Description) return warn("Enter a calendar description.");
-    run(async () => {
-      try {
-        set(initialCalendar(await save({ ...v, Description })));
-      } catch (err) {
-        warn(err.message);
-      }
+    attempt(async () => {
+      set(initialCalendar(await save({ ...v, Description })));
     });
   }
   return (
-    <Modal
-      wide
-      title={saved ? "Edit calendar" : "Add calendar"}
-      close={close}
-    >
+    <Modal wide title={saved ? "Edit calendar" : "Add calendar"} close={close}>
       <form className="calendar-form" onSubmit={submit}>
         <div className="calendar-header">
           <div className="fields">

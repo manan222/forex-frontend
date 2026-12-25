@@ -1,14 +1,7 @@
 import React from "react";
 import { Pencil } from "lucide-react";
 import { status } from "../../../components/Status.jsx";
-
-const natureLabel = {
-  Assets: "Asset",
-  Liabilities: "Liability",
-  Equity: "Equity",
-  Income: "Income",
-  Expenses: "Expense",
-};
+import { chartNatureToApi as natureLabel } from "../../../services/mappers.js";
 
 // `actions` is false on level 1, whose accounts are fixed.
 export function AccountRow({

@@ -1,19 +1,21 @@
 import React, { useState } from "react";
-import { applications, formApplication, kinds } from "../../../staticData/data.js";
+import {
+  applications,
+  formApplication,
+  kinds,
+} from "../../../staticData/data.js";
+import { othersOf } from "../../../commonFunctions/others.js";
+import { sameText } from "../../../commonFunctions/text.js";
 import { lov } from "../../../commonFunctions/lists.js";
-import { Field } from "../../../components/Field.jsx";
+import { fieldsOf } from "../../../components/Field.jsx";
 import { RecordForm } from "../../../components/RecordForm.jsx";
 
 // Without these forms nobody could give access back.
 const accessForms = ["Registered forms", "Roles", "Users"];
 
 function problemOf(record, row, list) {
-  const name = String(record.Name || "").trim().toLowerCase();
-  const taken = list.some(
-    (other) =>
-      other !== row &&
-      !(row.id && other.id === row.id) &&
-      String(other.Name || "").trim().toLowerCase() === name,
+  const taken = othersOf(list, row).some((other) =>
+    sameText(other.Name, record.Name),
   );
   if (taken) return "Name must be unique";
   if (
@@ -48,14 +50,7 @@ export function RegisteredForm({ row, data, save, close }) {
     else if (key === "Type") set({ ...v, Type: value, Name: "" });
     else set({ ...v, [key]: value });
   }
-  const field = (key, label, props) => (
-    <Field
-      label={label}
-      value={v[key]}
-      onChange={(value) => change(key, value)}
-      {...props}
-    />
-  );
+  const field = fieldsOf(v, change);
   return (
     <RecordForm
       title="Registered forms"

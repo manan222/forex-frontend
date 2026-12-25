@@ -7,6 +7,7 @@ import {
   listCompanies,
 } from "../../services/deltaApi.js";
 import { flattenLookups } from "../../services/mappers.js";
+import { sameText } from "../../commonFunctions/text.js";
 import { periodMap } from "../../commonFunctions/calendar.js";
 import { markLookupRows } from "../../commonFunctions/lists.js";
 import { notifyError } from "../../components/notify.js";
@@ -35,10 +36,10 @@ export function useCatalogs({ api, workspace, setList }) {
   // Values of one list, read the first time it is opened.
   async function openLookup(name) {
     if (!api || !name) return;
-    const header = (latest.current.Lookups || []).find(
-      (row) => String(row.code || "").toLowerCase() === name.toLowerCase(),
+    const header = (latest.current.Lookups || []).find((row) =>
+      sameText(row.code, name),
     );
-    if (header?.detailed && header.lines?.length) return;
+    if (header?.detailed) return;
     const loaded = header?.id
       ? await getLookup(header.id)
       : await getLookupByCode(name);

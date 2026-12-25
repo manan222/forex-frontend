@@ -1,15 +1,14 @@
 import React, { useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { codes } from "../../../staticData/data.js";
-import { Field } from "../../../components/Field.jsx";
-import { toastOnFail } from "../../../components/notify.js";
-import { useBusy } from "../../../components/useBusy.js";
+import { fieldsOf } from "../../../components/Field.jsx";
 import {
   beneficiaryProblem,
   countryOptions,
   emptyBank,
 } from "../beneficiaryRules.js";
 import { useBankSearch } from "../useBankSearch.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { BankDetails } from "./BankDetails.jsx";
 import { BankSearch } from "./BankSearch.jsx";
 
@@ -44,10 +43,8 @@ export function BeneficiaryForm({
     query: record?.SWIFT || "",
   });
   // Where the bank details came from. Empty until a bank is chosen.
-  const [source, setSource] = useState(record ? "Saved details" : ""),
-    [error, setError] = useState(""),
-    warn = toastOnFail(setError),
-    [busy, run] = useBusy();
+  const [source, setSource] = useState(record ? "Saved details" : "");
+  const { error, warn, busy, attempt } = useAttempt();
   const searchBox = useRef();
 
   // Typing starts a new search, so details of the earlier bank are cleared.
@@ -65,14 +62,7 @@ export function BeneficiaryForm({
     setSource(sourceOf(bank));
     warn("");
   }
-  const field = (key, label, props) => (
-    <Field
-      label={label}
-      value={v[key]}
-      onChange={(value) => set({ ...v, [key]: value })}
-      {...props}
-    />
-  );
+  const field = fieldsOf(v, (key, value) => set({ ...v, [key]: value }));
   function submit(e) {
     e.preventDefault();
     if (!source) return warn("Choose a bank from the search results.");
@@ -84,13 +74,7 @@ export function BeneficiaryForm({
     );
     const problem = beneficiaryProblem(values, record, data.Beneficiaries);
     if (problem) return warn(problem);
-    run(async () => {
-      try {
-        await save(values);
-      } catch (err) {
-        warn(err.message);
-      }
-    });
+    attempt(() => save(values));
   }
   return (
     <form

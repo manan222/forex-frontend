@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { accountLabel, codes, dateKey } from "../../../staticData/data.js";
 import { balances as balancesOf, journal } from "../../../commonFunctions/ledger.js";
 import { CardSkeleton } from "../../../components/Loaders.jsx";
+import { NO_RECORDS } from "../../../components/Status.jsx";
 import { CompanyCard } from "./CompanyCard.jsx";
 
 const profileText = (company) =>
@@ -69,20 +70,24 @@ export function CompanyList({ data, busy, onEdit }) {
           ))}
         </select>
       </header>
-      {busy ? (
-        <CardSkeleton />
-      ) : (
-        list.map(({ company, wallets }) => (
-          <CompanyCard
-            key={company.id || company.Code}
-            company={company}
-            wallets={wallets}
-            balances={balances}
-            onEdit={onEdit}
-          />
-        ))
-      )}
-      {!busy && !list.length && <p>No matching accounts.</p>}
+      <div className="scroll list-scroll">
+        {busy ? (
+          <CardSkeleton />
+        ) : (
+          list.map(({ company, wallets }) => (
+            <CompanyCard
+              key={company.id || company.Code}
+              company={company}
+              wallets={wallets}
+              balances={balances}
+              onEdit={onEdit}
+            />
+          ))
+        )}
+        {!busy && !list.length && (
+          <p className="no-records">{NO_RECORDS}</p>
+        )}
+      </div>
     </section>
   );
 }

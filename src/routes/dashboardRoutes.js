@@ -35,6 +35,7 @@ import { OpeningBalancesContainer } from "../pages/opening-balances/OpeningBalan
 import { PaymentsContainer } from "../pages/payments/PaymentsContainer.jsx";
 import { RegisteredFormsContainer } from "../pages/registered-forms/RegisteredFormsContainer.jsx";
 import { ReportsContainer } from "../pages/reports/ReportsContainer.jsx";
+import { reportPaths } from "../pages/reports/reportTypes.js";
 import { RolesContainer } from "../pages/roles/RolesContainer.jsx";
 import { TransactionsContainer } from "../pages/transactions/TransactionsContainer.jsx";
 import { TransfersContainer } from "../pages/transfers/TransfersContainer.jsx";
@@ -46,6 +47,8 @@ import { UsersContainer } from "../pages/users/UsersContainer.jsx";
 //   path  address in the browser
 //   Icon  icon in the sidebar
 //   Page  container that is shown
+//   paths optional, every address of a page that has more than one
+// Any other address shows the Not Found page.
 // Which users can open a page is decided by their role, not here.
 export const dashboardRoutes = [
   { view: VIEW.dashboard, path: "/dashboard", Icon: LayoutDashboard, Page: DashboardContainer },
@@ -63,7 +66,7 @@ export const dashboardRoutes = [
   { view: VIEW.users, path: "/users", Icon: Users, Page: UsersContainer },
   { view: VIEW.roles, path: "/roles", Icon: ShieldCheck, Page: RolesContainer },
   { view: VIEW.calendar, path: "/calendar", Icon: CalendarDays, Page: CalendarContainer },
-  { view: VIEW.reports, path: "/reports", Icon: ChartNoAxesCombined, Page: ReportsContainer },
+  { view: VIEW.reports, path: "/reports", Icon: ChartNoAxesCombined, Page: ReportsContainer, paths: reportPaths },
   { view: VIEW.registeredForms, path: "/registered-forms", Icon: ClipboardList, Page: RegisteredFormsContainer },
   { view: VIEW.listsOfValues, path: "/lists-of-values", Icon: ListOrdered, Page: ListsOfValuesContainer },
   { view: VIEW.loanReceipts, path: "/loan-receipts", Icon: HandCoins, Page: LoanReceiptsContainer },

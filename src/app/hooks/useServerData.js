@@ -37,14 +37,15 @@ const isDesk = (row) => row.type === "Forex buy" || row.type === "Forex sell";
 // In a server session, load the lists the open screen needs each time it opens.
 export function useServerData({ enabled, view, username, userId, workspace }) {
   const [lists, setLists] = useState(empty),
-    [loading, setLoading] = useState(false);
+    [loaded, setLoaded] = useState(""); // Screen whose lists have arrived.
+  // Compared while rendering, so a page is "loading" from its first render and
+  // does not request the same records itself.
+  const screen = view + "|" + username;
+  const loading = enabled && loaded !== screen;
   const setList = (key, rows) => setLists((all) => ({ ...all, [key]: rows }));
 
   useEffect(() => {
-    if (!enabled) {
-      setLoading(false);
-      return;
-    }
+    if (!enabled) return;
     // Leaving the page makes this run stale: its late answers are ignored.
     let live = true;
     const { patch, latest } = workspace;
@@ -139,7 +140,6 @@ export function useServerData({ enabled, view, username, userId, workspace }) {
       ),
     ];
 
-    setLoading(true);
     // Lists that load are kept even when another one fails. Equal messages
     // share one toast, see notify.js.
     async function settle(tasks) {
@@ -149,10 +149,11 @@ export function useServerData({ enabled, view, username, userId, workspace }) {
     settle(masters())
       .then(() => live && settle(transactions()))
       .finally(() => {
-        if (live) setLoading(false);
+        if (live) setLoaded(screen);
       });
     return () => {
       live = false;
+      setLoaded("");
     };
   }, [enabled, view, username]);
 

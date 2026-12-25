@@ -2,11 +2,11 @@ import React, { useState } from "react";
 import { applications } from "../../../staticData/data.js";
 import { roleProblem } from "../../../commonFunctions/access.js";
 import { isActive, withoutMarks } from "../../../components/editableRows.js";
-import { Field } from "../../../components/Field.jsx";
+import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
-import { toastOnFail, toastOnNote } from "../../../components/notify.js";
+import { toastOnNote } from "../../../components/notify.js";
 import { TabPanel, Tabs, revealInvalid } from "../../../components/Tabs.jsx";
-import { useBusy } from "../../../components/useBusy.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { changeApplication, initialRole, unusedNames } from "../roleRules.js";
 import { RoleForms } from "./RoleForms.jsx";
 import { RoleReports } from "./RoleReports.jsx";
@@ -21,11 +21,9 @@ export function RoleForm({ row, data, save, close, readOnly }) {
   const editing = !!row.Name;
   const [v, set] = useState(() => initialRole(row)),
     [tab, setTab] = useState("forms"),
-    [error, setError] = useState(""),
-    warn = toastOnFail(setError),
     [note, setNote] = useState(""),
-    tell = toastOnNote(setNote),
-    [busy, run] = useBusy();
+    tell = toastOnNote(setNote);
+  const { error, warn, busy, attempt } = useAttempt();
   function change(key, value) {
     warn("");
     set((role) => ({ ...role, [key]: value }));
@@ -44,14 +42,7 @@ export function RoleForm({ row, data, save, close, readOnly }) {
         : "",
     );
   }
-  const field = (key, label, props) => (
-    <Field
-      label={label}
-      value={v[key]}
-      onChange={(value) => change(key, value)}
-      {...props}
-    />
-  );
+  const field = fieldsOf(v, change);
   function submit(e) {
     e.preventDefault();
     if (readOnly) return;
@@ -65,13 +56,7 @@ export function RoleForm({ row, data, save, close, readOnly }) {
       setTab(tabOf(problem) || tab);
       return warn(problem);
     }
-    run(async () => {
-      try {
-        await save(role);
-      } catch (err) {
-        warn(err.message);
-      }
-    });
+    attempt(() => save(role));
   }
   const title = editing ? "Edit role · " + row.Name : "Add role";
   return (

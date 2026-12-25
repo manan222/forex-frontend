@@ -1,18 +1,17 @@
 import React, { useState } from "react";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { nextCode } from "../../../commonFunctions/chart.js";
+import { lower, sameText } from "../../../commonFunctions/text.js";
 import { TableBusy } from "../../../components/Loaders.jsx";
-import { toastOnFail } from "../../../components/notify.js";
 import { Pager, usePages } from "../../../components/Pager.jsx";
+import { SortButton } from "../../../components/SortButton.jsx";
 import { EmptyRow } from "../../../components/Status.jsx";
-import { useBusy } from "../../../components/useBusy.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { AccountEditor } from "./AccountEditor.jsx";
 import { AccountRow } from "./AccountRow.jsx";
 import { LevelFilters } from "./LevelFilters.jsx";
 
-const byCode = (a, b) =>
-  a.Code.localeCompare(b.Code, "en", { numeric: true });
-const lower = (text) => String(text || "").trim().toLowerCase();
+const byCode = (a, b) => a.Code.localeCompare(b.Code, "en", { numeric: true });
 
 // One level of accounts under `parent`, with inline add and edit. `filters`
 // adds the search and sorting that level 5 needs.
@@ -30,10 +29,8 @@ export function LevelGrid({
   onRead,
 }) {
   // The account in the open editor row. A new one has no Code yet.
-  const [edit, setEdit] = useState(null),
-    [problem, setProblem] = useState(""),
-    warn = toastOnFail(setProblem),
-    [saving, run] = useBusy();
+  const [edit, setEdit] = useState(null);
+  const { error: problem, warn, busy: saving, attempt } = useAttempt();
   const [name, setName] = useState(""),
     [show, setShow] = useState("All"),
     [descending, setDescending] = useState(false);
@@ -64,27 +61,19 @@ export function LevelGrid({
     if (!Name) return warn("Enter an account name.");
     if (
       rows.some(
-        (other) => other.Code !== edit.Code && lower(other.Name) === lower(Name),
+        (other) => other.Code !== edit.Code && sameText(other.Name, Name),
       )
     )
       return warn("Name already used at this level under the same parent.");
-    run(async () => {
-      try {
-        await onSave({ ...edit, Name });
-        cancel();
-      } catch (err) {
-        warn(err.message);
-      }
+    attempt(async () => {
+      await onSave({ ...edit, Name });
+      cancel();
     });
   }
   const startEdit = (account) =>
-    run(async () => {
-      try {
-        setEdit({ ...(await onRead(account)) });
-        warn("");
-      } catch (err) {
-        warn(err.message);
-      }
+    attempt(async () => {
+      setEdit({ ...(await onRead(account)) });
+      warn("");
     });
   const editor = (code) => (
     <AccountEditor
@@ -111,10 +100,9 @@ export function LevelGrid({
       Add record
     </button>
   );
-  const emptyText = () => {
-    if (!parent && level > 1) return "Select an account on the level above.";
-    return rows.length ? "No accounts match the filter." : "No accounts yet.";
-  };
+  // Undefined shows the usual "No Records Found".
+  const hint =
+    !parent && level > 1 ? "Select an account on the level above." : undefined;
   return (
     <div className="level">
       {filters ? (
@@ -154,18 +142,11 @@ export function LevelGrid({
               {extra && <th />}
               <th>
                 {filters ? (
-                  <button
-                    type="button"
-                    className="sort"
-                    data-tooltip={descending ? "Sort ascending" : "Sort descending"}
-                    aria-label={
-                      "Sort by code " +
-                      (descending ? "ascending" : "descending")
-                    }
-                    onClick={() => setDescending(!descending)}
-                  >
-                    Code {descending ? <ArrowDown /> : <ArrowUp />}
-                  </button>
+                  <SortButton
+                    label="Code"
+                    descending={descending}
+                    onChange={setDescending}
+                  />
                 ) : (
                   "Code"
                 )}
@@ -197,7 +178,7 @@ export function LevelGrid({
                   ),
                 )}
                 {!list.length && !adding && (
-                  <EmptyRow columns={columns}>{emptyText()}</EmptyRow>
+                  <EmptyRow columns={columns}>{hint}</EmptyRow>
                 )}
               </>
             )}

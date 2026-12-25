@@ -1,16 +1,17 @@
 import React, { useState } from "react";
 import { Plus } from "lucide-react";
-import { listUse, valuesOf } from "../../../commonFunctions/lists.js";
+import { valuesOf } from "../../../commonFunctions/lists.js";
+import { sameText } from "../../../commonFunctions/text.js";
 import { TableBusy } from "../../../components/Loaders.jsx";
-import { toastOnFail } from "../../../components/notify.js";
 import { Pager, usePages } from "../../../components/Pager.jsx";
-import { useBusy } from "../../../components/useBusy.js";
-import { sameName } from "../valueRules.js";
+import { EmptyRow } from "../../../components/Status.jsx";
+import { listUse, usedByOptions } from "../valueRules.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { NewListRow } from "./NewListRow.jsx";
 
 // Active values of a list. Unknown until the server list has been opened.
 function countText(data, name) {
-  const header = (data.Lookups || []).find((row) => sameName(row.code, name));
+  const header = (data.Lookups || []).find((row) => sameText(row.code, name));
   if (header && !header.detailed) return "—";
   const active = valuesOf(data, name).filter((x) => x.Status !== "Inactive");
   return active.length + " active";
@@ -18,27 +19,22 @@ function countText(data, name) {
 
 // Left panel: choose a list or add one.
 export function ListNames({ data, names, selected, busy, onChoose, onCreate }) {
-  const [adding, setAdding] = useState(false),
-    [problem, setProblem] = useState(""),
-    warn = toastOnFail(setProblem),
-    [saving, run] = useBusy();
+  const [adding, setAdding] = useState(false);
+  const { error: problem, warn, busy: saving, attempt } = useAttempt();
   const { rows, pager, reset } = usePages(names);
   function toggleForm(open) {
     setAdding(open);
     warn("");
   }
-  function create(name) {
+  function create(name, usedBy) {
     if (!name) return warn("Enter a list name.");
-    if (names.some((other) => sameName(other, name)))
+    if (names.some((other) => sameText(other, name)))
       return warn(name + " already exists.");
-    run(async () => {
-      try {
-        await onCreate(name);
-        toggleForm(false);
-        reset();
-      } catch (err) {
-        warn(err.message);
-      }
+    if (!usedBy) return warn("Select where the list is used.");
+    attempt(async () => {
+      await onCreate(name, usedBy);
+      toggleForm(false);
+      reset();
     });
   }
   return (
@@ -57,7 +53,7 @@ export function ListNames({ data, names, selected, busy, onChoose, onCreate }) {
           </button>
         )}
       </header>
-      <div className="scroll">
+      <div className="scroll list-scroll">
         <table className="grid coa-grid">
           <thead>
             <tr>
@@ -73,6 +69,7 @@ export function ListNames({ data, names, selected, busy, onChoose, onCreate }) {
               <>
                 {adding && (
                   <NewListRow
+                    options={usedByOptions(data)}
                     busy={saving}
                     onCreate={create}
                     onCancel={() => toggleForm(false)}
@@ -97,10 +94,11 @@ export function ListNames({ data, names, selected, busy, onChoose, onCreate }) {
                         {name}
                       </button>
                     </td>
-                    <td className="muted">{listUse(name)}</td>
+                    <td className="muted">{listUse(data, name)}</td>
                     <td>{countText(data, name)}</td>
                   </tr>
                 ))}
+                {!names.length && !adding && <EmptyRow columns={3} />}
               </>
             )}
           </tbody>

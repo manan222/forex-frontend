@@ -1,5 +1,6 @@
 import React from "react";
 import { useApp } from "../../app/AppContext.js";
+import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { replaceRecord } from "../../app/records.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { PageHeading } from "../../components/PageHeading.jsx";
@@ -18,19 +19,18 @@ const columns = [
 
 // Opening balances have no server endpoint: they stay in this browser.
 export function OpeningBalancesContainer() {
-  const { title, data, can, load, catalogs, modal, show, close, update } =
-    useApp();
-  async function edit(row) {
-    // The account list needs the current chart.
-    const ready = await load(
+  const { title, data, can, catalogs, modal, close, update } = useApp();
+  const recordForm = useRecordForm(form);
+  // The account list needs the current chart.
+  const edit = (row) =>
+    recordForm.open(
+      form,
       async () => {
         await catalogs.chart();
-        return true;
+        return row;
       },
-      { title: form },
+      { wide: false },
     );
-    if (ready) show({ row });
-  }
   const save = (record) =>
     update((current) => ({
       [form]: replaceRecord(current[form] || [], modal.row, record),

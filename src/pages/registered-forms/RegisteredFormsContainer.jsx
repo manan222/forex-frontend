@@ -1,6 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
-import { replaceRecord } from "../../app/records.js";
+import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import {
   createForm,
   createdId,
@@ -31,26 +31,24 @@ async function saveRemote(record, id, userId) {
 
 export function RegisteredFormsContainer() {
   const app = useApp();
-  const { api, title, can, load, catalogs, modal, show, close } = app;
+  const { api, title, can, catalogs, modal, close } = app;
   const data = usePageData(form);
+  const recordForm = useRecordForm(form);
 
-  async function edit(row) {
-    const ready = await load(
+  const edit = (row) =>
+    recordForm.open(
+      form,
       async () => {
         await catalogs.lookups(["Status"]);
-        return true;
+        return row;
       },
-      { title: form },
+      { wide: false },
     );
-    if (ready) show({ row });
-  }
   async function save(record) {
     const saved = api
       ? await saveRemote(record, modal.row.id, app.userId)
       : record;
-    const rows = replaceRecord(data[form] || [], modal.row, saved);
-    if (api) app.setList(form, rows);
-    app.update({ [form]: rows }, "Form saved");
+    recordForm.store(modal.row, saved, "Form saved");
   }
   return (
     <>

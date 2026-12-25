@@ -1,10 +1,36 @@
-import { suggestCode, valueProblem, valuesOf } from "../../commonFunctions/lists.js";
+import { prompt } from "../../commonFunctions/access.js";
+import {
+  listUses,
+  suggestCode,
+  valueProblem,
+  valuesOf,
+} from "../../commonFunctions/lists.js";
+import { sameText } from "../../commonFunctions/text.js";
 import { csv } from "../../documents/csv.js";
+import { modules } from "../../staticData/data.js";
 
 export const blankValue = { Code: "", Value: "", Status: "Active" };
 
-export const sameName = (a, b) =>
-  String(a || "").toLowerCase() === String(b || "").toLowerCase();
+export const NOT_USED = "Not used yet";
+
+// The pages a new list can be used by.
+const users = modules.filter(
+  (name) => !["Dashboard", "Lists of values"].includes(name),
+);
+export const usedByOptions = (data) =>
+  users.map((name) => ({ name, label: prompt(data, name) }));
+
+// Where a list is used. Built-in lists have a fixed text. For other lists the
+// server keeps the chosen page in `application`, demo data in `listUses`. Lists
+// made before that choice existed hold "Management", which is no page.
+export function listUse(data, list) {
+  const builtIn = Object.keys(listUses).find((name) => sameText(name, list));
+  if (builtIn) return listUses[builtIn];
+  const page =
+    (data.Lookups || []).find((row) => sameText(row.code, list))?.application ||
+    data.listUses?.[list];
+  return users.includes(page) ? prompt(data, page) : NOT_USED;
+}
 
 // Turn an edited value into the row to save. `original` is the row being
 // edited, or undefined for a new one. Throws the reason when it is not valid.

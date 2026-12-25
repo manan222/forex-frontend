@@ -1,3 +1,5 @@
+import { sameText } from "../commonFunctions/text.js";
+
 // Small list helpers shared by the page containers.
 
 // Put a saved record into its list. `opened` is the row the form was opened
@@ -13,13 +15,11 @@ export function replaceRecord(list, opened, saved) {
     : [saved, ...list];
 }
 
-const lower = (text) => String(text || "").toLowerCase();
-
 // Put freshly loaded lookup lists over the ones already in the workspace.
 export function mergeLookupHeaders(headers = [], loaded = []) {
   const next = [...headers];
   for (const lookup of loaded) {
-    const index = next.findIndex((row) => lower(row.code) === lower(lookup.code));
+    const index = next.findIndex((row) => sameText(row.code, lookup.code));
     if (index >= 0) next[index] = lookup;
     else next.push(lookup);
   }

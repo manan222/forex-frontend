@@ -1,4 +1,4 @@
-import { ago, rates, fmt } from "../staticData/data.js";
+import { ago, fmt } from "../staticData/data.js";
 import { scenario, clientName, bankName } from "./ledger.js";
 
 export const bands = ["0–7 days", "7–14 days", "14–30 days", "30+ days"];

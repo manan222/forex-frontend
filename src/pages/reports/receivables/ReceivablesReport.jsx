@@ -2,8 +2,8 @@ import React, { useMemo, useState } from "react";
 import { Download, FileDown } from "lucide-react";
 import { ago, dateKey } from "../../../staticData/data.js";
 import { amount, bands, statements } from "../../../commonFunctions/ageing.js";
-import { notifySuccess, toastOnFail } from "../../../components/notify.js";
-import { useBusy } from "../../../components/useBusy.js";
+import { notifySuccess } from "../../../components/notify.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { BackToReports } from "../components/BackToReports.jsx";
 import { AgeBands } from "./AgeBands.jsx";
 import { ClientStatement } from "./ClientStatement.jsx";
@@ -34,10 +34,8 @@ export function ReceivablesReport({
     [to, setTo] = useState(dateKey()),
     [band, setBand] = useState(ALL_BANDS),
     [filters, setFilters] = useState(noFilters),
-    [client, setClient] = useState(null), // Statement shown in the dialog.
-    [error, setError] = useState(""),
-    warn = toastOnFail(setError),
-    [busy, run] = useBusy();
+    [client, setClient] = useState(null); // Statement shown in the dialog.
+  const { error, warn, busy, attempt } = useAttempt();
   const invalid = !from || !to || from > to;
   const clients = useMemo(
     () => (invalid ? [] : statements(companies, lines, from, to)),
@@ -52,18 +50,13 @@ export function ReceivablesReport({
   // One PDF, or a ZIP with one PDF per client.
   function download(list, bulk = false) {
     if (invalid || !list.length) return;
-    run(async () => {
+    attempt(async () => {
       warn("");
-      try {
-        const { downloadStatements } =
-          await import("../../../documents/statementPDF.js");
-        await downloadStatements(list, bookName, bulk);
-        notifySuccess(bulk ? "Statements downloaded" : "Statement downloaded");
-      } catch (err) {
-        console.error(err);
-        warn("Could not prepare the download. Please try again.");
-      }
-    });
+      const { downloadStatements } =
+        await import("../../../documents/statementPDF.js");
+      await downloadStatements(list, bookName, bulk);
+      notifySuccess(bulk ? "Statements downloaded" : "Statement downloaded");
+    }, "Could not prepare the download. Please try again.");
   }
   const downloadOne = canPrint ? (one) => download([one]) : null;
   return (

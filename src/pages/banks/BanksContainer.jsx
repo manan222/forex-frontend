@@ -1,64 +1,50 @@
 import React from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { useApp, usePageData } from "../../app/AppContext.js";
-import { replaceRecord } from "../../app/records.js";
+import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { VIEW } from "../../app/views.js";
 import { getBank, saveBank } from "../../services/deltaApi.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { TransactionList } from "../transactions/components/TransactionList.jsx";
+import { nextBankCode } from "./bankRules.js";
 import { BankForm } from "./components/BankForm.jsx";
 import { BankList } from "./components/BankList.jsx";
 
 export function BanksContainer() {
   const app = useApp();
-  const { api, title, can, load, catalogs, modal, show, close } = app;
+  const { api, title, can, catalogs, modal, close } = app;
+  const form = useRecordForm("Banks");
   const data = usePageData("Banks");
   const lookups = () => catalogs.lookups(["Bank type", "Status"]);
 
-  async function add() {
-    const ready = await load(
-      async () => {
-        await lookups();
-        return true;
-      },
-      { title: "Add bank account", wide: true },
-    );
-    if (ready) show({ row: {} });
-  }
-  async function edit(bank) {
-    const row = await load(
-      async () => {
-        if (!api || !bank.id) return bank;
-        const [remote] = await Promise.all([getBank(bank.id), lookups()]);
-        return {
-          ...bank,
-          ...remote,
-          // The server may return these empty. Keep the listed values then.
-          "Opening date": remote["Opening date"] || bank["Opening date"],
-          "Opening balance":
-            remote["Opening balance"] ?? bank["Opening balance"],
-          usdRate: remote.usdRate ?? bank.usdRate,
-        };
-      },
-      { title: "Banks", wide: true },
-    );
-    if (row) show({ row });
-  }
+  const add = () =>
+    form.open("Add bank account", async () => {
+      await lookups();
+      return {};
+    });
+  const edit = (bank) =>
+    form.open("Banks", async () => {
+      if (!api || !bank.id) return bank;
+      const [remote] = await Promise.all([getBank(bank.id), lookups()]);
+      return {
+        ...bank,
+        ...remote,
+        // The server may return these empty. Keep the listed values then.
+        "Opening date": remote["Opening date"] || bank["Opening date"],
+        "Opening balance": remote["Opening balance"] ?? bank["Opening balance"],
+        usdRate: remote.usdRate ?? bank.usdRate,
+      };
+    });
   async function save(bank) {
     const opened = modal.row;
     const saved = api
-      ? {
+      ? await saveBank({ ...bank, id: opened.id || bank.id }, app.userId)
+      : {
           ...bank,
-          ...(await saveBank(
-            { ...bank, id: opened.id || bank.id },
-            app.userId,
-          )),
-        }
-      : bank;
-    const Banks = replaceRecord(data.Banks, opened, saved);
-    if (api) app.setList("Banks", Banks);
-    app.update({ Banks }, "Bank account saved");
+          "Bank code": bank["Bank code"] || nextBankCode(data.Banks),
+        };
+    form.store(opened, saved, "Bank account saved");
   }
 
   const canTransfer = can("Transfers");

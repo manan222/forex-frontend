@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
-import { dashboardRoute, goTo, openOldLink, routeOf } from "../../routes/index.js";
+import {
+  dashboardRoute,
+  goTo,
+  isUnknown,
+  openOldLink,
+  routeOf,
+} from "../../routes/index.js";
 import { VIEW } from "../views.js";
 
 function currentRoute() {
   openOldLink();
+  if (isUnknown()) return { view: VIEW.notFound };
   return { view: dashboardRoute()?.view ?? VIEW.dashboard };
 }
 

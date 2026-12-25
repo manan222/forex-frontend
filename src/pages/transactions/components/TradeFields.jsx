@@ -2,7 +2,7 @@ import React from "react";
 import { codes, fmt, rates } from "../../../staticData/data.js";
 import { postingAccounts } from "../../../commonFunctions/chart.js";
 import { deskBalance } from "../../../commonFunctions/ledger.js";
-import { Field } from "../../../components/Field.jsx";
+import { Field, fieldsOf } from "../../../components/Field.jsx";
 import { lineTotal } from "../tradeRules.js";
 import { LineBreakdown } from "./LineBreakdown.jsx";
 
@@ -36,16 +36,13 @@ export function TradeFields({
   const setLines = (edit) =>
     setRecord((prev) => {
       const lines = edit(prev.lines || []);
-      return { ...prev, lines, ...(summed ? { amount: lineTotal(lines) } : {}) };
+      return {
+        ...prev,
+        lines,
+        ...(summed ? { amount: lineTotal(lines) } : {}),
+      };
     });
-  const field = (key, label, props = {}) => (
-    <Field
-      label={label}
-      value={record[key]}
-      onChange={(value) => change(key, value)}
-      {...props}
-    />
-  );
+  const field = fieldsOf(record, change);
   const currencyLabel = fx
     ? kind
       ? "Sell currency"
@@ -114,11 +111,16 @@ export function TradeFields({
       {exchange && (
         <>
           {!fx && field("target", "Settlement currency", { options: codes })}
-          {field("rate", "Rate · " + record.target + " per " + record.currency, {
-            type: "number",
-            min: 0.000001,
-          })}
-          {!fx && field("fee", "Charges · " + record.target, { type: "amount" })}
+          {field(
+            "rate",
+            "Rate · " + record.target + " per " + record.currency,
+            {
+              type: "number",
+              min: 0.000001,
+            },
+          )}
+          {!fx &&
+            field("fee", "Charges · " + record.target, { type: "amount" })}
         </>
       )}
       {needRate &&

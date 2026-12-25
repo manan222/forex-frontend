@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { lov } from "../../../commonFunctions/lists.js";
-import { Field } from "../../../components/Field.jsx";
+import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
-import { toastOnFail } from "../../../components/notify.js";
 import { TabPanel, Tabs, revealInvalid } from "../../../components/Tabs.jsx";
-import { useBusy } from "../../../components/useBusy.js";
 import {
   activeRoles,
   initialUser,
@@ -12,6 +10,7 @@ import {
   userProblem,
   userRecord,
 } from "../userRules.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { LoginTiming } from "./LoginTiming.jsx";
 import { UserRoles } from "./UserRoles.jsx";
 
@@ -19,10 +18,8 @@ import { UserRoles } from "./UserRoles.jsx";
 export function UserForm({ row, data, save, close }) {
   const editing = !!row.Username;
   const [v, set] = useState(() => initialUser(row)),
-    [tab, setTab] = useState("info"),
-    [error, setError] = useState(""),
-    warn = toastOnFail(setError),
-    [busy, run] = useBusy();
+    [tab, setTab] = useState("info");
+  const { error, warn, busy, attempt } = useAttempt();
   const missingRole = error === noRoleMessage; // Shown on the roles tab.
   function change(key, value) {
     // Keep the "assign a role" message until a role is really chosen.
@@ -30,14 +27,7 @@ export function UserForm({ row, data, save, close }) {
     if (!missingRole || key !== "Roles" || activeRoles(next)) warn("");
     set((user) => ({ ...user, [key]: value }));
   }
-  const field = (key, label, props) => (
-    <Field
-      label={label}
-      value={v[key]}
-      onChange={(value) => change(key, value)}
-      {...props}
-    />
-  );
+  const field = fieldsOf(v, change);
   // Use the browser's own validation for the repeated password.
   const confirmBox = useRef();
   useEffect(() => {
@@ -53,13 +43,7 @@ export function UserForm({ row, data, save, close }) {
       if (problem === noRoleMessage) setTab("roles");
       return warn(problem);
     }
-    run(async () => {
-      try {
-        await save(userRecord(v));
-      } catch (err) {
-        warn(err.message);
-      }
-    });
+    attempt(() => save(userRecord(v)));
   }
   return (
     <Modal

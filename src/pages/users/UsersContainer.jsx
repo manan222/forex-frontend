@@ -1,6 +1,7 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
-import { replaceRecord } from "../../app/records.js";
+import { useRecordForm } from "../../app/hooks/useRecordForm.js";
+import { sameText } from "../../commonFunctions/text.js";
 import { setPassword } from "../../services/auth.js";
 import {
   createUser,
@@ -19,8 +20,9 @@ import { linkRoles } from "./userRules.js";
 
 export function UsersContainer() {
   const app = useApp();
-  const { api, title, can, load, modal, show, close } = app;
+  const { api, title, can, modal, close } = app;
   const data = usePageData("Users");
+  const form = useRecordForm("Users");
   const opened = modal?.row;
 
   // Roles to choose from, and the Status list.
@@ -33,31 +35,27 @@ export function UsersContainer() {
     app.patch((current) => ({ Roles: mergeRoles(current.Roles, roles) }));
     return roles;
   }
-  async function create() {
-    const roles = await load(loadChoices, { title: "Add user", wide: true });
-    if (roles) show({ row: {} });
-  }
-  async function edit(user) {
-    const row = await load(
-      async () => {
-        if (!api || !user.id) return user;
-        const [remote, roles] = await Promise.all([
-          getUser(user.id),
-          loadChoices(),
-        ]);
-        const assigned = remote.Roles?.length ? remote.Roles : user.Roles || [];
-        return {
-          ...user,
-          ...remote,
-          id: remote.id || user.id,
-          Username: remote.Username || user.Username,
-          Roles: linkRoles(assigned, roles),
-        };
-      },
-      { title: "Edit user · " + user.Username, wide: true },
-    );
-    if (row) show({ row });
-  }
+  const create = () =>
+    form.open("Add user", async () => {
+      await loadChoices();
+      return {};
+    });
+  const edit = (user) =>
+    form.open("Edit user · " + user.Username, async () => {
+      if (!api || !user.id) return user;
+      const [remote, roles] = await Promise.all([
+        getUser(user.id),
+        loadChoices(),
+      ]);
+      const assigned = remote.Roles?.length ? remote.Roles : user.Roles || [];
+      return {
+        ...user,
+        ...remote,
+        id: remote.id || user.id,
+        Username: remote.Username || user.Username,
+        Roles: linkRoles(assigned, roles),
+      };
+    });
 
   async function saveRemote(user) {
     const payload = { ...user, userId: app.userId };
@@ -68,9 +66,8 @@ export function UsersContainer() {
     const id = createdId(await createUser(payload, data));
     if (id) return id;
     // Some responses carry no id. Read it back from the list.
-    const name = user.Username.toLowerCase();
-    return (await listUsers()).find(
-      (row) => row.Username?.toLowerCase() === name,
+    return (await listUsers()).find((row) =>
+      sameText(row.Username, user.Username),
     )?.id;
   }
   async function save(user) {
@@ -79,9 +76,7 @@ export function UsersContainer() {
     const { Password, ...record } = user;
     if (api) record.id = await saveRemote(user);
     else if (Password) Object.assign(record, setPassword(Password));
-    const Users = replaceRecord(data.Users, opened, record);
-    if (api) app.setList("Users", Users);
-    app.update({ Users }, "User " + user.Username + " saved");
+    form.store(opened, record, "User " + user.Username + " saved");
   }
   return (
     <>

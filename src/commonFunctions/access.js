@@ -7,6 +7,8 @@ import {
   seed,
   registerEntry,
 } from "../staticData/data.js";
+import { othersOf } from "./others.js";
+import { sameText } from "./text.js";
 import { uiFormName } from "../services/mappers.js";
 
 // Demo access rules. A real deployment must repeat every check on the server:
@@ -92,17 +94,10 @@ export function reportLabel(data, user, report, today = dateKey()) {
   return null;
 }
 
-// Validation shared by the role screen and tests. Returns a message or "".
+// Validation of the role form. Returns a message or "".
 export function roleProblem(role, data, original) {
   if (!role.Name?.trim()) return "Enter a role name.";
-  if (
-    data.Roles.some(
-      (r) =>
-        r !== original &&
-        !(original?.id && r.id === original.id) &&
-        r.Name.trim().toLowerCase() === role.Name.trim().toLowerCase(),
-    )
-  )
+  if (othersOf(data.Roles, original).some((r) => sameText(r.Name, role.Name)))
     return "Role name must be unique.";
   if (!applications.includes(role.Application)) return "Select an application.";
   if (role.From && role.Until && role.From > role.Until)

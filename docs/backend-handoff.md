@@ -4,11 +4,141 @@
 
 `src/app/hooks/useWorkspace.js` owns the workspace. Pages reach it through `useApp()`. Its `update` function merges changes, calls `saveWorkspace`, then updates the displayed state. `src/services/workspace.js` loads and saves the demo under `delta-v1` in localStorage. It reconstructs the journal before saving. `src/services/companyFiles.js` stores PDF attachments separately in the `pdf` object store of the `delta-company-files` IndexedDB database.
 
-These operations run on one browser origin. There is no shared database, authenticated session, server API or background payment execution. The data in `src/staticData/data.js` describes the existing record shapes. The sample permissions, ID generation, rates and balances are for demonstrations.
+A server session also reads and writes the Delta Forex API, and the workspace then keeps a copy of what was loaded. A demo session uses only this browser, with no shared database. Payments are never executed in the background. The data in `src/staticData/data.js` describes the existing record shapes. The sample permissions, ID generation, rates and balances are for demonstrations.
 
-## Sign-in and validation
+## Sign-in and session
 
-`src/pages/login/Login.jsx` calls `signIn` in `src/services/auth.js`. Sign-in posts to `POST https://demo1.hateemtech.com/api/Login/SignIn` through the Axios client in `src/services/api.js`. A 200 response stores the returned token in local storage under `delta-api-token` and keeps the signed-in profile with it. Later API calls send `Authorization: Bearer` with that token. A 401 from any other request, or a reply that says the token has expired, clears all local and session storage, shows a session expired message and returns to `/login`. This also removes records kept only in the browser. `src/services/apiErrors.js` holds the messages for 401, 403, 404, 500, CORS, server down and no internet. Sign-out calls `POST /api/Login/SignOut` and clears the stored token. If the API rejects the credentials, the local demo account still works for this browser workspace. Each screen loads only the listing APIs it displays. Catalogs, lookups and GetById reads that a form needs run when that form or modal opens. Users, banks and registered forms then load from `UsersController`, `BankMaster` and `RegisterForm`. Every table uses the shared client pager after the full list is loaded. The default page size is the `PAGE_SIZE` constant of 10. Registered forms load from `GET RegisterForm/GetAll` and the listing shows that response only. The editor then loads `GET Lookup/GetByCode/Status`. `GET RegisterForm/GetById/${id}` is unused on this screen because it returns the same fields as the listing. Add posts `RegisterForm/Create` with the RegisterFormV body. Edit puts `RegisterForm/UpdateById/${id}` with the same fields. Roles load from `GET Roles/GetAll` and the listing shows that response only. Opening a role reads `GET Roles/GetById/${id}`. The editor fills the Forms tab from the `functions` array and the Reports tab from the `reports` array. `GET Roles/GetFunctions/${roleId}` and `GET Roles/GetReports/${roleId}` run only if GetById omitted those collections. The role editor loads `GET RegisterForm/GetAll` so form and report rows can be chosen. Add posts `Roles/Create`. Edit puts `Roles/UpdateById/${id}` with nested functions and reports. Payments load from `GET TTPayments/GetAll`, plus `GET Companies/GetAll` so company names can show on each row. The Payments and Approvals listings show that TT response only. The Dashboard and Transactions listings load FrontDesks and TT payments and show those API rows only. Transfers, expenses, loan receipts and opening balances keep their workspace listings, and the calendars, chart and other catalogs those forms need load when the form opens. Opening or creating a payment or other transaction then loads the banks, companies with currencies and beneficiaries, and payment-mode lookup that form needs. Opening a payment reads `GET TTPayments/GetById/${id}`. Save draft, submit, authorise and cancel post `TTPayments/Create` or put `TTPayments/UpdateById/${id}` with the TTPayments body. Users load from `GET UsersController/GetAll` and the listing shows that response only. The user editor then loads `GET Roles/GetAll` for role assignment and `GET Lookup/GetByCode/Status`. `GET UsersController/GetById/${id}` is unused on this screen because it returns the same header as the listing and still omits `appUserLine`. Banks load from `GET BankMaster/GetAll`. Opening or adding a bank then reads `GET Lookup/GetByCode/Bank type` and `GET Lookup/GetByCode/Status` for the form dropdowns. Opening a bank also reads `GET BankMaster/GetById/${id}`. Add posts `BankMaster/Create`. Edit puts `BankMaster/UpdateById/${id}`. Forex desk tickets load from `GET FrontDesks/GetAll`. Opening a ticket reads `GET FrontDesks/GetById/${id}`. Save draft or post writes `FrontDesks/Create` or `FrontDesks/UpdateById/${id}`. The body follows the `FrontDesks` schema in Swagger: `sDefExRate` is UGX per USD, `fDefExRate` is foreign units per USD (1 for USD), and `sBankID` and `fBankID` both hold the dealer account. Confirm these meanings with the backend. Editing a posted ticket also updates its journal and both lines. A journal holds no ticket number, so the client matches it by type, date, narration and amount when this browser has no link, and refuses the edit when the match is not certain. A ticket reference on the journal would remove that step. Journals load from `GET Journals/GetAll`. Opening or reloading a journal reads `GET Journals/GetById/${id}`, which already includes lines. Posting a voucher or a posted ticket writes `Journals/Create` or `Journals/UpdateById/${id}` and puts `Journals/UpdateLineById/${lineId}` for existing lines. Lists of values load from `GET Lookup/GetAll`. The default selected list, Account type, then reads `GET Lookup/GetById/${id}`. Selecting another list reads that list with `GET Lookup/GetById/${id}`. GetById returns `{header, lines}`. Other screens read only the lists their form uses with `GET Lookup/GetByCode/${code}`. On an API session the Lists of values screen creates any missing dropdown lists with `Lookup/Create`: Account type, Bank type, Payment mode, Status, Country, City and Gender. Existing lists such as `gender` are kept. Dropdowns then read those API values through `lov()`. Saving a list posts `Lookup/Create` or puts `Lookup/UpdateById/${id}` with `LookupV` lines, puts `Lookup/UpdateLineById/${lineId}` when a line changes, and deletes `Lookup/DeleteLineById/${lineId}` when a value is switched off. Companies load from `GET Companies/GetAll`, then `GET Companies/GetCurrencies/${companyId}` and `GET Companies/GetFiles/${companyId}` so the listing can show wallets and PDFs. Opening or creating a company then reads `GET Lookup/GetByCode/Account type` and `GET Lookup/GetByCode/Country` for the form dropdowns. Opening a company also reads `GET Companies/GetById/${id}` and fills currencies and files when those collections are missing. The Beneficiaries listing loads `GET Companies/GetAll` and `GET Companies/GetBeneficiaries/${companyId}`. Opening the page or the Add beneficiary form does not read a single beneficiary. Clicking Edit reads `GET Companies/GetBeneficiaryById/${id}` for that row, then opens the form. Calendars load from `GET Calendar/GetAll`. Opening Edit reads `GET Calendar/GetById/${id}` and `GET Calendar/GetLines/${headerId}`. Add asks only for a description and posts `Calendar/Create`. Swagger requires `fiscalYear`, `startDate` and `endDate`, so the client sends the year after the latest calendar, then shows the code, fiscal year, dates and periods from the answer, or from `GetById` and `GetLines` when the answer lacks them. Save puts `Calendar/UpdateById/${id}` for the description and `Calendar/UpdateLineById/${lineId}` when a period status changes. Chart of accounts loads from `GET ChartOfAccounts/GetAll` and `GET ChartOfAccounts/GetByLevel/1`. Selecting an account reads `GET ChartOfAccounts/GetByLevel/${level}` with the parent segments. Edit reads `GET ChartOfAccounts/GetById/${id}`. Add posts `ChartOfAccounts/Create`. Save puts `ChartOfAccounts/UpdateById/${id}`. Add posts `Companies/Create`. Edit puts `Companies/UpdateById/${id}`. New currency accounts post `Companies/CreateCurrency/${companyId}` and edits put `Companies/UpdateCurrencyById/${id}`. Supporting files post `Companies/CreateFile/${companyId}` or put `Companies/UpdateFileById/${id}`. Beneficiaries post `Companies/CreateBeneficiary/${companyId}` or put `Companies/UpdateBeneficiaryById/${id}`. Add user posts `UsersController/Create` with the AppUser body: identity, password, DateOnly dates, TimeOnly login hours, status and `appUserLine`. Edit user puts `UsersController/UpdateById/${id}` with the same fields. DateOnly and TimeOnly travel as ISO date and time strings. Password is included when the editor sets a new one. `GET UsersController/GetAll` and `GET UsersController/GetById/${id}` currently omit `appUserLine`, so assigned roles stay with the rows already stored for that user. The live UpdateById uniqueness check currently returns 409 `Username already exists.` when the username is unchanged. A successful server sign-in opens the workspace without a second client-side access check. The demo still checks local roles, dates and login hours for the local test account. A user can hold several roles. The client grants the union of their permissions, and the server must do the same.
+`src/pages/login/Login.jsx` calls `signIn` in `src/services/auth.js`, which posts to `Login/SignIn`.
+
+- **Token:** the returned token is kept in local storage under `delta-api-token`, with the signed-in profile beside it. Every later call sends `Authorization: Bearer`.
+- **Roles:** the sign-in answer should list the user's roles with their functions and reports. For a role without functions, the client reads `GET Roles/GetById/${id}`, at sign-in and after a page refresh.
+- **Expiry:** a 401 from any call except sign-in and sign-out, or a reply that says the token has expired, clears all local and session storage, shows a message and opens `/login`. This also removes records kept only in the browser. Signing out in one tab signs out the others.
+- **Sign-out:** posts to `Login/SignOut` and clears the session, even when the server is down.
+- **Demo account:** if sign-in is rejected (400 or 401) or the server cannot answer, the local demo account still works for this browser workspace. Remove it before production.
+- **Errors:** `src/services/apiErrors.js` holds the messages for 401, 403, 404, 500, CORS, server down and no internet.
+
+### Page access
+
+`src/routes/index.js` and `src/App.jsx` decide what an address shows:
+
+| Case | Result |
+| --- | --- |
+| Signed out, any address | Login page |
+| Signed in, address does not exist | Page not found, with a button back to the dashboard |
+| Signed in, no active role grants View on the page | Access denied, and no list is requested for that page |
+| After sign-in | The dashboard, or the first page the roles allow |
+
+A user can hold several roles. The client grants the union of their rights, and the server must do the same. These checks only control the screen: the server must check the role on every request.
+
+The web host must answer unknown addresses with `index.html`. Otherwise refreshing `/banks`, or opening a wrong address, shows the host's own 404 page.
+
+## API client
+
+The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. It is fixed at build time, so rebuild after changing it.
+
+| Location | Contents |
+| --- | --- |
+| `src/services/api.js` | Axios client, token, expiry handling and paging |
+| `src/services/endpoints/` | The API calls, one file per module |
+| `src/services/mappers/` | Translation between API records and screen records, one file per module. `map…` reads an answer, `…Payload` builds a request |
+| `src/services/deltaApi.js`, `src/services/mappers.js` | Export everything in the two folders |
+| `src/app/hooks/pageNeeds.js` | The lists each page loads when it opens |
+
+- **Paging:** `GetAll` is read page by page with `pageNumber` and `pageSize` (10 rows, 100 for the chart of accounts) until `totalPages`. Tables then page, search and sort in the browser.
+- **Forms:** what a form needs, such as details and dropdown lists, is read when it opens. A spinner shows in the dialog meanwhile.
+- **Create answers:** return the new id. When it is missing, the client reads the whole list again to find the record.
+- **Dates:** date-only and time-only values travel as ISO strings.
+
+## Endpoints by module
+
+`Create` is a POST and `UpdateById/${id}` a PUT.
+
+### Users (`UsersController`)
+
+- The listing reads `GetAll`. Opening a user reads `GetById/${id}`, `Roles/GetAll` and `Lookup/GetByCode/Status`.
+- `Create` and `UpdateById/${id}` send identity, dates, login hours, status and `appUserLine`, the assigned roles.
+- `password` is `null` on an update when the user did not type a new one. Keep the old password then.
+
+### Roles (`Roles`)
+
+- The listing reads `GetAll` and shows `totalForms`, `totalReports` and `totalUsers` from that answer.
+- Opening a role reads `GetById/${id}` and `RegisterForm/GetAll`. `GetFunctions/${roleId}` and `GetReports/${roleId}` run only when `GetById` leaves out those lists.
+- `Create` and `UpdateById/${id}` send nested `functions` and `reports`. A removed row is sent with `status: false`.
+- After a save the client counts only active forms and reports until the list is loaded again. The server totals should count the same way.
+
+### Registered forms (`RegisterForm`)
+
+- The listing reads `GetAll`. Opening a form reads only `Lookup/GetByCode/Status`; `GetById` is not used.
+- Saving uses `Create` and `UpdateById/${id}`.
+
+### Banks (`BankMaster`)
+
+- The listing reads `GetAll`. Opening a bank reads `GetById/${id}` and the lookups Bank type and Status.
+- Saving uses `Create` and `UpdateById/${id}`.
+- The bank code is read-only on screen. `BankMaster` has no field for it, so the client builds it from the id: bank 5 is `BNK-005`. If the server returns `bankCode`, that value is shown instead.
+
+### Companies and beneficiaries (`Companies`)
+
+- The Companies listing reads `GetAll`, then `GetCurrencies/${companyId}` and `GetFiles/${companyId}` for each company. Returning those lists in `GetAll` would save two calls per company.
+- Opening a company reads `GetById/${id}` and the lookups Account type and Country.
+- Saving uses `Create` or `UpdateById/${id}`, then `CreateCurrency/${companyId}` for each currency the server does not have yet. A currency that is already saved is fixed on screen and cannot be removed.
+- Supporting files use `CreateFile/${companyId}` and `UpdateFileById/${id}`. Only the name and path are sent. The PDF itself stays in the browser.
+- The Beneficiaries listing reads `GetAll`, then `GetBeneficiaries/${companyId}` for each company. Edit reads `GetBeneficiaryById/${id}`. Saving uses `CreateBeneficiary/${companyId}` and `UpdateBeneficiaryById/${id}`.
+
+### Calendar (`Calendar`)
+
+- The listing reads `GetAll`. Edit reads `GetById/${id}`, and `GetLines/${headerId}` when the answer has no lines.
+- Add asks only for a description. Swagger requires `fiscalYear`, `startDate` and `endDate`, so the client sends the year after the latest calendar. It then shows the code, fiscal year, dates and periods from the answer.
+- Saving an existing calendar uses `UpdateById/${id}`, and `UpdateLineById/${lineId}` for each period whose status changed.
+
+### Chart of accounts (`ChartOfAccounts`)
+
+- The page reads `GetAll` and `GetByLevel/1`. Selecting an account reads `GetByLevel/${level}` with the parent segments.
+- Edit reads `GetById/${id}`. Saving uses `Create` and `UpdateById/${id}`.
+
+### Lists of values (`Lookup`)
+
+- The page reads `GetAll`, then the values of the open list with `GetById/${id}`, which returns `{header, lines}`. Forms read only the lists they use, with `GetByCode/${code}`.
+- When the page opens, it creates any missing starter list: Account type, Bank type, Payment mode, Status, Country, City and Gender.
+- A new list asks for a name and **Used by**, the page it belongs to. That page name is sent in `application`, for example `Companies`. Lists made before this, and the starter lists, hold `Management`.
+- Saving uses `Create` or `UpdateById/${id}`, `UpdateLineById/${lineId}` for a changed value and `DeleteLineById/${lineId}` for one that is switched off.
+
+### Forex desk (`FrontDesks`)
+
+- The listing reads `GetAll`. Add and edit open in a dialog, and edit reads `GetById/${id}`.
+- Saving uses `Create` and `UpdateById/${id}`. The client sends `sDefExRate` as UGX per USD, `fDefExRate` as foreign units per USD (1 for USD), and the dealer account in both `sBankID` and `fBankID`.
+- Editing a posted ticket also updates its journal and both lines. A journal holds no ticket number, so without a link in this browser the client matches it by type, date, narration and amount. It refuses the edit when the match is not certain.
+- Cancelling a posted ticket does not change its server journal.
+
+### TT payments (`TTPayments`)
+
+- Payments and Approvals read `GetAll`, plus the companies so their names can be shown. Opening a payment reads `GetById/${id}`.
+- Save draft, submit, authorise and cancel all use `Create` or `UpdateById/${id}` with the new `status`.
+
+### Journals (`Journals`)
+
+- Reports read `GetAll`. `GetById/${id}` returns one journal with its lines.
+- Posting a voucher or a transaction uses `Create` or `UpdateById/${id}`, and `UpdateLineById/${lineId}` for lines that already exist.
+- A transaction and its journal are separate calls. If the journal call fails, the transaction stays saved and the user sees a warning.
+
+### Without an endpoint
+
+Transfers, expenses, loan receipts and opening balances are kept in this browser. Transfers, expenses and loan receipts still write their journal to the server when posted.
+
+Opening or adding any transaction reads the banks, the calendars with their periods and the chart of accounts. TT payments and transfers also read the companies, and TT payments the Payment mode lookup.
+
+## To confirm with the backend
+
+1. The meaning of `sDefExRate`, `fDefExRate`, `sBankID` and `fBankID` on `FrontDesks`, as described above.
+2. That nothing else relies on `application` in `Lookup`, which now holds the Used by page.
+3. Whether `totalForms` and `totalReports` count switched-off rows.
+4. Whether `BankMaster` will return its own `bankCode`.
+5. A ticket reference on the journal, so a posted ticket can be edited without matching.
+6. Whether `UsersController/GetById` returns `appUserLine`. In earlier checks it was missing, so assigned roles could not be read back.
+7. Whether `UsersController/UpdateById` accepts an unchanged username. In earlier checks it returned 409 `Username already exists.`
+8. An `Access-Control-Max-Age` header. Without it the browser repeats its `OPTIONS` check before calls when the app and API are on different addresses.
+
+## Local rules
 
 ### Roles, users and the form register
 
@@ -20,11 +150,13 @@ Expenses and Loan receipts are separate Workspace screens, each with its own reg
 
 ### Lists of values
 
-`src/commonFunctions/lists.js` and the Lists of values screen (Management) hold dropdown options as rows of list, code, description (value), order and status. Codes are unique within a list, use up to 10 letters, numbers, - or _, and are suggested from the description when left blank. Seeded countries use ISO codes and cities use airport-style codes. Account type, Bank type, Payment mode, Status (users, banks and the form register) and Country (company accounts) read from it through `lov()`. On an API session those lists, plus City and Gender, come from Lookup. City and Gender are seeded but not used by a form yet. Their seeded values are marked `system`, because posting and display rules read them (for example, payment mode Credit debits the client, and bank type Bank is used for interbank transfers). Users can reorder them but cannot rename or switch them off. A switched-off value stays on existing records and remains selectable when such a record is edited. New lists can be created for future dropdowns. A list does nothing until a form reads it.
+`src/commonFunctions/lists.js` and the Lists of values screen (Management) hold dropdown options as rows of list, code, description (value), order and status. Codes are unique within a list, use up to 10 letters, numbers, - or _, and are suggested from the description when left blank. Seeded countries use ISO codes and cities use airport-style codes. Account type, Bank type, Payment mode, Status (users, banks and the form register) and Country (company accounts) read from it through `lov()`. On an API session those lists, plus City and Gender, come from Lookup. City and Gender are seeded but not used by a form yet. Their seeded values are marked `system`, because posting and display rules read them (for example, payment mode Credit debits the client, and bank type Bank is used for interbank transfers). Users can reorder them but cannot rename or switch them off. A switched-off value stays on existing records and remains selectable when such a record is edited. New lists can be created for future dropdowns, with the page they are used by. That page is only a label: a list does nothing until a form reads it. In a demo session it is kept in `listUses` in the workspace.
 
-### Chart of accounts
+### Chart of accounts codes
 
 `src/commonFunctions/chart.js` holds the five-level codes: 1 / 1-10 / 1-10-01 / 1-10-01-01 / 1-10-01-01-0001. Level 1 is fixed to Equity, Liabilities, Assets, Revenue and Expenses. Level 2 codes step by ten, levels 3 and 4 by one with two digits, and level 5 by one with four digits. Only active level 5 accounts take postings. Codes are generated and never edited. `upgradeChart` recodes workspaces saved with the older 1 / 11 / 111 format and rewrites the account references in postings, vouchers and opening balances. On an API session the chart listing comes from ChartOfAccounts, and Create sends the next local segments for the server to store.
+
+### Form validation
 
 `src/components/validation.js` turns native constraints (`required`, `min`, `type="email"`) into inline messages and marks required labels with an asterisk. It only helps the person filling in the form. The server must repeat every check before it saves, posts or approves anything.
 

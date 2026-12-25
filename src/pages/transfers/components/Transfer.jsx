@@ -12,8 +12,6 @@ import {
 } from "../../../commonFunctions/transfer.js";
 import { Field } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
-import { toastOnFail } from "../../../components/notify.js";
-import { useBusy } from "../../../components/useBusy.js";
 import {
   blankLine,
   focusNext,
@@ -22,6 +20,7 @@ import {
   patchLine,
   pickerChoices,
 } from "../voucher.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { BankPostings } from "./BankPostings.jsx";
 import { TransferHeader } from "./TransferHeader.jsx";
 import { TransferLine } from "./TransferLine.jsx";
@@ -45,9 +44,7 @@ export function Transfer({
 }) {
   const bank = record.type === "Bank transfer";
   const posted = !!record.id && record.status !== "Draft";
-  const [saveError, setSaveError] = useState(""),
-    warn = toastOnFail(setSaveError),
-    [busy, run] = useBusy();
+  const { error: saveError, warn, busy, attempt } = useAttempt();
   const [v, set] = useState(() => {
     const initial = record.id
       ? record
@@ -129,13 +126,7 @@ export function Transfer({
       : choices;
 
   const save = (transfer) =>
-    run(async () => {
-      try {
-        await commit({ ...transfer, id: record.id, actor });
-      } catch (err) {
-        warn(err.message);
-      }
-    });
+    attempt(() => commit({ ...transfer, id: record.id, actor }));
   function submit(e) {
     e.preventDefault();
     if (posted || message) return;

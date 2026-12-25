@@ -1,12 +1,11 @@
 import React, { useState } from "react";
 import { Plus } from "lucide-react";
-import { listUse, suggestCode, valuesOf } from "../../../commonFunctions/lists.js";
+import { suggestCode, valuesOf } from "../../../commonFunctions/lists.js";
 import { TableBusy } from "../../../components/Loaders.jsx";
-import { toastOnFail } from "../../../components/notify.js";
 import { Pager, usePages } from "../../../components/Pager.jsx";
 import { EmptyRow } from "../../../components/Status.jsx";
-import { useBusy } from "../../../components/useBusy.js";
-import { blankValue, valueRecord } from "../valueRules.js";
+import { useAttempt } from "../../../components/useAttempt.js";
+import { NOT_USED, blankValue, listUse, valueRecord } from "../valueRules.js";
 import { ValueEditor } from "./ValueEditor.jsx";
 import { ValueRow } from "./ValueRow.jsx";
 
@@ -14,13 +13,9 @@ import { ValueRow } from "./ValueRow.jsx";
 // another list starts without an open editor.
 export function ListValues({ data, list, isNew, busy, can, onSave }) {
   const values = valuesOf(data, list);
-  const [edit, setEdit] = useState(
-      isNew && !values.length ? blankValue : null,
-    ),
-    [original, setOriginal] = useState(undefined), // Row in the open editor.
-    [problem, setProblem] = useState(""),
-    warn = toastOnFail(setProblem),
-    [saving, run] = useBusy();
+  const [edit, setEdit] = useState(isNew && !values.length ? blankValue : null),
+    [original, setOriginal] = useState(undefined); // Row in the open editor.
+  const { error: problem, warn, busy: saving, attempt } = useAttempt();
   const { rows, start, pager, last } = usePages(values);
   const all = data["Lists of values"] || [];
   const canEdit = can("Edit");
@@ -30,14 +25,6 @@ export function ListValues({ data, list, isNew, busy, can, onSave }) {
     setOriginal(row);
     warn("");
   }
-  const attempt = (task) =>
-    run(async () => {
-      try {
-        await task();
-      } catch (err) {
-        warn(err.message);
-      }
-    });
   const save = () =>
     attempt(async () => {
       const record = valueRecord(data, list, edit, original);
@@ -76,14 +63,14 @@ export function ListValues({ data, list, isNew, busy, can, onSave }) {
       onCancel={() => openEditor(null)}
     />
   );
-  const use = listUse(list);
+  const use = listUse(data, list);
   return (
     <section className="level">
       <header>
         <div>
           <h2>{list} Values</h2>
           <small>
-            {use === "Not used yet" ? "Not connected to a form yet" : use}
+            {use === NOT_USED ? "Not connected to a form yet" : use}
           </small>
         </div>
         {can("Create") && (
@@ -98,7 +85,7 @@ export function ListValues({ data, list, isNew, busy, can, onSave }) {
           </button>
         )}
       </header>
-      <div className="scroll">
+      <div className="scroll list-scroll">
         <table className="grid coa-grid">
           <thead>
             <tr>
@@ -131,11 +118,7 @@ export function ListValues({ data, list, isNew, busy, can, onSave }) {
                     />
                   ),
                 )}
-                {!values.length && !edit && (
-                  <EmptyRow columns={5}>
-                    No values yet. Add the first value for this list.
-                  </EmptyRow>
-                )}
+                {!values.length && !edit && <EmptyRow columns={5} />}
               </>
             )}
           </tbody>

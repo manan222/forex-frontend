@@ -1,3 +1,5 @@
+import { othersOf } from "../../commonFunctions/others.js";
+import { sameText } from "../../commonFunctions/text.js";
 import { dateKey } from "../../staticData/data.js";
 import { withoutMarks } from "../../components/editableRows.js";
 
@@ -27,17 +29,13 @@ export const initialUser = (row) =>
         Roles: [],
       };
 
-const lower = (text) => String(text || "").trim().toLowerCase();
-
 // Returns a message, or "" when the user can be saved. `row` is the user being
 // edited, which must not clash with itself.
 export function userProblem(user, row, users) {
-  const taken = users.some(
+  const taken = othersOf(users, row).some(
     (other) =>
-      other !== row &&
-      !(row.id && other.id === row.id) &&
-      !(row.Username && lower(other.Username) === lower(row.Username)) &&
-      lower(other.Username) === lower(user.Username),
+      !(row.Username && sameText(other.Username, row.Username)) &&
+      sameText(other.Username, user.Username),
   );
   if (taken) return "Username must be unique.";
   if (user.Until && user.From > user.Until)

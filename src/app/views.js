@@ -19,4 +19,6 @@ export const VIEW = {
   registeredForms: 16,
   listsOfValues: 17,
   loanReceipts: 18,
+  // Not a module: the address matches no page.
+  notFound: -1,
 };

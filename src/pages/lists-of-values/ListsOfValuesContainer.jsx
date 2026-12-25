@@ -2,12 +2,13 @@ import React, { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { useApp } from "../../app/AppContext.js";
 import { listNames, markLookupRows } from "../../commonFunctions/lists.js";
+import { sameText } from "../../commonFunctions/text.js";
 import { saveLookupList } from "../../services/deltaApi.js";
 import { notifyError } from "../../components/notify.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { ListNames } from "./components/ListNames.jsx";
 import { ListValues } from "./components/ListValues.jsx";
-import { exportLists, sameName } from "./valueRules.js";
+import { exportLists } from "./valueRules.js";
 
 const form = "Lists of values";
 
@@ -23,7 +24,7 @@ export function ListsOfValuesContainer() {
   const saved = listNames(data);
   // A new demo list has no rows, so it is not saved until its first value is.
   const names =
-    created && !saved.some((name) => sameName(name, created))
+    created && !saved.some((name) => sameText(name, created))
       ? [...saved, created]
       : saved;
   const list = names.includes(picked) ? picked : names[0];
@@ -42,16 +43,21 @@ export function ListsOfValuesContainer() {
     };
   }, [api, loading, list]);
 
-  // `rows` holds the values of every list. Only `name` has changed.
-  async function save(rows, message, name) {
-    const isList = (row) => sameName(row.List, name);
-    let changes = { [form]: markLookupRows(rows) };
+  // `rows` holds the values of every list. Only `name` has changed. `usedBy` is
+  // the page chosen for a new list.
+  async function save(rows, message, name, usedBy) {
+    const isList = (row) => sameText(row.List, name);
+    let changes = {
+      [form]: markLookupRows(rows),
+      ...(usedBy ? { listUses: { ...data.listUses, [name]: usedBy } } : {}),
+    };
     if (api) {
       const result = await saveLookupList(
         name,
         rows.filter(isList),
         data,
         app.userId,
+        usedBy,
       );
       changes = {
         [form]: markLookupRows([
@@ -60,14 +66,14 @@ export function ListsOfValuesContainer() {
         ]),
         Lookups: [
           result.header,
-          ...(data.Lookups || []).filter((row) => !sameName(row.code, name)),
+          ...(data.Lookups || []).filter((row) => !sameText(row.code, name)),
         ],
       };
     }
     app.update(changes, message, true);
   }
-  async function create(name) {
-    await save(data[form] || [], name + " list created", name);
+  async function create(name, usedBy) {
+    await save(data[form] || [], name + " list created", name, usedBy);
     setCreated(name);
     setPicked(name);
   }

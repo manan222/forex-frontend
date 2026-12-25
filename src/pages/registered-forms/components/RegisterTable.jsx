@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { ArrowDown, ArrowUp, Download, Pencil } from "lucide-react";
+import { Download, Pencil } from "lucide-react";
 import { csv } from "../../../documents/csv.js";
 import { TableBusy } from "../../../components/Loaders.jsx";
 import { Pager, usePages } from "../../../components/Pager.jsx";
+import { SortButton } from "../../../components/SortButton.jsx";
 import { EmptyRow, status } from "../../../components/Status.jsx";
 import { columns, promptOf, registerRows } from "../registerFilters.js";
 import { RegisterFilters } from "./RegisterFilters.jsx";
@@ -78,7 +79,7 @@ export function RegisterTable({ list, exportable, busy, onEdit }) {
           )}
         </div>
       </header>
-      <div className="scroll">
+      <div className="scroll list-scroll">
         <table className="grid register-grid">
           <thead>
             <tr>
@@ -86,18 +87,11 @@ export function RegisterTable({ list, exportable, busy, onEdit }) {
               {columns.map(([key, label]) => (
                 <th key={key}>
                   {key === "Prompt" ? (
-                    <button
-                      type="button"
-                      className="sort"
-                      data-tooltip={descending ? "Sort ascending" : "Sort descending"}
-                      aria-label={
-                        "Sort by prompt " +
-                        (descending ? "ascending" : "descending")
-                      }
-                      onClick={() => setDescending(!descending)}
-                    >
-                      Prompt {descending ? <ArrowDown /> : <ArrowUp />}
-                    </button>
+                    <SortButton
+                      label="Prompt"
+                      descending={descending}
+                      onChange={setDescending}
+                    />
                   ) : (
                     label
                   )}
@@ -121,11 +115,7 @@ export function RegisterTable({ list, exportable, busy, onEdit }) {
                 />
               ))
             )}
-            {!busy && !rows.length && (
-              <EmptyRow columns={columns.length + 1}>
-                No forms or reports match the filters.
-              </EmptyRow>
-            )}
+            {!busy && !rows.length && <EmptyRow columns={columns.length + 1} />}
           </tbody>
         </table>
       </div>

@@ -1,3 +1,5 @@
+import { othersOf } from "../../commonFunctions/others.js";
+import { sameText } from "../../commonFunctions/text.js";
 import { dateKey } from "../../staticData/data.js";
 import {
   openingProblem,
@@ -25,27 +27,24 @@ export const editableBank = (row) => ({
   usdRate: openingRate(row),
 });
 
-const unique = ["Bank code", "Account number", "GL code", "Name"];
-const required = [
-  ...unique,
-  "Short name",
-  "Account title",
-  "Operating unit",
-];
+// Next code in the demo workspace. In a server session mapBank makes it.
+export function nextBankCode(banks) {
+  const numbers = banks.map(
+    (bank) => Number(/(\d+)$/.exec(bank["Bank code"] || "")?.[1]) || 0,
+  );
+  return "BNK-" + String(Math.max(0, ...numbers) + 1).padStart(3, "0");
+}
+
+const unique = ["Account number", "GL code", "Name"];
+const required = [...unique, "Short name", "Account title", "Operating unit"];
 const text = (value) => String(value ?? "").trim();
 
 // Returns a message, or "" when the bank can be saved. `row` is the bank being
 // edited, which must not clash with itself.
 export function bankProblem(bank, row, banks) {
-  const others = banks.filter(
-    (other) => other !== row && !(row.id && other.id === row.id),
-  );
+  const others = othersOf(banks, row);
   const taken = unique.find((key) =>
-    others.some(
-      (other) =>
-        text(bank[key]) &&
-        text(other[key]).toLowerCase() === text(bank[key]).toLowerCase(),
-    ),
+    others.some((other) => text(bank[key]) && sameText(other[key], bank[key])),
   );
   if (taken) return taken + " must be unique";
   return (

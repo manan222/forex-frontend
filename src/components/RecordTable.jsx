@@ -26,7 +26,7 @@ export function RecordTable({ rows, columns, noun, action, busy }) {
         />
         {busy ? "Loading…" : list.length + " records"}
       </header>
-      <div className="scroll">
+      <div className="scroll list-scroll">
         <table>
           <thead>
             <tr>

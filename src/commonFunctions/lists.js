@@ -1,3 +1,5 @@
+import { sameText } from "./text.js";
+
 // Lists of values: the options shown in dropdowns. System values are read by
 // posting rules, so they can be reordered but not renamed or switched off.
 export const systemValues = {
@@ -21,7 +23,7 @@ export const starterValues = {
   City: ["Lahore", "Islamabad", "Karachi"],
   Gender: ["Male", "Female"],
 };
-// Where each list is used, shown on the Lists of values screen.
+// Where each built-in list is used, shown on the Lists of values screen.
 export const listUses = {
   "Account type": "Company accounts",
   "Bank type": "Banks",
@@ -67,19 +69,10 @@ export const lookupSeeds = [
   })),
 ];
 
-export const listUse = (name) =>
-  listUses[name] ||
-  listUses[
-    Object.keys(listUses).find(
-      (key) => key.toLowerCase() === String(name || "").toLowerCase(),
-    )
-  ] ||
-  "Not used yet";
-
 export function markLookupRows(rows = []) {
   return rows.map((row) => {
-    const list = Object.keys(systemValues).find(
-      (name) => name.toLowerCase() === String(row.List || "").toLowerCase(),
+    const list = Object.keys(systemValues).find((name) =>
+      sameText(name, row.List),
     );
     return list && systemValues[list].includes(row.Value)
       ? { ...row, system: true }
@@ -90,7 +83,9 @@ export function markLookupRows(rows = []) {
 export const lookupRows = (code, values) =>
   values.map((Value, i) => ({
     List: code,
-    Code: seedCodes[code]?.[Value] || suggestCode({ "Lists of values": [] }, code, Value),
+    Code:
+      seedCodes[code]?.[Value] ||
+      suggestCode({ "Lists of values": [] }, code, Value),
     Value,
     Order: i + 1,
     Status: "Active",
@@ -142,9 +137,6 @@ export function upgradeLists(data) {
   return data;
 }
 
-const sameList = (a, b) =>
-  String(a || "").toLowerCase() === String(b || "").toLowerCase();
-
 const preferredLists = [
   ...Object.keys(systemValues),
   ...Object.keys(starterValues),
@@ -155,7 +147,9 @@ export const listNames = (data) => {
     ...new Set(
       Array.isArray(data.Lookups)
         ? [
-            ...(data.Lookups || []).map((x) => x.code || x.List).filter(Boolean),
+            ...(data.Lookups || [])
+              .map((x) => x.code || x.List)
+              .filter(Boolean),
             ...(data["Lists of values"] || []).map((x) => x.List),
           ]
         : [
@@ -166,9 +160,7 @@ export const listNames = (data) => {
   ];
   return names.sort((a, b) => {
     const rank = (name) => {
-      const index = preferredLists.findIndex(
-        (item) => item.toLowerCase() === String(name || "").toLowerCase(),
-      );
+      const index = preferredLists.findIndex((item) => sameText(item, name));
       return index === -1 ? preferredLists.length : index;
     };
     return rank(a) - rank(b) || String(a).localeCompare(String(b));
@@ -177,7 +169,7 @@ export const listNames = (data) => {
 
 export const valuesOf = (data, list) =>
   (data["Lists of values"] || [])
-    .filter((x) => sameList(x.List, list))
+    .filter((x) => sameText(x.List, list))
     .sort((a, b) => a.Order - b.Order);
 
 // Active options for a dropdown. A record's current value stays selectable
@@ -202,15 +194,11 @@ export function valueProblem(data, list, value, original) {
   if (!/^[A-Za-z0-9_-]{1,10}$/.test(code))
     return "Use up to 10 letters, numbers, - or _ for the code.";
   if (
-    valuesOf(data, list).some(
-      (x) => x !== original && x.Code?.toLowerCase() === code.toLowerCase(),
-    )
+    valuesOf(data, list).some((x) => x !== original && sameText(x.Code, code))
   )
     return "Code " + code.toUpperCase() + " is already used in " + list + ".";
   if (
-    valuesOf(data, list).some(
-      (x) => x !== original && x.Value.toLowerCase() === name.toLowerCase(),
-    )
+    valuesOf(data, list).some((x) => x !== original && sameText(x.Value, name))
   )
     return name + " is already in " + list + ".";
   if (original?.system && original.Value !== name)

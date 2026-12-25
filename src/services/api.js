@@ -10,7 +10,8 @@ import {
 
 export { ApiError };
 
-// Shared Axios client for the Delta Forex API.
+// Shared Axios client for the Delta Forex API. The address comes from
+// VITE_API_BASE_URL in .env. This one is used only when that is not set.
 const API_BASE = "https://api.deltafxbureau.com/api/";
 
 export function apiBase() {
@@ -241,3 +242,13 @@ export function unwrap(payload) {
   if (payload.data && !Array.isArray(payload.data)) return payload.data;
   return payload;
 }
+
+// The same calls, returning the record itself when the answer wraps it in
+// `data`.
+export const getRecord = async (path, query) =>
+  unwrap(await apiGet(path, query));
+export const postRecord = async (path, body, query) =>
+  unwrap(await apiPost(path, body, query));
+export const putRecord = async (path, body, query) =>
+  unwrap(await apiPut(path, body, query));
+export const deleteRecord = async (path) => unwrap(await apiDelete(path));

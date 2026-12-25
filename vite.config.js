@@ -8,6 +8,10 @@ function apiProxy(target) {
       secure: true,
       cookieDomainRewrite: "",
       configure(proxy) {
+        // Without this Vite answers 500, which reads as an error in the API.
+        proxy.on("error", (err, req, res) => {
+          if (res?.writeHead && !res.headersSent) res.writeHead(502).end();
+        });
         proxy.on("proxyRes", (proxyRes) => {
           const cookies = proxyRes.headers["set-cookie"];
           if (!cookies) return;
@@ -25,7 +29,7 @@ function apiProxy(target) {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const api = env.VITE_API_BASE_URL || "https://demo1.hateemtech.com/api/";
+  const api = env.VITE_API_BASE_URL || "https://api.deltafxbureau.com/api/";
   const target = new URL(api).origin;
   const proxy = apiProxy(target);
   return {

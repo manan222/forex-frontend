@@ -1,6 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
-import { replaceRecord } from "../../app/records.js";
+import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import {
   buildPeriods,
   nextFiscalYear,
@@ -17,15 +17,13 @@ export function CalendarContainer() {
   const app = useApp();
   const { api, title, can, modal, show, close } = app;
   const rows = usePageData("Calendars").Calendars || [];
+  const form = useRecordForm("Calendars");
 
-  async function edit(calendar) {
-    // The list has no period lines. Read them with the calendar.
-    const row = await app.load(
-      () => (api && calendar.id ? getCalendar(calendar.id) : calendar),
-      { title: "Edit calendar", wide: true },
+  // The list has no period lines. Read them with the calendar.
+  const edit = (calendar) =>
+    form.open("Edit calendar", async () =>
+      api && calendar.id ? getCalendar(calendar.id) : calendar,
     );
-    if (row) show({ row });
-  }
   // Demo workspace: assign the values the server would return.
   const saveLocal = (calendar) =>
     calendar.id
@@ -47,16 +45,17 @@ export function CalendarContainer() {
     const saved = api
       ? await saveCalendar(record, app.userId)
       : saveLocal(record);
-    const Calendars = replaceRecord(rows, modal.row, saved);
-    if (api) app.setList("Calendars", Calendars);
-    app.update(
-      (current) => ({
-        Calendars,
-        // Posting forms read the open or closed state of a month from here.
-        Calendar: { ...current.Calendar, ...periodMap(Calendars) },
-      }),
+    form.store(
+      modal.row,
+      saved,
       adding ? "Calendar saved" : "Calendar updated",
-      adding, // Keep the form open on the new calendar.
+      {
+        keepOpen: adding, // Shows the values assigned to the new calendar.
+        // Posting forms read the open or closed state of a month from here.
+        also: (all, current) => ({
+          Calendar: { ...current.Calendar, ...periodMap(all) },
+        }),
+      },
     );
     return saved;
   }

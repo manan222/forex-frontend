@@ -1,25 +1,22 @@
 import React, { useState } from "react";
 import { accountLabel, codes, fmt } from "../../../staticData/data.js";
 import { Letterhead } from "../../../documents/Letterhead.jsx";
-import { Field } from "../../../components/Field.jsx";
+import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
-import { toastOnFail } from "../../../components/notify.js";
-import { useBusy } from "../../../components/useBusy.js";
 import {
   newVoucher,
   voucherAccounts,
   voucherProblem,
   voucherUsd,
 } from "../voucher.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 
 const clientPrefix = "Client · ";
 
 // One debit and one credit of the same amount.
 export function VoucherForm({ data, post, close }) {
-  const [v, set] = useState(newVoucher),
-    [error, setError] = useState(""),
-    warn = toastOnFail(setError),
-    [busy, run] = useBusy();
+  const [v, set] = useState(newVoucher);
+  const { error, warn, busy, attempt } = useAttempt();
   const accounts = voucherAccounts(data, v.currency);
   const accountOptions = {
     options: accounts,
@@ -35,25 +32,12 @@ export function VoucherForm({ data, post, close }) {
       // Another currency needs its own rate. It is never filled in silently.
       ...(key === "currency" ? { rate: value === "USD" ? 1 : "" } : {}),
     });
-  const field = (key, label, props) => (
-    <Field
-      label={label}
-      value={v[key]}
-      onChange={(value) => change(key, value)}
-      {...props}
-    />
-  );
+  const field = fieldsOf(v, change);
   function submit(e) {
     e.preventDefault();
     const problem = voucherProblem(v, data, accounts);
     if (problem) return warn(problem);
-    run(async () => {
-      try {
-        await post(v);
-      } catch (err) {
-        warn(err.message);
-      }
-    });
+    attempt(() => post(v));
   }
   const usd = voucherUsd(v);
   return (

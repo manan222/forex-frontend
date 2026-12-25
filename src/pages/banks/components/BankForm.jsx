@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { codes } from "../../../staticData/data.js";
 import { lov } from "../../../commonFunctions/lists.js";
-import { Field } from "../../../components/Field.jsx";
+import { fieldsOf } from "../../../components/Field.jsx";
 import { RecordForm } from "../../../components/RecordForm.jsx";
 import { changeOpening } from "../../opening-balances/openingRate.js";
 import { bankProblem, editableBank, newBank } from "../bankRules.js";
@@ -9,14 +9,7 @@ import { bankProblem, editableBank, newBank } from "../bankRules.js";
 export function BankForm({ row, data, save, close }) {
   const adding = !row.Name;
   const [v, set] = useState(() => (adding ? newBank() : editableBank(row)));
-  const field = (key, props = {}) => (
-    <Field
-      label={key}
-      value={v[key]}
-      onChange={(value) => set(changeOpening(v, key, value))}
-      {...props}
-    />
-  );
+  const field = fieldsOf(v, (key, value) => set(changeOpening(v, key, value)));
   return (
     <RecordForm
       wide
@@ -26,26 +19,33 @@ export function BankForm({ row, data, save, close }) {
       save={() => save(v)}
       close={close}
     >
-      {field("Bank code")}
+      {field("Bank code", "Bank code", {
+        readOnly: true,
+        optional: true,
+        placeholder: "Assigned on save",
+      })}
       {/* Ledger accounts are named after the bank, so its name is fixed. */}
-      {field("Name", { label: "Bank account name", disabled: !adding })}
+      {field("Name", "Bank account name", { disabled: !adding })}
       {field("Short name")}
-      {field("Currency", { options: codes })}
+      {field("Currency", "Currency", { options: codes })}
       {field("Account title")}
       {field("Account number")}
       {field("GL code")}
-      {field("Bank type", { options: lov(data, "Bank type", row["Bank type"]) })}
-      {field("Use", { options: ["TT", "Desk", "Transfer"] })}
-      {field("Opening date", { type: "date" })}
-      {field("Opening balance", { type: "amount" })}
-      {field("usdRate", {
-        label: (v.Currency || "Units") + " per USD",
+      {field("Bank type", "Bank type", {
+        options: lov(data, "Bank type", row["Bank type"]),
+      })}
+      {field("Use", "Use", { options: ["TT", "Desk", "Transfer"] })}
+      {field("Opening date", "Opening date", { type: "date" })}
+      {field("Opening balance", "Opening balance", { type: "amount" })}
+      {field("usdRate", (v.Currency || "Units") + " per USD", {
         type: "number",
         readOnly: v.Currency === "USD",
       })}
-      {field("Display on reports", { options: ["Yes", "No"] })}
+      {field("Display on reports", "Display on reports", {
+        options: ["Yes", "No"],
+      })}
       {field("Operating unit")}
-      {field("Status", { options: lov(data, "Status", row.Status) })}
+      {field("Status", "Status", { options: lov(data, "Status", row.Status) })}
     </RecordForm>
   );
 }

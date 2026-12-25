@@ -1,48 +1,52 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
-import { replaceRecord } from "../../app/records.js";
+import { useRecordForm } from "../../app/hooks/useRecordForm.js";
+import { roleNames } from "../../commonFunctions/access.js";
 import { getRole, listForms, saveRole } from "../../services/deltaApi.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { RoleForm } from "./components/RoleForm.jsx";
 import { RoleList } from "./components/RoleList.jsx";
-import { withRemoved } from "./roleRules.js";
+import { withRemoved, withTotals } from "./roleRules.js";
 
 export function RolesContainer() {
   const app = useApp();
-  const { api, title, can, load, modal, show, close } = app;
+  const { api, title, can, modal, close } = app;
   const data = usePageData("Roles");
+  const form = useRecordForm("Roles");
   const opened = modal?.row;
+  const roles = api
+    ? data.Roles
+    : data.Roles.map((role) =>
+        withTotals(
+          role,
+          data.Users.filter((user) => roleNames(user).includes(role.Name))
+            .length,
+        ),
+      );
 
   // The form offers the registered forms and reports.
   async function loadForms() {
     if (api) app.patch({ "Registered forms": await listForms() });
   }
-  async function create() {
-    const ready = await load(
-      async () => {
-        await loadForms();
-        return true;
-      },
-      { title: "Add role", wide: true },
-    );
-    if (ready) show({ row: {} });
-  }
-  async function open(role) {
-    const row = await load(
-      async () => {
-        if (!api || !role.id) return role;
-        const [remote] = await Promise.all([getRole(role.id), loadForms()]);
-        return { ...remote, id: remote.id || role.id, locked: role.locked };
-      },
-      { title: "Role · " + role.Name, wide: true },
-    );
-    if (row) show({ row });
-  }
+  const create = () =>
+    form.open("Add role", async () => {
+      await loadForms();
+      return {};
+    });
+  const open = (role) =>
+    form.open("Role · " + role.Name, async () => {
+      if (!api || !role.id) return role;
+      const [remote] = await Promise.all([getRole(role.id), loadForms()]);
+      return { ...remote, id: remote.id || role.id, locked: role.locked };
+    });
   async function save(role) {
     const record = { ...role, id: opened.id || role.id };
-    const saved = api
-      ? await saveRole(
+    let saved = record;
+    if (api) {
+      const listed = data.Roles.find((row) => row.id === record.id);
+      saved = withTotals(
+        await saveRole(
           {
             ...record,
             Forms: withRemoved(role.Forms, opened.Forms, "Form"),
@@ -50,11 +54,12 @@ export function RolesContainer() {
           },
           data,
           app.userId,
-        )
-      : record;
-    const Roles = replaceRecord(data.Roles, opened, saved);
-    if (api) app.setList("Roles", Roles);
-    app.update({ Roles }, "Role " + role.Name + " saved");
+        ),
+        // Saving a role does not change who holds it. A new one has no users.
+        (record.id && listed?.totalUsers) || 0,
+      );
+    }
+    form.store(opened, saved, "Role " + role.Name + " saved");
   }
   return (
     <>
@@ -64,12 +69,11 @@ export function RolesContainer() {
         )}
       </PageHeading>
       <RoleList
-        roles={data.Roles}
-        // The server list of users has no roles, so it cannot be counted.
-        users={api ? [] : data.Users}
+        roles={roles}
         busy={app.loading}
         canEdit={can("Roles", "Edit")}
-        onOpen={open}
+        // Saving finds a demo role by the stored row itself, not by this copy.
+        onOpen={(role) => open(data.Roles[roles.indexOf(role)])}
       />
       {opened && (
         <RoleForm

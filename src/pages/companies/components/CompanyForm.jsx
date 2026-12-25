@@ -1,11 +1,14 @@
 import React, { useState } from "react";
 import { lov } from "../../../commonFunctions/lists.js";
-import { Field } from "../../../components/Field.jsx";
+import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
-import { toastOnFail } from "../../../components/notify.js";
-import { useBusy } from "../../../components/useBusy.js";
-import { accountType, companyProblem, initialCompany } from "../companyRules.js";
+import {
+  accountType,
+  companyProblem,
+  initialCompany,
+} from "../companyRules.js";
 import { removePdf, storePdf } from "../supportingFile.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { CurrencyPicker } from "./CurrencyPicker.jsx";
 import { SupportingFile } from "./SupportingFile.jsx";
 
@@ -21,43 +24,27 @@ const trimmed = (record) =>
 export function CompanyForm({ row = {}, data, save, close }) {
   const editing = !!(row.id || row.companyId || row.Name);
   const [v, set] = useState(() => initialCompany(row, data.Companies)),
-    [file, setFile] = useState(null),
-    [error, setError] = useState(""),
-    warn = toastOnFail(setError),
-    [busy, run] = useBusy();
+    [file, setFile] = useState(null);
+  const { error, warn, busy, attempt } = useAttempt();
   function change(key, value) {
     set({ ...v, [key]: value });
     warn("");
   }
   const cancel = () => !busy && close();
-  const field = (key, label, props) => (
-    <Field
-      label={label}
-      value={v[key]}
-      onChange={(value) => change(key, value)}
-      {...props}
-    />
-  );
+  const field = fieldsOf(v, change);
   function submit(e) {
     e.preventDefault();
     const company = trimmed(v);
     const problem = companyProblem(company);
     if (problem) return warn(problem);
-    run(async () => {
-      let stored = null;
+    attempt(async () => {
+      const stored = file && (await storePdf(file));
+      if (stored) company.attachment = stored;
       try {
-        if (file) {
-          stored = await storePdf(file);
-          company.attachment = stored;
-        }
         await save({ ...row, ...company });
       } catch (err) {
         if (stored) removePdf(stored.id); // Not saved, so nothing refers to it.
-        warn(
-          err.message ||
-            "Unable to save locally. Check browser storage and try again.",
-        );
-        return;
+        throw err;
       }
       if (row.attachment?.id && row.attachment.id !== company.attachment?.id)
         removePdf(row.attachment.id);
@@ -99,7 +86,10 @@ export function CompanyForm({ row = {}, data, save, close }) {
           {field("Country", "Country", {
             options: lov(data, "Country", row.Country),
           })}
-          {field("Email", "Email (optional)", { type: "email", optional: true })}
+          {field("Email", "Email (optional)", {
+            type: "email",
+            optional: true,
+          })}
           {field("Credit limit", "Credit limit · USD (optional)", {
             type: "amount",
             optional: true,

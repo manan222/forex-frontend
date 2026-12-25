@@ -77,3 +77,17 @@ export const Field = React.forwardRef(function Field(
     </label>
   );
 });
+
+// Shorthand for a form: `const field = fieldsOf(values, change)`, then
+// field("Name", "Bank name", props) is the control for values.Name.
+export const fieldsOf = (values, change) =>
+  function field(key, label = key, props = {}) {
+    return (
+      <Field
+        label={label}
+        value={values[key]}
+        onChange={(value) => change(key, value)}
+        {...props}
+      />
+    );
+  };

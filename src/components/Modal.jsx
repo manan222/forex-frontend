@@ -1,21 +1,20 @@
-import React, { useEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { animateClose, replacesDialog } from "./motion.js";
 import { raiseToastLayer } from "./ToastHost.jsx";
-
-// When one dialog replaces another, e.g. the spinner by its form, only the
-// content fades in. Animating the backdrop again would flash the page.
-let closedAt = -Infinity;
 
 export function Modal({ title, close, children, wide }) {
   let ref = useRef();
-  useEffect(() => {
+  // A layout effect, so its cleanup runs before React removes the dialog.
+  useLayoutEffect(() => {
     let el = ref.current;
-    if (performance.now() - closedAt < 100) el.dataset.swap = "";
+    // Only the content fades in then: a new backdrop would flash the page.
+    if (replacesDialog()) el.dataset.swap = "";
     el.showModal();
     raiseToastLayer();
     return () => {
+      animateClose(el);
       el.close();
-      closedAt = performance.now();
     };
   }, []);
   return (

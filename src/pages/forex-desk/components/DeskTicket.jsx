@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import { kinds, rates } from "../../../staticData/data.js";
 import { Field } from "../../../components/Field.jsx";
-import { toastOnFail } from "../../../components/notify.js";
-import { useBusy } from "../../../components/useBusy.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { initialTicket, sideText, ticketProblem } from "../deskRules.js";
 import { deskQuote } from "../quote.js";
 import { AmountCurrency } from "./AmountCurrency.jsx";
@@ -15,10 +14,8 @@ import { DeskQuote } from "./DeskQuote.jsx";
 // edited, or an empty object for a new one.
 export function DeskTicket({ record, data, banks, save, canPost }) {
   const [v, set] = useState(() => initialTicket(record)),
-    [local, setLocal] = useState(false), // The amount is typed in shillings.
-    [error, setError] = useState(""),
-    fail = toastOnFail(setError),
-    [busy, run] = useBusy();
+    [local, setLocal] = useState(false); // The amount is typed in shillings.
+  const { error, warn, busy, attempt } = useAttempt();
   const { sell, currency, amount, rate, usdRate, date, note } = v;
   // Until the user picks an account, use the one held in this currency.
   // Undefined when there is no dealer account: the form shows but cannot save.
@@ -55,35 +52,37 @@ export function DeskTicket({ record, data, banks, save, canPost }) {
   function submit(e) {
     e.preventDefault();
     const status = e.nativeEvent.submitter?.value;
-    if (!account || !quote.ready || !status || (status === "Posted" && !canPost)) return;
+    if (
+      !account ||
+      !quote.ready ||
+      !status ||
+      (status === "Posted" && !canPost)
+    )
+      return;
     const problem = ticketProblem(date, record, account, data);
-    if (problem) return fail(problem);
-    run(async () => {
-      try {
-        await save({
-          ...record,
-          type: kinds[sell ? 1 : 0],
-          bank: account.Name,
-          currency,
-          date,
-          amount: quote.units,
-          usdRate: quote.base.ugxRate,
-          rate: Number(rate),
-          fee: 0,
-          target: "UGX",
-          note: note.trim() || side.toUpperCase(),
-          status,
-        });
-      } catch (err) {
-        fail(err.message);
-      }
-    });
+    if (problem) return warn(problem);
+    attempt(() =>
+      save({
+        ...record,
+        type: kinds[sell ? 1 : 0],
+        bank: account.Name,
+        currency,
+        date,
+        amount: quote.units,
+        usdRate: quote.base.ugxRate,
+        rate: Number(rate),
+        fee: 0,
+        target: "UGX",
+        note: note.trim() || side.toUpperCase(),
+        status,
+      }),
+    );
   }
   return (
     <>
       <DeskFunds data={data} bank={account?.Name} currency={currency} />
       <section className="ticket">
-        <form onSubmit={submit} onChange={() => fail("")}>
+        <form onSubmit={submit} onChange={() => warn("")}>
           <div className="switch" role="group" aria-label="Transaction type">
             {[false, true].map((selling) => (
               <button

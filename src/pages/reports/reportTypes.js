@@ -74,6 +74,11 @@ const paths = { [REPORT.receivables]: "/receivables", [REPORT.tt]: "/tt" };
 export const reportPath = (book, report) =>
   books[book].path + (paths[report] || "");
 
+// Every address of the Reports page.
+export const reportPaths = books.flatMap((book) =>
+  ["", ...Object.values(paths)].map((path) => book.path + path),
+);
+
 export function bookFromPath(path) {
   if (path.includes("/ageing")) return 2;
   return path.includes("/example") ? 1 : 0;

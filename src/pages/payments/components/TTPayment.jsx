@@ -5,10 +5,10 @@ import {
   price as priceOf,
 } from "../../../commonFunctions/tt.js";
 import { countries } from "../../../services/banks.js";
-import { Field } from "../../../components/Field.jsx";
+import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
-import { notifySuccess, toastOnFail } from "../../../components/notify.js";
-import { useBusy } from "../../../components/useBusy.js";
+import { notifySuccess } from "../../../components/notify.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { BeneficiaryForm } from "../../beneficiaries/components/BeneficiaryForm.jsx";
 import { prepareSubmission } from "../submission.js";
 import {
@@ -45,10 +45,8 @@ export function TTPayment({
     // The user types what is sent. `r.amount` keeps what is received.
     [sendAmount, setSendAmount] = useState(() => initialSendAmount(record)),
     [review, setReview] = useState(null),
-    [adding, setAdding] = useState(false),
-    [error, setError] = useState(""),
-    [busy, run] = useBusy();
-  const warn = toastOnFail(setError);
+    [adding, setAdding] = useState(false);
+  const { error, warn, busy, attempt } = useAttempt();
 
   const waiting = r.status === "Pending" || r.status === "Funding",
     approved = r.status === "Approved";
@@ -108,24 +106,7 @@ export function TTPayment({
       amount: receiveAmount(sendAmount, shown, r.currency),
     });
   }
-  const field = (key, label, props = {}) => (
-    <Field
-      label={label}
-      value={r[key]}
-      onChange={(value) => change(key, value)}
-      {...props}
-    />
-  );
-
-  // Run one save and show its error in the form.
-  const attempt = (task, fallback) =>
-    run(async () => {
-      try {
-        await task();
-      } catch (err) {
-        warn(fallback || err.message);
-      }
-    });
+  const field = fieldsOf(r, change);
 
   // Check the entry and return the instruction to save. Throws the reason.
   function buildInstruction(status) {

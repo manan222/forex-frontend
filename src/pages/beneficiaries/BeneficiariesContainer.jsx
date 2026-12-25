@@ -1,5 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { replaceRecord } from "../../app/records.js";
 import {
   getCompanyBeneficiary,
@@ -23,29 +24,25 @@ export function BeneficiariesContainer() {
   const app = useApp();
   const { api, title, can, modal, show, close } = app;
   const data = usePageData("Companies");
+  const form = useRecordForm("Beneficiaries");
   const opened = modal?.row;
   const editing = !!(opened?.id || opened?.Name);
 
-  async function edit(beneficiary) {
-    const row = await app.load(
-      async () => {
-        if (!api || !beneficiary.id) return beneficiary;
-        const remote = await getCompanyBeneficiary(
-          beneficiary.id,
-          beneficiary.Company,
-        );
-        return {
-          ...beneficiary,
-          ...remote,
-          id: remote.id || beneficiary.id,
-          Company: beneficiary.Company || remote.Company,
-          companyId: remote.companyId || beneficiary.companyId,
-        };
-      },
-      { title: "Edit beneficiary", wide: true },
-    );
-    if (row) show({ row });
-  }
+  const edit = (beneficiary) =>
+    form.open("Edit beneficiary", async () => {
+      if (!api || !beneficiary.id) return beneficiary;
+      const remote = await getCompanyBeneficiary(
+        beneficiary.id,
+        beneficiary.Company,
+      );
+      return {
+        ...beneficiary,
+        ...remote,
+        id: remote.id || beneficiary.id,
+        Company: beneficiary.Company || remote.Company,
+        companyId: remote.companyId || beneficiary.companyId,
+      };
+    });
   async function save(values) {
     if (!editing) return app.addBeneficiary(values);
     const id = opened.id || values.id;

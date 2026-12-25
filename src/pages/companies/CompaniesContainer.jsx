@@ -1,5 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { getCompany } from "../../services/deltaApi.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { PageHeading } from "../../components/PageHeading.jsx";
@@ -31,38 +32,29 @@ function mergeDetails(listed, remote) {
 }
 
 export function CompaniesContainer() {
-  const { api, title, can, loading, load, catalogs, modal, show } = useApp();
+  const { api, title, can, loading, catalogs, modal } = useApp();
+  const form = useRecordForm("Companies");
   const data = usePageData("Companies");
   const lookups = () => catalogs.lookups(["Account type", "Country"]);
 
-  async function create() {
-    const ready = await load(
-      async () => {
-        await lookups();
-        return true;
-      },
-      { title: "Create company account", wide: true },
-    );
-    if (ready) show({ row: {} });
-  }
-  async function edit(company) {
-    const row = await load(
-      async () => {
-        if (!api || !company.id) return company;
-        const [remote] = await Promise.all([
-          getCompany(company.id, {
-            currencies: true,
-            files: true,
-            beneficiaries: false,
-          }),
-          lookups(),
-        ]);
-        return mergeDetails(company, remote);
-      },
-      { title: "Edit Company Account", wide: true },
-    );
-    if (row) show({ row });
-  }
+  const create = () =>
+    form.open("Create company account", async () => {
+      await lookups();
+      return {};
+    });
+  const edit = (company) =>
+    form.open("Edit Company Account", async () => {
+      if (!api || !company.id) return company;
+      const [remote] = await Promise.all([
+        getCompany(company.id, {
+          currencies: true,
+          files: true,
+          beneficiaries: false,
+        }),
+        lookups(),
+      ]);
+      return mergeDetails(company, remote);
+    });
   return (
     <>
       <PageHeading title={title}>

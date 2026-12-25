@@ -3,6 +3,7 @@ import { FileDown } from "lucide-react";
 import { fmt } from "../../../staticData/data.js";
 import { amount, bands } from "../../../commonFunctions/ageing.js";
 import { Pager, usePages } from "../../../components/Pager.jsx";
+import { EmptyRow } from "../../../components/Status.jsx";
 import { ALL_BANDS, bandTotal } from "./receivables.js";
 
 // Render it with a key made of the filters, so a new search starts on page 1.
@@ -43,7 +44,7 @@ export function ReceivablesTable({ rows, band, busy, onOpen, onDownload }) {
   );
   return (
     <>
-      <div className="scroll">
+      <div className="scroll list-scroll">
         <table>
           <thead>
             <tr>
@@ -61,6 +62,11 @@ export function ReceivablesTable({ rows, band, busy, onOpen, onDownload }) {
           {/* One page on screen, every row in print. */}
           <tbody className="screen-rows">{page.map(accountRow)}</tbody>
           <tbody className="print-rows">{rows.map(accountRow)}</tbody>
+          {!rows.length && (
+            <tbody>
+              <EmptyRow columns={bands.length + 4} />
+            </tbody>
+          )}
           {!!rows.length && (
             <tfoot>
               <tr>
@@ -78,7 +84,6 @@ export function ReceivablesTable({ rows, band, busy, onOpen, onDownload }) {
           )}
         </table>
       </div>
-      {!rows.length && <p>No open debit accounts match these filters.</p>}
       <Pager {...pager} label="receivable accounts" />
     </>
   );

@@ -1,6 +1,6 @@
 import { dateKey, rights } from "../../staticData/data.js";
 import { available } from "../../commonFunctions/access.js";
-import { newRow } from "../../components/editableRows.js";
+import { isActive, newRow } from "../../components/editableRows.js";
 
 export const initialRole = (row) =>
   row.Name
@@ -23,6 +23,15 @@ export const newForm = (Form = "") =>
   newRow({ Form, Rights: ["View"], Status: "Active" });
 export const newReport = (Report = "") =>
   newRow({ Report, Display: "", Status: "Active" });
+
+// Add the numbers of the listing to a role whose rows are known: a demo role,
+// or one just saved. Listed server roles arrive with these numbers.
+export const withTotals = (role, totalUsers) => ({
+  ...role,
+  totalForms: (role.Forms || []).filter(isActive).length,
+  totalReports: (role.Reports || []).filter(isActive).length,
+  totalUsers,
+});
 
 // Registered names that no row of the role uses yet. `key` is Form or Report.
 export function unusedNames(data, role, key) {

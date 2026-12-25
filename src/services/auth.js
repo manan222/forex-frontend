@@ -9,7 +9,7 @@ import {
   storeToken,
 } from "./api.js";
 import { getRole, signInRequest, signOutRequest } from "./deltaApi.js";
-import { sessionUser, usableFunctions } from "./mappers.js";
+import { asList, sessionUser, usableFunctions } from "./mappers.js";
 
 // Demo sign-in against the users stored in this browser. Each user keeps a
 // salted SHA-256 hash, never the password itself. This is only a demo gate:
@@ -209,12 +209,6 @@ function named(raw) {
   return !!(raw && (raw.userName || raw.username || raw.email || raw.Username));
 }
 
-function asList(value) {
-  if (Array.isArray(value)) return value;
-  if (value && Array.isArray(value.$values)) return value.$values;
-  return null;
-}
-
 function roleRows(raw) {
   if (!raw || typeof raw !== "object") return null;
   const list =
@@ -350,9 +344,7 @@ export async function signIn(data, login, password) {
 }
 
 export function currentSession() {
-  return (
-    localStorage.getItem(KEY) || sessionStorage.getItem(KEY) || ""
-  );
+  return localStorage.getItem(KEY) || sessionStorage.getItem(KEY) || "";
 }
 
 export async function signOut() {

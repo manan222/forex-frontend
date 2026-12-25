@@ -23,8 +23,8 @@ export function Pager({
   sizes = pageSizes,
 }) {
   const pages = Math.max(1, Math.ceil(total / size));
-  if (!total) return null;
-  const first = (page - 1) * size + 1,
+  // Shown for an empty list as well, so its table keeps the same height.
+  const first = total ? (page - 1) * size + 1 : 0,
     last = Math.min(total, page * size);
   return (
     <div role="navigation" className="pager" aria-label={"Pages of " + label}>

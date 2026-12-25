@@ -3,12 +3,12 @@ import { Download, Printer } from "lucide-react";
 import { dateKey, day } from "../../../staticData/data.js";
 import { csv } from "../../../documents/csv.js";
 import { DocumentTotals } from "../../../documents/Letterhead.jsx";
-import { notifySuccess, toastOnFail } from "../../../components/notify.js";
+import { notifySuccess } from "../../../components/notify.js";
 import { Pager, usePages } from "../../../components/Pager.jsx";
-import { useBusy } from "../../../components/useBusy.js";
 import { buildReport, sourceLines } from "../buildReport.js";
 import { money } from "../reportFormat.js";
 import { REPORT } from "../reportTypes.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { BackToReports } from "./BackToReports.jsx";
 import { ReportFilters, hasPeriod } from "./ReportFilters.jsx";
 import { ReportTable } from "./ReportTable.jsx";
@@ -41,10 +41,8 @@ export function ReportPage({
   busy,
   back,
 }) {
-  const [filters, setFilters] = useState(noFilters),
-    [error, setError] = useState(""),
-    warn = toastOnFail(setError),
-    [preparing, run] = useBusy();
+  const [filters, setFilters] = useState(noFilters);
+  const { error, warn, busy: preparing, attempt } = useAttempt();
   const trial = name === REPORT.trial;
   const source = sourceLines(name, lines, journals);
   const report = buildReport(name, { data, source, filters });
@@ -56,24 +54,20 @@ export function ReportPage({
   const exportCsv = () =>
     csv(title, [header, ...rows, ...(footer.length ? [footer] : [])]);
   const downloadPdf = () =>
-    run(async () => {
+    attempt(async () => {
       warn("");
-      try {
-        const { downloadTrial } =
-          await import("../../../documents/documentPDF.js");
-        await downloadTrial({
-          period,
-          source: bookName,
-          header,
-          rows,
-          footer,
-          difference,
-        });
-        notifySuccess("Trial balance downloaded");
-      } catch {
-        warn("Could not prepare the trial balance. Please try again.");
-      }
-    });
+      const { downloadTrial } =
+        await import("../../../documents/documentPDF.js");
+      await downloadTrial({
+        period,
+        source: bookName,
+        header,
+        rows,
+        footer,
+        difference,
+      });
+      notifySuccess("Trial balance downloaded");
+    }, "Could not prepare the trial balance. Please try again.");
   return (
     <>
       <BackToReports onClick={back} />
@@ -86,11 +80,7 @@ export function ReportPage({
         </div>
         {canPrint && (
           <div className="flex">
-            <button
-              className="outline"
-              disabled={invalid}
-              onClick={exportCsv}
-            >
+            <button className="outline" disabled={invalid} onClick={exportCsv}>
               <Download />
               CSV
             </button>
@@ -155,7 +145,6 @@ export function ReportPage({
               trial={trial}
               busy={busy}
             />
-            {!busy && !rows.length && <p>No matching entries.</p>}
             <Pager {...pager} label="report rows" />
           </>
         )}

@@ -6,6 +6,7 @@ import { pendingTT } from "../../../commonFunctions/tt.js";
 import { csv } from "../../../documents/csv.js";
 import { Pager, usePages } from "../../../components/Pager.jsx";
 import { TableBusy } from "../../../components/Loaders.jsx";
+import { EmptyRow } from "../../../components/Status.jsx";
 import { types } from "../transactionConfig.js";
 import { StatusFilter } from "./StatusFilter.jsx";
 import { TransactionRow } from "./TransactionRow.jsx";
@@ -115,7 +116,7 @@ export function TransactionList({
           }}
         />
       )}
-      <div className="scroll">
+      <div className={"scroll list-scroll" + (home ? " short" : "")}>
         <table>
           <thead>
             <tr>
@@ -138,10 +139,10 @@ export function TransactionList({
                 />
               ))
             )}
+            {!busy && !filtered.length && <EmptyRow columns={columns.length} />}
           </tbody>
         </table>
       </div>
-      {!busy && !filtered.length && <p>No matching transactions</p>}
       {!home && <Pager {...pager} label="transactions" />}
     </section>
   );

@@ -1,6 +1,7 @@
 import React from "react";
 import { Letterhead } from "../../../documents/Letterhead.jsx";
 import { TableBusy } from "../../../components/Loaders.jsx";
+import { EmptyRow } from "../../../components/Status.jsx";
 
 const numeric =
   /^(Debit|Credit|Value|Amount|Movement|Foreign|Outstanding|Avg|Units|Balance)/;
@@ -28,7 +29,7 @@ export function ReportTable({
     </tr>
   );
   return (
-    <div className="scroll">
+    <div className="scroll list-scroll">
       <table>
         <thead>
           <tr className="print-only">
@@ -57,6 +58,11 @@ export function ReportTable({
           )}
         </tbody>
         <tbody className="print-rows">{rows.map(tableRow)}</tbody>
+        {!busy && !rows.length && (
+          <tbody>
+            <EmptyRow columns={header.length} />
+          </tbody>
+        )}
         {footer.length > 0 && (
           <tfoot>
             <tr>

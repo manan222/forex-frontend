@@ -3,8 +3,7 @@ import { Printer } from "lucide-react";
 import { fmt, kinds } from "../../../staticData/data.js";
 import { Letterhead } from "../../../documents/Letterhead.jsx";
 import { Modal } from "../../../components/Modal.jsx";
-import { toastOnFail } from "../../../components/notify.js";
-import { useBusy } from "../../../components/useBusy.js";
+import { useAttempt } from "../../../components/useAttempt.js";
 import { moduleFor } from "../transactionConfig.js";
 import { initialTrade, tradeProblem, tradeShape } from "../tradeRules.js";
 import { TradeDetails } from "./TradeDetails.jsx";
@@ -13,10 +12,8 @@ import { TradeFields } from "./TradeFields.jsx";
 // Form and record view for desk trades, expenses, loan receipts and older
 // one-rate transfers.
 export function Trade({ data, record, commit, can, close }) {
-  const [r, setRecord] = useState(() => initialTrade(record)),
-    [error, setError] = useState(""),
-    [busy, run] = useBusy();
-  const fail = toastOnFail(setError);
+  const [r, setRecord] = useState(() => initialTrade(record));
+  const { error, warn, busy, attempt } = useAttempt();
   const kind = kinds.indexOf(r.type);
   const shape = tradeShape(r, kind);
   const { fx, exchange, needRate, baseCents } = shape;
@@ -29,21 +26,15 @@ export function Trade({ data, record, commit, can, close }) {
 
   function save(status) {
     if (edit && !allowed(r.id ? "Edit" : "Create"))
-      return fail("Insufficient permissions");
+      return warn("Insufficient permissions");
     const period = data.Calendar[r.date.slice(0, 7)];
     if (period && period !== "Open")
-      return fail("This accounting period is not open.");
+      return warn("This accounting period is not open.");
     if (edit && status !== "Cancelled") {
       const problem = tradeProblem(r, shape, beneficiary);
-      if (problem) return fail(problem);
+      if (problem) return warn(problem);
     }
-    return run(async () => {
-      try {
-        await commit({ ...r, status });
-      } catch (err) {
-        fail(err.message);
-      }
-    });
+    return attempt(() => commit({ ...r, status }));
   }
   return (
     <Modal title={r.type + (r.id ? " · " + r.id : "")} close={close}>
