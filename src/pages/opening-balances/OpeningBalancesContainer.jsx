@@ -24,7 +24,7 @@ import {
 const form = "Opening balances";
 // `blank` is the new record: a Company field makes it a company balance.
 const tabs = [
-  { id: "cash", label: "Cash & Bank", blank: {} },
+  { id: "bank", label: "Bank", blank: {} },
   { id: "companies", label: "Companies", blank: { Company: "" } },
 ];
 
@@ -34,7 +34,7 @@ export function OpeningBalancesContainer() {
   const { api, title, can, catalogs, loading, modal, close, update } = app;
   const data = usePageData("Companies", form);
   const recordForm = useRecordForm(form);
-  const [tab, setTab] = useState("cash"),
+  const [tab, setTab] = useState("bank"),
     [choices, setChoices] = useState([]); // Accounts or companies to pick.
   const rows = data[form] || [];
   const current = tabs.find(({ id }) => id === tab);
@@ -104,7 +104,7 @@ export function OpeningBalancesContainer() {
         />
         {can(form, "Create") && (
           <AddButton onClick={() => edit({ ...current.blank })}>
-            {"Create " + (tab === "cash" ? "Cash & Bank" : "Company")}
+            {"Create " + (tab === "bank" ? "Bank" : "Company")}
           </AddButton>
         )}
       </div>

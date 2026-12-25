@@ -14,7 +14,7 @@ const rateText = (rate) =>
     ? Number(rate).toLocaleString("en-US", { maximumFractionDigits: 10 })
     : "—";
 
-// Opening balances of one tab: of companies, or of cash and bank accounts.
+// Opening balances of one tab: of companies, or of bank accounts.
 export function OpeningBalanceList({ rows, companies, data, busy, onEdit }) {
   const accountName = (row) => {
     const account = chartOf(data).find(({ Code }) => Code === row.Account);
@@ -36,7 +36,7 @@ export function OpeningBalanceList({ rows, companies, data, busy, onEdit }) {
         },
         column("Currency"),
       ]}
-      noun={companies ? "company balances" : "cash and bank balances"}
+      noun={companies ? "company balances" : "bank balances"}
       actionLabel="Action"
       busy={busy}
       action={(row) =>

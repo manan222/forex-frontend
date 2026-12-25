@@ -49,7 +49,7 @@ export function mapOpeningBalance(raw = {}, data = {}, type) {
   };
 }
 
-// An account from GetBank, for the Cash & Bank dropdown. A row without an
+// An account from GetBank, for the Bank dropdown. A row without an
 // account id is no use: a plain `id` there could be the bank's.
 export const mapOpeningAccount = (raw, data) => {
   const accountId = numberOf(raw, "accountId", "glAccountId");

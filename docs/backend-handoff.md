@@ -130,7 +130,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Opening balances (`GlOpenBalance`)
 
-- Cash & Bank reads `GetAll?glType=Bank` and Companies reads `GetAll?glType=Company`, 25 rows per request until the last page. The Companies page and Reports read the same lists for their balances.
+- Bank reads `GetAll?glType=Bank` and Companies reads `GetAll?glType=Company`, 25 rows per request until the last page. The Companies page and Reports read the same lists for their balances.
 - Edit reads `GetById/${id}`. Values missing there are kept from the listing.
 - The form's account dropdown reads `GetBank` and its company dropdown `GetCompanies`. When an answer has no usable rows, the chart of accounts and `Companies/GetAll` are offered instead. A `GetBank` row needs an `accountId`, and a `GetCompanies` row a `customerId` or `companyId`.
 - Names in the tables come from `ChartOfAccounts/GetAll` and `Companies/GetAll`, matched by `accountId` and `customerId`, else from the answer itself.
