@@ -7,6 +7,7 @@ import {
   networkError,
   responseError,
 } from "./apiErrors.js";
+import { setOnline } from "./connection.js";
 
 export { ApiError };
 
@@ -127,6 +128,7 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
+    setOnline(true);
     if (!isAuthCall(response.config?.url) && isExpiredBody(response.data)) {
       expireSession(response.config);
       throw new ApiError(messages.sessionExpired, 401, response.data);
@@ -135,6 +137,7 @@ api.interceptors.response.use(
   },
   async (error) => {
     if (!error.response) throw await networkError(error, apiBase());
+    setOnline(true); // An error status is an answer too.
     const { status, data } = error.response;
     const authCall = isAuthCall(error.config?.url);
     // A redirect to a login page and an "expired" body both mean 401.

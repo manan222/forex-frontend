@@ -90,6 +90,7 @@ export function BanksContainer() {
         <div className="bank-history">
           <h2>Interbank transfers</h2>
           <TransactionList
+            local
             view={VIEW.transfers}
             rows={app.rows.filter((row) => row.type === "Bank transfer")}
             open={app.open}

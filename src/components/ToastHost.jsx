@@ -4,9 +4,14 @@ import { Slide, ToastContainer } from "react-toastify";
 // Native modal dialogs sit in the top layer. Re-open the toast popover after
 // them so notifications stay visible without closing the modal.
 export function raiseToastLayer() {
+  if (!HTMLElement.prototype.showPopover) return;
+  const offline = document.querySelector(".offline-bar:popover-open");
+  if (offline) {
+    offline.hidePopover();
+    offline.showPopover();
+  }
   const root = document.querySelector(".Toastify");
   if (!root) return;
-  if (!root.showPopover) return;
   if (!root.hasAttribute("popover")) root.setAttribute("popover", "manual");
   try {
     if (root.matches(":popover-open")) root.hidePopover();

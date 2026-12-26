@@ -1,4 +1,5 @@
 import { toast } from "react-toastify";
+import { messages } from "../services/apiErrors.js";
 import { raiseToastLayer } from "./ToastHost.jsx";
 
 const options = {
@@ -24,7 +25,8 @@ export function notifySuccess(message) {
 
 export function notifyError(message) {
   const text = textOf(message);
-  if (text) show("error", text);
+  // OfflineBar already says so, for as long as it lasts.
+  if (text && text !== messages.offline) show("error", text);
 }
 
 export function notifyInfo(message) {

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { TableBusy } from "./Loaders.jsx";
 import { Pager, usePages } from "./Pager.jsx";
 import { EmptyRow } from "./Status.jsx";
+import { useListed } from "./useListed.js";
 
 // Searchable, paged table used by the setup pages.
 // columns: [{ label, render(row) }]. action(row) fills the last cell, and
@@ -15,7 +16,7 @@ export function RecordTable({
   busy,
 }) {
   const [query, setQuery] = useState("");
-  const list = rows.filter((row) =>
+  const list = useListed(rows).filter((row) =>
     JSON.stringify(row).toLowerCase().includes(query.toLowerCase()),
   );
   const { rows: page, pager, reset } = usePages(list);

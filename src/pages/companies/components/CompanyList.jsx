@@ -4,6 +4,7 @@ import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { unitBalances } from "../../../commonFunctions/ledger.js";
 import { CardSkeleton } from "../../../components/Loaders.jsx";
 import { NO_RECORDS } from "../../../components/Status.jsx";
+import { useListed } from "../../../components/useListed.js";
 import { CompanyCard } from "./CompanyCard.jsx";
 
 const profileText = (company) =>
@@ -45,7 +46,7 @@ export function CompanyList({ data, busy, onEdit }) {
     [currency, setCurrency] = useState("");
   const balances = useMemo(() => unitBalances(data, dateKey()), [data]);
   const list = findCompanies(
-    data.Companies,
+    useListed(data.Companies),
     query.trim().toLowerCase(),
     currency,
   );

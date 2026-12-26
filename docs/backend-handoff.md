@@ -15,7 +15,7 @@ A server session also reads and writes the Delta Forex API, and the workspace th
 - **Expiry:** a 401 from any call except sign-in and sign-out, or a reply that says the token has expired, clears all local and session storage, shows a message and opens `/login`. This also removes records kept only in the browser. Signing out in one tab signs out the others.
 - **Sign-out:** posts to `Login/SignOut` and clears the session, even when the server is down.
 - **Demo account:** if sign-in is rejected (400 or 401) or the server cannot answer, the local demo account still works for this browser workspace. Remove it before production.
-- **Errors:** `src/services/apiErrors.js` holds the messages for 401, 403, 404, 500, CORS, server down and no internet.
+- **Errors:** `src/services/apiErrors.js` holds the messages for 401, 403, 404, 409, 413, 429, 5xx, CORS, timeouts, server down and no internet. When a request gets no answer, `src/services/connection.js` asks two public addresses (Google and Cloudflare) whether there is internet at all, so a lost connection is not reported as a server fault. `src/components/OfflineBar.jsx` then stays on screen and checks every 5 seconds until the connection is back. Meanwhile listings of server records are empty (`src/components/useListed.js`), and lists that could not be read load again afterwards. A Content-Security-Policy must allow them in `connect-src`.
 
 ### Page access
 

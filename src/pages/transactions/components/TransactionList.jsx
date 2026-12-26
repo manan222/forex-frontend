@@ -7,6 +7,7 @@ import { csv } from "../../../documents/csv.js";
 import { Pager, usePages } from "../../../components/Pager.jsx";
 import { TableBusy } from "../../../components/Loaders.jsx";
 import { EmptyRow } from "../../../components/Status.jsx";
+import { useListed } from "../../../components/useListed.js";
 import { types } from "../transactionConfig.js";
 import { StatusFilter } from "./StatusFilter.jsx";
 import { TransactionRow } from "./TransactionRow.jsx";
@@ -27,7 +28,8 @@ const exported = [
 // Transactions of the types a page lists, with search, status filter, export
 // and paging. The dashboard shows only the six most recent.
 // `editable(row)` marks the rows that open in an edit form. A page can bring its
-// own table with `headings`, `Row` and `fields`, the exported values.
+// own table with `headings`, `Row` and `fields`, the exported values. `local`
+// marks rows kept only in this browser, which also show without internet.
 export function TransactionList({
   rows,
   view,
@@ -36,6 +38,7 @@ export function TransactionList({
   go,
   exportable,
   busy,
+  local = false,
   headings = columns,
   Row = TransactionRow,
   fields = exported,
@@ -50,7 +53,8 @@ export function TransactionList({
     approvals && filter === "Pending"
       ? pendingTT(row)
       : !filter || row.status === filter;
-  const filtered = rows.filter(
+  const listed = useListed(rows);
+  const filtered = (local ? rows : listed).filter(
     (row) =>
       types[view].includes(kinds.indexOf(row.type)) &&
       matchesStatus(row) &&

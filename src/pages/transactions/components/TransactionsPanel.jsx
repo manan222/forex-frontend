@@ -15,6 +15,7 @@ export function TransactionsPanel({ local = false }) {
       go={go}
       exportable={can(modules[view], "Print")}
       busy={!local && loading}
+      local={local}
     />
   );
 }

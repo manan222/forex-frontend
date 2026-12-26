@@ -769,6 +769,38 @@ section header input {
 section header select {
   width: auto;
 }
+.offline-bar {
+  position: fixed;
+  inset: 8px auto auto 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: white;
+  font-size: 13px;
+  font-weight: 520;
+  z-index: 5;
+  pointer-events: none;
+}
+.offline-bar.back {
+  background: var(--green);
+}
+.offline-bar svg {
+  width: 15px;
+  height: 15px;
+}
+@media print {
+  .offline-bar {
+    display: none;
+  }
+}
 .Toastify__toast-container {
   --toastify-font-family: "Inter Variable", sans-serif;
   --toastify-color-light: #fff;

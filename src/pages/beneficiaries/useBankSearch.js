@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { bankMatches, lookupBank } from "../../services/banks.js";
+import { hasInternet } from "../../services/connection.js";
 
 const PAGE = 5;
 const LOOKUP_DELAY = 350; // Wait for a pause in typing before asking the server.
@@ -19,13 +20,17 @@ function directory() {
     })
     .catch(() => {
       loading = null;
+      hasInternet(); // Shows the offline bar when that is the reason.
       return null;
     }));
 }
 
 // Search the local directory, then ask for live branch details of the five
 // banks on screen only. `results` rows are { live }, { missing } or pending.
-export function useBankSearch({ country: initialCountry, query: initialQuery }) {
+export function useBankSearch({
+  country: initialCountry,
+  query: initialQuery,
+}) {
   const [country, setCountry] = useState(initialCountry),
     [query, setQuery] = useState(initialQuery),
     [banks, setBanks] = useState([]),
@@ -55,10 +60,10 @@ export function useBankSearch({ country: initialCountry, query: initialQuery }) 
     setResults(shown);
     setBusy(true);
     const timer = setTimeout(async () => {
-      await Promise.all(
+      const found = await Promise.all(
         shown.map(async (bank) => {
           const details = await lookupBank(bank);
-          if (!live) return;
+          if (!live) return details;
           setResults((rows) =>
             rows.map((row) =>
               row.SWIFT === bank.SWIFT
@@ -66,9 +71,12 @@ export function useBankSearch({ country: initialCountry, query: initialQuery }) 
                 : row,
             ),
           );
+          return details;
         }),
       );
-      if (live) setBusy(false);
+      if (!live) return;
+      setBusy(false);
+      if (found.length && !found.some(Boolean)) hasInternet();
     }, LOOKUP_DELAY);
     return () => {
       live = false;

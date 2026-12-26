@@ -88,10 +88,15 @@ export function lookupChanges(current, loaded) {
   };
 }
 
-export async function loadChart(withRoots) {
-  const [rows, roots] = await Promise.all([
-    listChartAccounts(),
-    withRoots ? listChartByLevel(1) : [],
-  ]);
+// The whole chart. With `withRoots` the first level is also read on its own, so
+// the page still opens when only one of the two requests works.
+export async function loadChart(withRoots, onError) {
+  const requests = [listChartAccounts()];
+  if (withRoots) requests.push(listChartByLevel(1));
+  const results = await Promise.allSettled(requests);
+  const failed = results.filter(({ status }) => status === "rejected");
+  if (failed.length === results.length) throw failed[0].reason;
+  failed.forEach(({ reason }) => onError(reason));
+  const [rows = [], roots = []] = results.map(({ value }) => value);
   return mergeAccounts(rows, roots);
 }

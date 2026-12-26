@@ -63,6 +63,10 @@ export function loadWorkspace() {
     stored["Opening balances"] = (stored["Opening balances"] || []).filter(
       (row) => row.apiId,
     );
+    stored["Chart of accounts"] = (stored["Chart of accounts"] || []).filter(
+      (row) => row.id,
+    );
+    stored.chartVersion = 2; // Server codes must not be renumbered.
   } else {
     upgradeLists(stored);
     // Demo dealer accounts saved before the field existed settle desk tickets.

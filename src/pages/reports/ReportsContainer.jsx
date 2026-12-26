@@ -9,6 +9,7 @@ import {
 } from "../../commonFunctions/ledger.js";
 import { saveJournal } from "../../services/deltaApi.js";
 import { journalLinesFrom } from "../../services/mappers.js";
+import { useHidden } from "../../components/useListed.js";
 import { ReportPage } from "./components/ReportPage.jsx";
 import { ReportsHome } from "./components/ReportsHome.jsx";
 import { VoucherForm } from "./components/VoucherForm.jsx";
@@ -48,7 +49,10 @@ export function ReportsContainer() {
   const lines = useMemo(() => journal(bookData), [bookData]);
   const missingRates = <MissingRates names={unvaluedOpenings(bookData)} />;
   const labelOf = (name) => reportLabel(data, user, name);
-  const canPrint = can("Reports", "Print");
+  // The examples are part of the app. An empty report must not be downloaded.
+  const hidden = useHidden() && book === 0;
+  const reportLines = hidden ? [] : lines;
+  const canPrint = can("Reports", "Print") && !hidden;
   const back = () => open(book, null);
 
   // The form lists client accounts with their currencies.
@@ -100,7 +104,7 @@ export function ReportsContainer() {
           key={book}
           title={title}
           companies={bookData.Companies}
-          lines={lines}
+          lines={reportLines}
           bookName={books[book].name}
           canPrint={canPrint}
           back={back}
@@ -116,9 +120,9 @@ export function ReportsContainer() {
           name={report}
           title={title}
           data={bookData}
-          lines={lines}
+          lines={reportLines}
           // Server journals belong to the workspace, not to the examples.
-          journals={book === 0 ? data.journals || [] : []}
+          journals={book === 0 && !hidden ? data.journals || [] : []}
           bookName={books[book].name}
           canPrint={canPrint}
           busy={book === 0 && app.loading}

@@ -25,7 +25,6 @@ import { OpeningDialog } from "./app/dialogs/OpeningDialog.jsx";
 import { ShellDialog } from "./app/dialogs/ShellDialog.jsx";
 import { TransactionDialog } from "./app/dialogs/TransactionDialog.jsx";
 import { useCatalogs } from "./app/hooks/useCatalogs.js";
-import { useConnectionNotice } from "./app/hooks/useConnectionNotice.js";
 import { useOpening } from "./app/hooks/useOpening.js";
 import { useRoute } from "./app/hooks/useRoute.js";
 import { useServerData } from "./app/hooks/useServerData.js";
@@ -42,7 +41,6 @@ export function App() {
   const { opening, load, stopOpening } = useOpening();
   const close = () => show(null);
 
-  useConnectionNotice();
   const { route, view, go } = useRoute(() => {
     close();
     stopOpening();

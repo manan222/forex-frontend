@@ -5,6 +5,7 @@ import { sameText } from "../../../commonFunctions/text.js";
 import { TableBusy } from "../../../components/Loaders.jsx";
 import { Pager, usePages } from "../../../components/Pager.jsx";
 import { EmptyRow } from "../../../components/Status.jsx";
+import { useListed } from "../../../components/useListed.js";
 import { listUse, usedByOptions } from "../valueRules.js";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { NewListRow } from "./NewListRow.jsx";
@@ -21,7 +22,7 @@ function countText(data, name) {
 export function ListNames({ data, names, selected, busy, onChoose, onCreate }) {
   const [adding, setAdding] = useState(false);
   const { error: problem, warn, busy: saving, attempt } = useAttempt();
-  const { rows, pager, reset } = usePages(names);
+  const { rows, pager, reset } = usePages(useListed(names));
   function toggleForm(open) {
     setAdding(open);
     warn("");
@@ -98,7 +99,7 @@ export function ListNames({ data, names, selected, busy, onChoose, onCreate }) {
                     <td>{countText(data, name)}</td>
                   </tr>
                 ))}
-                {!names.length && !adding && <EmptyRow columns={3} />}
+                {!rows.length && !adding && <EmptyRow columns={3} />}
               </>
             )}
           </tbody>

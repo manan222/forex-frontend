@@ -4,6 +4,7 @@ import { suggestCode, valuesOf } from "../../../commonFunctions/lists.js";
 import { TableBusy } from "../../../components/Loaders.jsx";
 import { Pager, usePages } from "../../../components/Pager.jsx";
 import { EmptyRow } from "../../../components/Status.jsx";
+import { useListed } from "../../../components/useListed.js";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { NOT_USED, blankValue, listUse, valueRecord } from "../valueRules.js";
 import { ValueEditor } from "./ValueEditor.jsx";
@@ -16,7 +17,9 @@ export function ListValues({ data, list, isNew, busy, can, onSave }) {
   const [edit, setEdit] = useState(isNew && !values.length ? blankValue : null),
     [original, setOriginal] = useState(undefined); // Row in the open editor.
   const { error: problem, warn, busy: saving, attempt } = useAttempt();
-  const { rows, start, pager, last } = usePages(values);
+  const listed = useListed(values);
+  // An open editor row stays, with what was typed in it.
+  const { rows, start, pager, last } = usePages(edit ? values : listed);
   const all = data["Lists of values"] || [];
   const canEdit = can("Edit");
 
@@ -118,7 +121,7 @@ export function ListValues({ data, list, isNew, busy, can, onSave }) {
                     />
                   ),
                 )}
-                {!values.length && !edit && <EmptyRow columns={5} />}
+                {!rows.length && !edit && <EmptyRow columns={5} />}
               </>
             )}
           </tbody>

@@ -5,6 +5,7 @@ import { TableBusy } from "../../../components/Loaders.jsx";
 import { Pager, usePages } from "../../../components/Pager.jsx";
 import { SortButton } from "../../../components/SortButton.jsx";
 import { EmptyRow, status } from "../../../components/Status.jsx";
+import { useListed } from "../../../components/useListed.js";
 import { columns, promptOf, registerRows } from "../registerFilters.js";
 import { RegisterFilters } from "./RegisterFilters.jsx";
 
@@ -47,9 +48,10 @@ function RegisterRow({ row, onEdit }) {
 }
 
 // Form and report register: every column has a filter, as on the legacy screen.
-export function RegisterTable({ list, exportable, busy, onEdit }) {
+export function RegisterTable({ list: all, exportable, busy, onEdit }) {
   const [filters, setFilters] = useState({}),
     [descending, setDescending] = useState(false);
+  const list = useListed(all);
   const rows = registerRows(list, filters, descending);
   const { rows: page, pager, reset } = usePages(rows);
   const filtering = Object.values(filters).some(Boolean);

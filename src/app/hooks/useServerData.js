@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isOnline, onConnectionChange } from "../../services/connection.js";
 import {
   addCompanies,
   listBanks,
@@ -22,6 +23,7 @@ import {
 import { periodMap } from "../../commonFunctions/calendar.js";
 import { markLookupRows } from "../../commonFunctions/lists.js";
 import { notifyError } from "../../components/notify.js";
+import { messages } from "../../services/apiErrors.js";
 import { beneficiariesOf } from "../records.js";
 import { needsOf } from "./pageNeeds.js";
 import {
@@ -44,10 +46,14 @@ const empty = {
 };
 const isDesk = (row) => row.type === "Forex buy" || row.type === "Forex sell";
 
-// In a server session, load the lists the open screen needs each time it opens.
+// In a server session, load the lists the open screen needs each time it opens,
+// and again when the connection returns after some could not be read.
 export function useServerData({ enabled, view, username, workspace }) {
   const [lists, setLists] = useState(empty),
-    [loaded, setLoaded] = useState(""); // Screen whose lists have arrived.
+    [loaded, setLoaded] = useState(""), // Screen whose lists have arrived.
+    [attempt, setAttempt] = useState(0);
+  const online = useSyncExternalStore(onConnectionChange, isOnline);
+  const unread = useRef(false); // The lost connection stopped a request.
   // Compared while rendering, so a page is "loading" from its first render and
   // does not request the same records itself.
   const screen = view + "|" + username;
@@ -60,7 +66,14 @@ export function useServerData({ enabled, view, username, workspace }) {
     let live = true;
     const { patch, latest } = workspace;
     const needs = needsOf(view);
-    const onError = (err) => live && notifyError(err.message);
+    unread.current = false;
+    const onError = (err) => {
+      if (!live) return;
+      // Only this failure is tried again. A server that is down would be asked
+      // without end.
+      if (err.message === messages.offline) unread.current = true;
+      notifyError(err.message);
+    };
     // Load one list, show it, then save it to the workspace.
     async function load(needed, key, request, changes) {
       if (!needed) return null;
@@ -136,7 +149,7 @@ export function useServerData({ enabled, view, username, workspace }) {
       load(
         needs.chart,
         null,
-        () => loadChart(needs.chartRoots),
+        () => loadChart(needs.chartRoots, onError),
         (rows) => ({ "Chart of accounts": rows }),
       ),
     ];
@@ -190,6 +203,9 @@ export function useServerData({ enabled, view, username, workspace }) {
       for (const result of await Promise.allSettled(tasks))
         if (result.status === "rejected") onError(result.reason);
     }
+    // Pages read the chart from the workspace, which keeps the last copy. Clear it
+    // like the lists above, so a failed load does not show old accounts.
+    if (needs.chart) patch({ "Chart of accounts": [] });
     settle(masters())
       .then(() => live && settle(transactions()))
       .finally(() => {
@@ -199,7 +215,12 @@ export function useServerData({ enabled, view, username, workspace }) {
       live = false;
       setLoaded("");
     };
-  }, [enabled, view, username]);
+  }, [enabled, view, username, attempt]);
+
+  // Wait for `loading`: the failed run must end before the next one starts.
+  useEffect(() => {
+    if (online && !loading && unread.current) setAttempt((n) => n + 1);
+  }, [online, loading]);
 
   return { lists, setList, loading, clearLists: () => setLists(empty) };
 }

@@ -6,6 +6,7 @@ import { TableBusy } from "../../../components/Loaders.jsx";
 import { Pager, usePages } from "../../../components/Pager.jsx";
 import { SortButton } from "../../../components/SortButton.jsx";
 import { EmptyRow } from "../../../components/Status.jsx";
+import { useListed } from "../../../components/useListed.js";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { AccountEditor } from "./AccountEditor.jsx";
 import { AccountRow } from "./AccountRow.jsx";
@@ -35,8 +36,11 @@ export function LevelGrid({
     [show, setShow] = useState("All"),
     [descending, setDescending] = useState(false);
 
+  const listed = useListed(rows);
+  // An open editor row stays, with what was typed in it.
+  const shown = edit ? rows : listed;
   const list = filters
-    ? rows
+    ? shown
         .filter(
           (account) =>
             lower(account.Name).includes(lower(name)) &&
@@ -44,7 +48,7 @@ export function LevelGrid({
               (show === "Active") === (account.Status !== "Inactive")),
         )
         .sort((a, b) => (descending ? byCode(b, a) : byCode(a, b)))
-    : rows;
+    : shown;
   const { rows: page, pager, reset } = usePages(list);
   const editable = level > 1;
   const adding = edit && !edit.Code;
