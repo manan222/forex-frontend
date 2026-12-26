@@ -1290,7 +1290,6 @@ dialog:has(.dealer) article header {
 }
 .desk-actions {
   display: flex;
-  flex-direction: row-reverse;
   gap: 10px;
 }
 .desk-actions button {
@@ -1337,7 +1336,7 @@ dialog:has(.dealer) article header {
     font-size: 16px;
   }
   .desk-actions {
-    flex-direction: column;
+    flex-direction: column-reverse;
   }
   .ticket .desk-header {
     grid-template-columns: 1fr;

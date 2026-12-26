@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
 import { VIEW } from "../../app/views.js";
 import { AddButton } from "../../components/AddButton.jsx";
@@ -7,6 +7,7 @@ import { Modal } from "../../components/Modal.jsx";
 import { notifyError } from "../../components/notify.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { useBusy } from "../../components/useBusy.js";
+import { listForexDesks } from "../../services/deltaApi.js";
 import { TransactionList } from "../transactions/components/TransactionList.jsx";
 import { DeskRow, deskColumns, deskExport } from "./components/DeskRow.jsx";
 import { DeskTicket } from "./components/DeskTicket.jsx";
@@ -15,6 +16,7 @@ import {
   AREA,
   bankKey,
   canEditTicket,
+  deskStatuses,
   foreignKey,
   isForeign,
   isPeriodOpen,
@@ -30,7 +32,11 @@ export function ForexDeskContainer() {
   const data = usePageData("Banks");
   // Null closes the dialog, {} is a new ticket, a record the draft being edited.
   const [ticket, setTicket] = useState(null),
+    [filtering, setFiltering] = useState(false),
     [cancelling, run] = useBusy();
+  const request = useRef(0); // Number of the last status request.
+  // Leaving the page drops an answer that is still on its way.
+  useEffect(() => () => void request.current++, []);
   // Keep the account of an old ticket, even after it was switched off.
   const offered = (allowed, saved) =>
     data.Banks.filter(
@@ -44,6 +50,23 @@ export function ForexDeskContainer() {
     api,
   );
   const editable = (row) => canEditTicket(row, can);
+
+  // Read the tickets of one status. The list also filters what it holds, so a
+  // ticket that is saved with another status leaves the tab.
+  async function readStatus(status) {
+    if (!api) return;
+    const number = ++request.current;
+    setFiltering(true);
+    let rows = [];
+    try {
+      rows = await listForexDesks(app.latest.current, status);
+    } catch (err) {
+      if (number === request.current) notifyError(err.message);
+    }
+    if (number !== request.current) return; // Another tab was chosen since.
+    app.setList("desks", rows);
+    setFiltering(false);
+  }
 
   const closeForm = () => setTicket(null);
   async function add() {
@@ -100,7 +123,9 @@ export function ForexDeskContainer() {
         editable={editable}
         go={app.go}
         exportable={can(AREA, "Print")}
-        busy={loading}
+        busy={loading || filtering}
+        statuses={deskStatuses}
+        onStatus={readStatus}
         headings={deskColumns}
         Row={DeskRow}
         fields={deskExport}

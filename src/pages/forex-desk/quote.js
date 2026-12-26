@@ -17,7 +17,11 @@ export function changeRate(values, key, value) {
   if (next.currency === "USD") return next;
   if (next.filled === key) next.filled = "";
   const { rate, usdRate, foreignRate } = next;
-  const fill = (name, result) => ({ ...next, [name]: result, filled: name });
+  const fill = (name, result) => ({
+    ...next,
+    [name]: result || "0",
+    filled: name,
+  });
   const open = (name) => next.filled === name || !(next[name] > 0);
   const product =
     rate > 0 && foreignRate > 0 ? rounded(rate * foreignRate, 10) : "";
@@ -35,7 +39,8 @@ export function changeRate(values, key, value) {
   return next;
 }
 
-// Price one desk ticket. `local` means the amount was typed in UGX, so the
+// Price one desk ticket. It is `valid` as a trade, which is enough for a draft, and
+// `ready` to post when it also has a USD value. `local` means the amount was typed in UGX, so the
 // foreign units come from it, rounded to cents.
 export function deskQuote({ currency, amount, rate, usdRate, local }) {
   const foreign = local ? Number(amount) / Number(rate) : Number(amount);

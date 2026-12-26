@@ -68,7 +68,8 @@ export function mergeFrontDesk(record, remote) {
 }
 
 // Body of the ForexDesk endpoints. F is the foreign currency, S the shilling
-// side. Default rates are units per USD, so a USD ticket has an F rate of 1.
+// side. Default rates are units per USD, and 0 when they were not entered. A USD
+// ticket has no such fields.
 function frontDeskPayload(record, data = {}) {
   // Banks can share a name, so the id counts while it still fits the name.
   const bankIdOf = (name, id) => {
@@ -77,7 +78,7 @@ function frontDeskPayload(record, data = {}) {
   };
   const amount = Number(record.amount) || 0;
   const rate = Number(record.rate) || 0;
-  const usdRate = Number(record.usdRate) || 0;
+  const usdRate = record.currency === "USD" ? 0 : Number(record.usdRate) || 0;
   const foreignBankId = bankIdOf(record.bank, record.bankId);
   return {
     docNum: String(record.id || ""),
@@ -92,12 +93,7 @@ function frontDeskPayload(record, data = {}) {
     sCurrency: record.target || "UGX",
     exRate: rate,
     sDefExRate: usdRate,
-    fDefExRate:
-      record.currency === "USD"
-        ? 1
-        : rate
-          ? Number((usdRate / rate).toFixed(8))
-          : 0,
+    fDefExRate: rate ? Number((usdRate / rate).toFixed(8)) : 0,
     sBankID: bankIdOf(record.localBank, record.localBankId),
     fBankID: foreignBankId,
     isPosted: record.status === "Posted",

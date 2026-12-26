@@ -9,7 +9,11 @@ import { TableBusy } from "../../../components/Loaders.jsx";
 import { EmptyRow } from "../../../components/Status.jsx";
 import { useListed } from "../../../components/useListed.js";
 import { types } from "../transactionConfig.js";
-import { StatusFilter } from "./StatusFilter.jsx";
+import {
+  StatusFilter,
+  approvalStatuses,
+  transactionStatuses,
+} from "./StatusFilter.jsx";
 import { TransactionRow } from "./TransactionRow.jsx";
 
 const columns = ["Transaction", "Reference", "Date", "Amount", "Status", ""];
@@ -30,6 +34,8 @@ const exported = [
 // `editable(row)` marks the rows that open in an edit form. A page can bring its
 // own table with `headings`, `Row` and `fields`, the exported values. `local`
 // marks rows kept only in this browser, which also show without internet.
+// With `statuses` the status tabs are always visible, and `onStatus` lets the
+// page read the chosen status from the server.
 export function TransactionList({
   rows,
   view,
@@ -42,9 +48,12 @@ export function TransactionList({
   headings = columns,
   Row = TransactionRow,
   fields = exported,
+  statuses,
+  onStatus,
 }) {
   const approvals = view === VIEW.approvals,
     home = view === VIEW.dashboard;
+  const tabs = approvals ? approvalStatuses : statuses;
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState(approvals ? "Pending" : ""),
     [showFilter, setShowFilter] = useState(false);
@@ -79,7 +88,7 @@ export function TransactionList({
           />
         )}
         <div className="flex">
-          {!approvals && (
+          {!tabs && (
             <button
               className="outline"
               aria-expanded={showFilter}
@@ -110,14 +119,16 @@ export function TransactionList({
           )}
         </div>
       </header>
-      {(approvals || showFilter) && (
+      {(tabs || showFilter) && (
         <StatusFilter
-          approvals={approvals}
+          label={approvals ? "Approval status" : "Transaction status"}
+          statuses={tabs || transactionStatuses}
           value={filter}
           onChange={(status) => {
             setFilter(status);
             reset();
             setShowFilter(false);
+            onStatus?.(status);
           }}
         />
       )}

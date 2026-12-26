@@ -25,6 +25,9 @@ export const isSettlement = (bank) => bank["Settlement account"] === "Yes";
 export const isPeriodOpen = (data, date) =>
   (data.Calendar[date.slice(0, 7)] || "Open") === "Open";
 
+// The status tabs of the listing. The empty one shows every ticket.
+export const deskStatuses = ["", "Draft", "Posted", "Cancelled"];
+
 // Only a draft can be edited. A posted ticket is in the ledger, so it can be
 // viewed and cancelled, not changed.
 export const canEditTicket = (record, can) =>
@@ -42,14 +45,15 @@ export function settlementAccounts(banks, server) {
 const defaultForeign = (banks) =>
   banks.find((bank) => bank.Currency === "USD") || banks[0];
 
-// A new quote starts without rates: the dealer enters today's, so a sample or
-// old rate can never be posted by mistake.
+// A new quote starts without a deal rate: the dealer enters today's, so a sample
+// or old rate can never be posted by mistake. The two USD rates start at 0, which
+// stands for "not entered".
 const newQuote = (currency) => ({
   currency,
   amount: "",
   rate: "",
-  usdRate: "",
-  foreignRate: "",
+  usdRate: "0",
+  foreignRate: "0",
   filled: "",
 });
 
@@ -89,9 +93,10 @@ export function initialTicket(record, banks) {
     localBank: settlementKey(record),
     amount: String(record.amount),
     rate: String(record.rate),
-    usdRate: record.currency === "USD" ? "" : String(record.usdRate || ""),
+    usdRate: record.currency === "USD" ? "0" : String(record.usdRate || 0),
     foreignRate:
-      record.currency === "USD" ? "" : crossRate(record.usdRate, record.rate),
+      (record.currency !== "USD" && crossRate(record.usdRate, record.rate)) ||
+      "0",
     note: record.note === defaultNote ? "" : record.note || "",
     date: record.date,
   };

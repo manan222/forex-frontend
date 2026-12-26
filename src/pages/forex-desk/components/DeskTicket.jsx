@@ -48,6 +48,22 @@ export function DeskTicket({
     onChange: (value) => set((prev) => changeRate(prev, key, value)),
   });
 
+  // The USD rates start at 0. Selecting it lets the dealer type straight over.
+  const bindUsdRate = (key) => ({
+    ...bindRate(key),
+    min: 0,
+    optional: true,
+    onFocus: (e) => e.target.select(),
+  });
+  // Tab goes from the deal rate straight to the amount, then to the narration and
+  // Save draft. Shift + Tab still reaches the fields in between.
+  function tabToAmount(e) {
+    if (e.key !== "Tab" || e.shiftKey) return;
+    e.preventDefault();
+    const { amount: input } = e.target.form.elements;
+    input.focus();
+    input.select();
+  }
   function chooseForeign(key) {
     const next = changeForeign(
       v,
@@ -69,9 +85,9 @@ export function DeskTicket({
     if (
       !account ||
       !localAccount ||
-      !quote.ready ||
+      !quote.valid ||
       !status ||
-      (status === "Posted" && !canPost)
+      (status === "Posted" && !(canPost && quote.ready))
     )
       return;
     const problem = ticketProblem(date, [account, localAccount], data);
@@ -149,6 +165,7 @@ export function DeskTicket({
             label={"Rate (" + currency + "/UGX)"}
             min={0.000001}
             placeholder={"UGX for 1 " + currency}
+            onKeyDown={tabToAmount}
             {...bindRate("rate")}
           />
         </div>
@@ -156,16 +173,14 @@ export function DeskTicket({
           <div className="desk-fields">
             <Field
               label={"Rate (" + currency + "/USD)"}
-              min={0.00000001}
-              placeholder={currency + " for 1 USD"}
-              {...bindRate("foreignRate")}
+              {...bindUsdRate("foreignRate")}
             />
-            <Field
-              label="Rate (UGX/USD)"
-              min={0.00000001}
-              placeholder="UGX for 1 USD"
-              {...bindRate("usdRate")}
-            />
+            <Field label="Rate (UGX/USD)" {...bindUsdRate("usdRate")} />
+            {!quote.base.valid && (
+              <small className="hint small">
+                Enter one of these to post. A draft can keep 0.
+              </small>
+            )}
           </div>
         )}
         <div className="desk-fields desk-amount">
@@ -177,6 +192,7 @@ export function DeskTicket({
           <Field
             label={"Amount (" + (local ? "UGX" : currency) + ")"}
             type="amount"
+            name="amount"
             min={0.01}
             {...bind("amount")}
           />
@@ -207,7 +223,8 @@ export function DeskTicket({
           saved={!!record.id}
           side={side}
           canPost={canPost}
-          disabled={busy || !account || !localAccount || !date || !quote.ready}
+          disabled={busy || !account || !localAccount || !date || !quote.valid}
+          postable={quote.ready}
         />
       </form>
     </section>
