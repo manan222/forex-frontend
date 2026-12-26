@@ -1,13 +1,13 @@
 export function mapBeneficiary(raw = {}, company = "") {
   return {
     id: raw.beneficiaryId || raw.id || 0,
-    Name: raw.beneficiaryName || raw.Name || "",
+    Name: raw.beneficiaryName || raw.Name || raw.name || "",
     Company: company || raw.Company || raw.companyName || "",
     Country: raw.beneficiaryCountry || raw.country || raw.Country || "",
     "Country code": raw.countryCode || raw["Country code"] || "",
     City: raw.city || raw.City || "",
     Address: raw.beneficiaryAddress || raw.Address || "",
-    Currency: raw.beneficiaryCurrency || raw.Currency || "",
+    Currency: raw.beneficiaryCurrency || raw.Currency || raw.currency || "",
     "Account number": raw.accountNumber || raw["Account number"] || "",
     IBAN: raw.iban || raw.IBAN || "",
     SWIFT: raw.swiftCode || raw.SWIFT || "",

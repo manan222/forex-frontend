@@ -25,7 +25,13 @@ const companyHasParts = (raw = {}) =>
 
 async function withCompanyParts(
   company,
-  { currencies = true, files = true, beneficiaries = true, onError } = {},
+  {
+    currencies = true,
+    files = true,
+    beneficiaries = true,
+    generic = false, // Beneficiaries from GenericList, for a transaction form.
+    onError,
+  } = {},
 ) {
   if (!company.id) return company;
   const [currencyRows, fileRows, beneficiaryRows] = await Promise.all([
@@ -36,7 +42,12 @@ async function withCompanyParts(
       ? readList("Companies/GetFiles/" + company.id, onError)
       : Promise.resolve(null),
     beneficiaries && !(company.Beneficiaries || []).length
-      ? readList("Companies/GetBeneficiaries/" + company.id, onError)
+      ? readList(
+          (generic ? "GenericList" : "Companies") +
+            "/GetBeneficiaries/" +
+            company.id,
+          onError,
+        )
       : Promise.resolve(null),
   ]);
   const nextCurrencies = currencyRows
@@ -133,7 +144,13 @@ export async function listCompanyChoices(
   const others = all
     ? known.filter((row) => row.id && !rows.some(({ id }) => id === row.id))
     : [];
-  const parts = { currencies: false, files: false, beneficiaries, onError };
+  const parts = {
+    currencies: false,
+    files: false,
+    beneficiaries,
+    generic: true,
+    onError,
+  };
   return Promise.all(
     [...rows, ...others].map((company) => withCompanyParts(company, parts)),
   );

@@ -4,8 +4,8 @@ import {
   getLookupByCode,
   listBankChoices,
   listBanks,
-  listCalendars,
-  listChartAccounts,
+  listCalendarPeriods,
+  listChartChoices,
   listCompanies,
   listCompanyChoices,
   listDeskBanks,
@@ -45,12 +45,6 @@ export function useCatalogs({ api, workspace, setList }) {
     );
   }
 
-  async function chart() {
-    if (!api) return;
-    const accounts = await orElse(listChartAccounts(), null);
-    if (accounts) patch({ "Chart of accounts": accounts });
-  }
-
   async function companies() {
     if (!api) return;
     const rows = await orElse(
@@ -79,6 +73,7 @@ export function useCatalogs({ api, workspace, setList }) {
         currencies: true,
         files: false,
         beneficiaries: true,
+        generic: true,
         onError,
       });
     const known = latest.current.Companies;
@@ -113,11 +108,11 @@ export function useCatalogs({ api, workspace, setList }) {
         onError,
       ),
       orElse(
-        listCalendars({ lines: true, onError }),
+        listCalendarPeriods(onError),
         null,
         " Closed accounting periods could not be checked.",
       ),
-      desk ? null : orElse(listChartAccounts(), null),
+      desk ? null : orElse(listChartChoices(), null),
     ]);
     if (companyRows) setList("Companies", companyRows);
     if (Banks) setList("Banks", Banks);
@@ -141,5 +136,5 @@ export function useCatalogs({ api, workspace, setList }) {
     }));
   }
 
-  return { lookups, openLookup, chart, companies, trade };
+  return { lookups, openLookup, companies, trade };
 }

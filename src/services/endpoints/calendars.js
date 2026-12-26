@@ -1,5 +1,12 @@
 import { buildPeriods } from "../../commonFunctions/calendar.js";
-import { apiGet, apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
+import {
+  apiGet,
+  apiGetAll,
+  getRecord,
+  postRecord,
+  putRecord,
+  unwrap,
+} from "../api.js";
 import {
   calendarLinePayload,
   calendarPayload,
@@ -58,6 +65,36 @@ export async function listCalendars({ lines = false, onError } = {}) {
   const rows = (await apiGetAll("Calendar/GetAll")).map(mapCalendar);
   if (!lines) return rows;
   return Promise.all(rows.map((row) => withCalendarLines(row, onError)));
+}
+
+// The calendars with their periods, for the date check of a transaction form.
+// GetCalendar/${headerId} can answer with the lines alone or with the calendar
+// around them.
+export async function listCalendarPeriods(onError) {
+  const rows = (await apiGetAll("GenericList/GetCalendar")).map(mapCalendar);
+  // Without an id its periods are unknown, and unknown periods count as open.
+  if (rows.some((row) => !row.id && !row.lines.length))
+    onError(
+      Error(
+        "The calendar list has no ids, so closed accounting periods could not be checked.",
+      ),
+    );
+  return Promise.all(
+    rows.map(async (row) => {
+      if (!row.id || row.lines.length) return withCalendarLines(row);
+      let lines = [];
+      try {
+        const answer = await apiGet("GenericList/GetCalendar/" + row.id);
+        const found = listRows(answer);
+        lines = found.length
+          ? found.map((line) => mapCalendarLine(line, row.FiscalYear))
+          : mapCalendar(unwrap(answer) || {}).lines;
+      } catch (err) {
+        if (err.status !== 404) onError(err);
+      }
+      return { ...row, lines: fillCalendarLines(row, lines) };
+    }),
+  );
 }
 
 export async function getCalendar(id) {

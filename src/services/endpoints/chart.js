@@ -2,12 +2,20 @@ import { apiGet, apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
 import {
   chartAccountPayload,
   mapChartAccount,
+  mapChartChoice,
   segmentsOf,
 } from "../mappers/chart.js";
 import { createdId, listRows } from "./shared.js";
 
 export async function listChartAccounts() {
   return (await apiGetAll("ChartOfAccounts/GetAll", 100)).map(mapChartAccount);
+}
+
+// The accounts a transaction form offers.
+export async function listChartChoices() {
+  return (await apiGetAll("GenericList/GetChartOfAccounts", 100))
+    .map(mapChartChoice)
+    .filter((account) => account.Code);
 }
 
 export async function getChartAccount(id) {

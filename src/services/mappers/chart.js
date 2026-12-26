@@ -1,3 +1,5 @@
+import { field } from "./shared.js";
+
 const chartNatureFromApi = {
   asset: "Assets",
   assets: "Assets",
@@ -39,6 +41,23 @@ export function mapChartAccount(raw = {}) {
     isDefault: !!raw.isDefault,
   };
 }
+
+// An account from GenericList. Swagger does not describe the answer, so likely
+// other names are read too.
+export const mapChartChoice = (raw) =>
+  mapChartAccount({
+    ...raw,
+    accountId: Number(field(raw, "accountId", "glAccountId", "id", "value")),
+    accountCode: field(raw, "accountCode", "glCode", "code"),
+    accountDesc: field(
+      raw,
+      "accountDesc",
+      "accountName",
+      "description",
+      "name",
+      "text",
+    ),
+  });
 
 export function chartAccountPayload(account = {}) {
   const parts = String(account.Code || "")
