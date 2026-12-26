@@ -25,12 +25,10 @@ export const isSettlement = (bank) => bank["Settlement account"] === "Yes";
 export const isPeriodOpen = (data, date) =>
   (data.Calendar[date.slice(0, 7)] || "Open") === "Open";
 
-// Drafts need the Edit right. Changing a posted ticket changes the ledger, so
-// it needs Post as well. Cancelled tickets stay as they are.
+// Only a draft can be edited. A posted ticket is in the ledger, so it can be
+// viewed and cancelled, not changed.
 export const canEditTicket = (record, can) =>
-  can(AREA, "Edit") &&
-  (record.status === "Draft" ||
-    (record.status === "Posted" && can(AREA, "Post")));
+  record.status === "Draft" && can(AREA, "Edit");
 
 // The settlement accounts to choose from: those held in UGX, as the server checks
 // the currency of sBankID. Not even the account of an old ticket is an exception.
@@ -100,10 +98,8 @@ export function initialTicket(record, banks) {
 }
 
 // Reason the ticket cannot be saved, or "".
-export function ticketProblem(date, record, accounts, data) {
-  const dates = record.status === "Posted" ? [date, record.date] : [date];
-  if (!dates.every((day) => isPeriodOpen(data, day)))
-    return "This accounting period is not open.";
+export function ticketProblem(date, accounts, data) {
+  if (!isPeriodOpen(data, date)) return "This accounting period is not open.";
   const early = accounts.find((account) => date < openedOn(account, data));
   if (early)
     return (

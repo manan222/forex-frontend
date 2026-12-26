@@ -85,6 +85,8 @@ export async function saveLookupList(list, rows, data, userId, usedBy) {
     code: list,
     application: existing?.application || usedBy || "Management",
   };
+  // A form can read a list without its id. Creating it again would copy it.
+  if (existing && !header.id) header.id = await resolveLookupId(header);
   const active = rows.filter((row) => row.Status !== "Inactive");
   const created = header.id
     ? await updateLookup(header, active, userId)

@@ -1,24 +1,24 @@
 import { asApiDateTime, asDate } from "./shared.js";
 
-function accountIdOf(account, data = {}) {
+// The id of a ledger account, or 0 when the chart has no such account. Only whole
+// names, codes and ids count: a part of a name, such as the 24 in "Store 24",
+// would post a client's line to another account.
+export function accountIdOf(account, data = {}) {
   const text = String(account || "");
-  const code = text.split(" · ")[0];
   const chart = data["Chart of accounts"] || [];
-  const banks = data.Banks || [];
-  // Try exact matches first. A partial match alone would post
-  // "Bank · Stanbic USD" to the account of a bank called "Stanbic".
+  const [code] = text.split(" · ");
   const exact = chart.find((row) => row.Code === code || row.Name === text);
   if (exact?.id) return exact.id;
-  const bank =
-    banks.find((row) =>
-      ["Bank · ", "Desk · "].some((prefix) => prefix + row.Name === text),
-    ) ||
-    banks.find((row) => row.accountId && text.includes(String(row.accountId)));
-  if (bank?.accountId) return bank.accountId;
-  const named = chart.find((row) => row.Name && text.endsWith(row.Name));
-  if (named?.id) return named.id;
-  const digits = Number(code.replace(/\D/g, ""));
-  return Number.isSafeInteger(digits) ? digits : 0;
+  // "Bank · Name" and "Desk · Name" are the accounts of a bank.
+  const [, bankName] = /^(?:Bank|Desk) · (.+)$/.exec(text) || [];
+  if (bankName) {
+    const bank = (data.Banks || []).find((row) => row.Name === bankName);
+    return (
+      bank?.accountId || chart.find((row) => row.Name === bankName)?.id || 0
+    );
+  }
+  // "12" is an id, and "Account 12" is how accountNameOf shows one.
+  return Number(/^(?:Account )?(\d+)$/.exec(code)?.[1]) || 0;
 }
 
 function accountNameOf(accountId, data = {}) {

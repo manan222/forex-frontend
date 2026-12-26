@@ -21,27 +21,31 @@ const completed = (choice, ...known) => {
   const full = Object.assign({}, ...known);
   return { ...full, ...choice, Name: full.Name || choice.Name };
 };
-// A bank without an id or currency could be saved wrongly, so it is not offered.
-const usable = (bank) => bank.id && bank.Name && bank.Currency;
-
-// The banks of a TT payment. BankMaster/GetAll is read only when GetBank leaves
-// out a value that saving needs. `known` are the banks read before.
-export async function listBankChoices(known, onError) {
-  const choices = (await readList("GenericList/GetBank")).map(mapBankChoice);
-  const needed = ["id", "Currency", "accountId", "Use"];
-  let master = [];
-  if (choices.some((bank) => needed.some((key) => bank[key] === undefined)))
-    try {
-      master = await listBanks();
-    } catch (err) {
-      if (err.status === 401) throw err;
-      onError(err);
-    }
-  return choices
-    .map((choice) =>
-      completed(choice, sameBank(master, choice) || sameBank(known, choice)),
-    )
-    .filter(usable);
+// The banks of a TT payment, from GenericList/GetBank only. `known` are the banks
+// read before. With `funding` a payment is about to be paid from one of them:
+// what GetBank leaves out is then read for that bank alone, and a bank that is
+// still without an id or currency is not offered, as it could be saved wrongly.
+export async function listBankChoices(known, { funding = false, onError }) {
+  const banks = (await readList("GenericList/GetBank"))
+    .map(mapBankChoice)
+    .map((choice) => completed(choice, sameBank(known, choice)))
+    .filter((bank) => bank.Name);
+  if (!funding) return banks;
+  const needed = ["Currency", "accountId", "Use"];
+  const full = await Promise.all(
+    banks.map(async (bank) => {
+      if (!bank.id || needed.every((key) => bank[key] !== undefined))
+        return bank;
+      try {
+        return completed(bank, await getBank(bank.id));
+      } catch (err) {
+        if (err.status === 401) throw err;
+        onError(err);
+        return bank;
+      }
+    }),
+  );
+  return full.filter((bank) => bank.id && bank.Currency);
 }
 
 // Banks for the Forex desk, from GenericList only. GetForeignBanks and

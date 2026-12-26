@@ -32,7 +32,7 @@ export function Trade({ data, record, commit, can, close }) {
     if (period && period !== "Open")
       return warn("This accounting period is not open.");
     if (edit && status !== "Cancelled") {
-      const problem = tradeProblem(r, shape, beneficiary);
+      const problem = tradeProblem(r, shape, beneficiary, data);
       if (problem) return warn(problem);
     }
     return attempt(() => commit({ ...r, status }));

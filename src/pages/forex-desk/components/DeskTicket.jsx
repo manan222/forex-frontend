@@ -74,7 +74,7 @@ export function DeskTicket({
       (status === "Posted" && !canPost)
     )
       return;
-    const problem = ticketProblem(date, record, [account, localAccount], data);
+    const problem = ticketProblem(date, [account, localAccount], data);
     if (problem) return warn(problem);
     attempt(() =>
       save({
@@ -204,7 +204,7 @@ export function DeskTicket({
         </div>
         {error && <div role="alert">{error}</div>}
         <DeskActions
-          record={record}
+          saved={!!record.id}
           side={side}
           canPost={canPost}
           disabled={busy || !account || !localAccount || !date || !quote.ready}

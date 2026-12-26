@@ -68,9 +68,9 @@ export function useCatalogs({ api, workspace, setList }) {
   }
 
   // TT payments and desk tickets take banks and companies from GenericList.
-  const banksFor = (tt, desk) => {
+  const banksFor = (tt, desk, funding) => {
     const known = latest.current.Banks;
-    if (tt) return listBankChoices(known, onError);
+    if (tt) return listBankChoices(known, { funding, onError });
     return desk ? listDeskBanks(known, onError) : listBanks();
   };
   async function companiesFor(tt, companyId) {
@@ -91,10 +91,10 @@ export function useCatalogs({ api, workspace, setList }) {
   // Everything a transaction form offers, each list only where it is used. Pass
   // `banks: false` on a page that has already loaded them, and `currencies:
   // false` for a form without a currency dropdown. `companyId` is for a TT payment
-  // whose company can no longer change.
+  // whose company can no longer change, `funding` for one that gets its bank.
   async function trade(
     type,
-    { banks = true, currencies = true, companyId = 0 } = {},
+    { banks = true, currencies = true, companyId = 0, funding = false } = {},
   ) {
     if (!api) return;
     const tt = type === "TT payment";
@@ -104,7 +104,7 @@ export function useCatalogs({ api, workspace, setList }) {
       tt || type === "Transfer"
         ? orElse(companiesFor(tt, companyId), null)
         : null,
-      banks ? orElse(banksFor(tt, desk), null) : null,
+      banks ? orElse(banksFor(tt, desk, funding), null) : null,
       readLookups(
         [
           ...(currencies ? ["Currency"] : []),

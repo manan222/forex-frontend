@@ -2,7 +2,6 @@ import { dateKey, kinds } from "../../staticData/data.js";
 import { pendingTT } from "../../commonFunctions/tt.js";
 import { journal } from "../../commonFunctions/ledger.js";
 import {
-  findDeskJournal,
   getBank,
   getFrontDesk,
   getTTPayment,
@@ -19,6 +18,7 @@ import {
   nextId,
   types,
 } from "../../pages/transactions/transactionConfig.js";
+import { isBreakdown } from "../../pages/transactions/tradeRules.js";
 import { VIEW } from "../views.js";
 import { detailsOr } from "./optional.js";
 
@@ -89,6 +89,7 @@ export function useTransactions({
   const readLists = (type, row) =>
     catalogs.trade(type, {
       companyId: row?.apiId && row.status !== "Draft" ? row.companyId : 0,
+      funding: row?.status === "Funding", // Its bank is chosen next.
       banks: view !== VIEW.forexDesk || !lists.Banks.length,
       currencies: view !== VIEW.forexDesk,
     });
@@ -157,15 +158,16 @@ export function useTransactions({
       { title: type, wide: isWide(type) },
     );
     if (!ready) return;
+    const bank = latest.current.Banks.find((b) => b.Status === "Active");
     show({
       trade: {
         type,
-        currency: "USD",
+        currency: (isBreakdown(type) && bank?.Currency) || "USD",
         target: "UGX",
         rate: "",
         date: dateKey(),
         fee: 0,
-        bank: latest.current.Banks.find((b) => b.Status === "Active")?.Name,
+        bank: bank?.Name,
       },
     });
   }
@@ -188,26 +190,6 @@ export function useTransactions({
     journal({ ...latest.current, rows: [record] }).filter(
       (line) => line.id === record.id,
     );
-
-  // Editing a posted desk ticket must change its journal entry, not add a
-  // second one. Find that entry before anything is saved.
-  async function journalToEdit(record) {
-    if (!api || !isDesk(record.type) || !record.apiId) return null;
-    const before = lists.desks.find((row) => row.apiId === record.apiId);
-    if (before?.status !== "Posted" || record.status !== "Posted") return null;
-    const entry = await findDeskJournal(
-      { ...before, journalId: record.journalId || before.journalId },
-      latest.current.journals,
-      latest.current,
-    );
-    if (!entry)
-      throw Error(
-        "The journal entry of " +
-          record.id +
-          " could not be identified, so it cannot be edited. Cancel it and create a new one.",
-      );
-    return entry;
-  }
 
   // The journal of a desk ticket posts to the ledger accounts of its banks. The
   // desk's bank lists can leave them out, so read a missing one before saving.
@@ -235,14 +217,11 @@ export function useTransactions({
     };
   }
 
-  // Save a transaction. Order matters: check the journal, save the
-  // transaction, then post its journal entry.
+  // Save a transaction, then post its journal entry.
   async function commit(record) {
     const draft = { ...record, id: record.id || nextId(latest.current.rows) };
     ledgerOf(draft); // Throws before anything is saved when USD does not balance.
     const accounts = await readLedgerAccounts(draft);
-    const entered = await journalToEdit(draft);
-    if (entered) draft.journalId = entered.apiId;
     let saved = await saveRemote(draft);
     let journalError = null;
     if (api && journalStatuses.includes(saved.status)) {
@@ -250,12 +229,7 @@ export function useTransactions({
         const lines = ledgerOf(saved).map((entry) => {
           const accountId =
             accounts?.[entry.currency === "UGX" ? "local" : "foreign"];
-          const line = accountId ? { ...entry, accountId } : entry;
-          // A desk entry has one shilling line and one foreign line.
-          const existing = entered?.lines.find(
-            (row) => (row.currency === "UGX") === (line.currency === "UGX"),
-          );
-          return existing ? { ...line, lineId: existing.lineId } : line;
+          return accountId ? { ...entry, accountId } : entry;
         });
         if (lines.length) {
           const posted = await saveJournal(

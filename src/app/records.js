@@ -20,9 +20,13 @@ export function mergeLookupHeaders(headers = [], loaded = []) {
   const next = [...headers];
   for (const lookup of loaded) {
     const index = next.findIndex((row) => sameText(row.code, lookup.code));
-    // An answer without a header has no id. Keep the known one.
+    // An answer without a header lacks these two. Keep the known ones.
     if (index >= 0)
-      next[index] = { ...lookup, id: lookup.id || next[index].id };
+      next[index] = {
+        ...lookup,
+        id: lookup.id || next[index].id,
+        application: lookup.application || next[index].application,
+      };
     else next.push(lookup);
   }
   return next;

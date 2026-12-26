@@ -104,10 +104,10 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 - The page reads `GetAll`, then the values of the open list with `GetById/${id}`, which returns `{header, lines}`. Forms read only the lists they use, with `GenericList/GetByCode/${code}`.
 - The client never creates lists on its own. An empty table shows an empty page.
-- Forms read `Lookup/GetAll` first and pass each list's own `code`, unchanged, to `GenericList/GetByCode/${code}`. The lists are `Currency`, `Country`, `Account Type`, `BankType`, `BankUser` (a bank's Use), `YesNo`, `FormType`, `Status` and `Payment mode`. Case, spaces and symbols do not matter when a dropdown looks for its list, and `Company type` also counts as `Account Type`.
+- Forms ask `GenericList/GetByCode/${code}` directly, with the codes in `src/app/hooks/loaders.js`. Only when a code has no values do they read `Lookup/GetAll`, to find a list that was renamed. The lists are `Currency`, `Country`, `Account Type`, `BankType`, `BankUser` (a bank's Use), `YesNo`, `FormType`, `Status` and `Payment mode`. Case, spaces and symbols do not matter when a dropdown looks for its list, and `Company type` also counts as `Account Type`.
 - Dropdowns show the `lineCode`. Currency and Country also save it. The others save the name the posting rules use (for example `Credit`, `Desk` or `Yes`), so `lineCode` or `codeDesc` must match that name.
 - A currency `lineCode` must be a three-letter ISO code. On beneficiaries and TT payments a country `lineCode` must be a two-letter ISO code.
-- `GenericList` may answer with `{header, lines}` or with the lines alone. A list that is not in `GetAll`, or has no lines, leaves the dropdown empty, and a message asks the user to add the values. Built-in choices are used in demo sessions only.
+- `GenericList` may answer with `{header, lines}` or with the lines alone. A list that is not found either way, or has no lines, leaves the dropdown empty, and a message asks the user to add the values. Built-in choices are used in demo sessions only.
 - A new list asks for a name and **Used by**, the page it belongs to. That page name is sent in `application`, for example `Companies`. Lists made before this hold `Management`.
 - Saving uses `Create` or `UpdateById/${id}`, `UpdateLineById/${lineId}` for a changed value and `DeleteLineById/${lineId}` for one that is switched off.
 
@@ -118,14 +118,14 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 - There is no delete endpoint. Cancelling sends `UpdateById/${id}` with status `Cancelled` and `isPosted` false.
 - `transType` is sent as `Buy` or `Sell`, the only values the API accepts.
 - For a currency other than USD the form asks for both USD rates and works out `exRate` as `sDefExRate / fDefExRate`. If the dealer types `exRate` instead, `fDefExRate` follows it.
-- Editing a posted ticket also updates its journal and both lines. A journal holds no ticket number, so without a link in this browser the client matches it by type, date, narration and amount. It refuses the edit when the match is not certain.
+- Only a ticket with status `Draft` can be edited. A posted or cancelled one opens read-only, and a posted one can be cancelled there. `Post` and `Posted` are read as the same status, in any case. The server should also refuse changes to a posted ticket.
 - Cancelling a posted ticket does not change its server journal.
 
 ### TT payments (`TTPayments`)
 
 - Payments and Approvals read `GetAll`, plus `GenericList/GetCompanies` so company names can be shown. The form takes its companies from there and its banks from `GenericList/GetBank`.
 - **Wanted:** `companyId` in each `GetCompanies` row. TT payments and beneficiaries need it, and `currencyId` is not the same id. Until it is there, the listing reads `Companies/GetById/${id}` for each company its payments name and the browser does not know yet. Only a new or draft payment, where any company can be chosen, still reads `Companies/GetAll`, once for companies whose id is not known.
-- **Wanted:** `id`, `bankName`, `currency` and `accountId` in each row of `GetBank`, `GetForeignBanks` and `GetSettlementBanks`, and `bankUse` in `GetBank`. When `GetBank` leaves one out, a TT payment also reads `BankMaster/GetAll`.
+- **Wanted:** `id`, `bankName`, `currency` and `accountId` in each row of `GetBank`, `GetForeignBanks` and `GetSettlementBanks`, and `bankUse` in `GetBank`. A TT payment never reads `BankMaster/GetAll`. Only at the second authorisation, where the funding bank is chosen, it reads `BankMaster/GetById/${id}` for each bank whose `currency`, `accountId` or `bankUse` is left out. A bank without an `id` cannot be offered there.
 - Opening a payment reads `GetById/${id}`.
 - **Wanted:** fields on `TTPayments` for the currency the client pays in, the sender, the internal valuation (UGX or other units per USD), and the first authoriser with date. The API stores none of them. Until it does:
   - This browser keeps them for the payments it saved. On another computer the client's currency, valuation and first authorisation date are read back from the payment's journal.
@@ -163,7 +163,7 @@ Opening or adding any transaction reads the banks, the calendars with their peri
 2. That nothing else relies on `application` in `Lookup`, which now holds the Used by page.
 3. Whether `totalForms` and `totalReports` count switched-off rows.
 4. Whether `BankMaster` will return its own `bankCode`.
-5. A ticket reference on the journal, so a posted ticket can be edited without matching.
+5. A ticket reference on the journal, so the entry of a cancelled ticket can be found and reversed.
 6. Whether `UsersController/GetById` returns `appUserLine`. In earlier checks it was missing, so assigned roles could not be read back.
 7. Whether `UsersController/UpdateById` accepts an unchanged username. In earlier checks it returned 409 `Username already exists.`
 8. An `Access-Control-Max-Age` header. Without it the browser repeats its `OPTIONS` check before calls when the app and API are on different addresses.

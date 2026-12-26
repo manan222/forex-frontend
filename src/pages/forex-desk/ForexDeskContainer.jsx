@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
 import { VIEW } from "../../app/views.js";
 import { AddButton } from "../../components/AddButton.jsx";
+import { CancelButton } from "../../components/CancelButton.jsx";
 import { Modal } from "../../components/Modal.jsx";
 import { notifyError } from "../../components/notify.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
@@ -10,7 +11,6 @@ import { TransactionList } from "../transactions/components/TransactionList.jsx"
 import { DeskRow, deskColumns, deskExport } from "./components/DeskRow.jsx";
 import { DeskTicket } from "./components/DeskTicket.jsx";
 import { NoDeskAccount } from "./components/NoDeskAccount.jsx";
-import { TicketToolbar } from "./components/TicketToolbar.jsx";
 import {
   AREA,
   bankKey,
@@ -28,7 +28,7 @@ export function ForexDeskContainer() {
   const app = useApp();
   const { api, can, commit, loading } = app;
   const data = usePageData("Banks");
-  // Null closes the dialog, {} is a new ticket, a record the one being edited.
+  // Null closes the dialog, {} is a new ticket, a record the draft being edited.
   const [ticket, setTicket] = useState(null),
     [cancelling, run] = useBusy();
   // Keep the account of an old ticket, even after it was switched off.
@@ -57,12 +57,15 @@ export function ForexDeskContainer() {
     if (ready) setTicket({});
   }
   async function open(row) {
-    // Without the right to edit, a row opens as a read-only record.
+    // Posted and cancelled tickets open as a read-only record.
     if (!editable(row)) return app.open(row);
     const record = await app.readTransaction(row, {
       title: "Edit forex dealer desk",
     });
-    if (record) setTicket(record);
+    if (!record) return;
+    // Someone else can have posted the draft since it was listed.
+    if (editable(record)) setTicket(record);
+    else app.show({ trade: record });
   }
   async function save(record) {
     await commit(record);
@@ -84,7 +87,7 @@ export function ForexDeskContainer() {
     <>
       <PageHeading title="Forex Dealer Desk">
         {can(AREA, "Create") && (
-          <AddButton onClick={add}>Add forex dealer desk</AddButton>
+          <AddButton onClick={add}>New Transaction</AddButton>
         )}
       </PageHeading>
       {!can(AREA, "Create") && (
@@ -108,19 +111,11 @@ export function ForexDeskContainer() {
           close={closeForm}
         >
           <div className="dealer">
-            <TicketToolbar
-              busy={cancelling}
-              onView={
-                ticket.status === "Posted"
-                  ? () => {
-                      // The record opens in its own dialog, so close this one.
-                      closeForm();
-                      app.show({ trade: ticket });
-                    }
-                  : null
-              }
-              onCancel={ticket.id && can(AREA, "Cancel") ? cancel : null}
-            />
+            {ticket.id && can(AREA, "Cancel") && (
+              <div className="desk-toolbar">
+                <CancelButton busy={cancelling} onCancel={cancel} />
+              </div>
+            )}
             {!loading && !(banks.length && settlementBanks.length) && (
               <NoDeskAccount
                 foreign={!banks.length}

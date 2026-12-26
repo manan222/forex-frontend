@@ -13,7 +13,10 @@ export const lineTotal = (lines = []) => {
 export function initialTrade(record) {
   if (!isBreakdown(record.type) || record.lines?.length) return record;
   const lines = [
-    { account: record.account || "", amount: record.account ? record.amount ?? "" : "" },
+    {
+      account: record.account || "",
+      amount: record.account ? (record.amount ?? "") : "",
+    },
   ];
   return record.id && record.status !== "Draft" ? record : { ...record, lines };
 }
@@ -48,8 +51,23 @@ export function tradeShape(record, kind) {
   };
 }
 
+// Whether an account line names the account of the paying bank itself. Such a
+// line would debit and credit one account, so nothing would be recorded.
+function paysItself({ bank: name, lines = [] }, data) {
+  const bank = data.Banks.find((row) => row.Name === name);
+  const account = data["Chart of accounts"].find(
+    (row) =>
+      row.Code === bank?.["GL code"] ||
+      (bank?.accountId && row.id === bank.accountId),
+  );
+  return (
+    !!account &&
+    lines.some((line) => line.account?.split(" · ")[0] === account.Code)
+  );
+}
+
 // Reason an edited transaction cannot be saved, or "".
-export function tradeProblem(record, shape, beneficiary) {
+export function tradeProblem(record, shape, beneficiary, data) {
   const { fx, exchange, summed, bankAllocations, baseCents } = shape;
   if (!(baseCents > 0) || !Number.isSafeInteger(baseCents))
     return "Enter a positive amount and USD rate.";
@@ -63,8 +81,9 @@ export function tradeProblem(record, shape, beneficiary) {
     Number(record.rate) !== 1
   )
     return "For matching currencies use a rate of 1.";
-  if (summed && !record.lines?.length)
-    return "Add at least one account line.";
+  if (summed && !record.lines?.length) return "Add at least one account line.";
+  if (summed && paysItself(record, data))
+    return "An account line is the bank's own account. Choose another account.";
   if (record.lines?.length) {
     const allocated = record.lines.reduce(
       (total, line) => total + Math.round(line.amount * 100),

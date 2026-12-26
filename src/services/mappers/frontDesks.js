@@ -3,13 +3,30 @@ import { asApiDate, asDate, named } from "./shared.js";
 const deskType = (value) =>
   /sell/i.test(value || "") ? "Forex sell" : "Forex buy";
 
+// The status words of the API, in any case, as the screens name them.
+const statusNames = {
+  draft: "Draft",
+  post: "Posted",
+  posted: "Posted",
+  cancel: "Cancelled",
+  canceled: "Cancelled",
+  cancelled: "Cancelled",
+};
+function statusOf({ status, isPosted }) {
+  const text = String(status || "").trim();
+  return (
+    statusNames[text.toLowerCase()] ||
+    text ||
+    (isPosted === true ? "Posted" : "Draft")
+  );
+}
+
 export function mapFrontDesk(raw = {}, data = {}) {
   // One account can stand for a missing one, never for one that is not listed:
   // saving would then replace its id.
   const nameOf = (id) => named(data.Banks, id)?.Name || "";
   const bank = nameOf(raw.fBankID || raw.sBankID);
   const localBank = nameOf(raw.sBankID || raw.fBankID);
-  const posted = raw.isPosted === true || raw.status === "Posted";
   return {
     type: deskType(raw.transType),
     apiId: raw.id,
@@ -30,7 +47,7 @@ export function mapFrontDesk(raw = {}, data = {}) {
       raw.sDefExRate || (raw.fCurrency === "USD" ? raw.exRate : "") || "",
     fee: 0,
     note: raw.remarks || "",
-    status: raw.status || (posted ? "Posted" : "Draft"),
+    status: statusOf(raw),
     operatingUnit: raw.operatingUnit || "",
     // Sent back on an update, so the server does not lose them.
     createdBy: raw.createdBy || 0,

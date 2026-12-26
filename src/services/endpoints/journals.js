@@ -90,39 +90,6 @@ export async function saveJournal(record, data, userId) {
   };
 }
 
-// The server journal of a posted desk ticket, or null when it is not certain.
-// `known` are the journals this browser has linked to transactions.
-export async function findDeskJournal(record, known = [], data) {
-  const linked =
-    record.journalId ||
-    known.find(
-      (row) => row.apiId && row.id === record.id && row.type === record.type,
-    )?.apiId;
-  if (linked) return getJournal(linked, data);
-  // The server keeps no ticket number on a journal. Compare its contents, and
-  // skip journals that belong to another transaction ("DF-…").
-  const others = new Set(
-    known.filter((row) => /^DF-/.test(row.id || "")).map((row) => row.apiId),
-  );
-  const matches = (await listJournals(data)).filter(
-    (row) =>
-      !others.has(row.apiId) &&
-      row.type === record.type &&
-      row.date === record.date &&
-      row.note === (record.note || record.id),
-  );
-  const units = Math.round(Number(record.amount) * 100);
-  const same = (
-    await Promise.all(matches.map((row) => getJournal(row.apiId, data)))
-  ).filter((row) =>
-    row.lines.some(
-      (line) =>
-        line.currency === record.currency && Math.abs(line.units) === units,
-    ),
-  );
-  return same.length === 1 ? same[0] : null;
-}
-
 // What the journal of an authorised payment still knows and the payment does not:
 // the client's currency, its USD valuation and the day it was posted. Its
 // narration is the payment number. Null when there is no such journal.

@@ -1,7 +1,14 @@
-import { postingAccounts } from "./chart.js";
+import { chartOf, postingAccounts } from "./chart.js";
 import { currencyCodes } from "./currencies.js";
 import { openedOn } from "./openedOn.js";
 import { dateKey } from "../staticData/data.js";
+
+// A server bank holds the id of its ledger account. People know the code.
+const glCode = (bank, data) =>
+  (bank.accountId &&
+    chartOf(data).find((row) => row.id === bank.accountId)?.Code) ||
+  bank["GL code"];
+
 export function transferAccounts(data, bankOnly = false) {
   return [
     ...(bankOnly ? [] : data.Companies).map((c) => ({
@@ -14,7 +21,7 @@ export function transferAccounts(data, bankOnly = false) {
       (b) => b.Status === "Active" && (!bankOnly || b["Bank type"] === "Bank"),
     ).map((b) => ({
       name: (b.Use === "Desk" ? "Desk" : "Bank") + " · " + b.Name,
-      code: bankOnly ? b["GL code"] : b["Bank code"],
+      code: bankOnly ? glCode(b, data) : b["Bank code"],
       currencies:
         !bankOnly && b.Use === "Desk"
           ? [...new Set([b.Currency, "UGX"])]

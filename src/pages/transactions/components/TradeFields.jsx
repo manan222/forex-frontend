@@ -26,6 +26,13 @@ export function TradeFields({
   function change(key, value) {
     setRecord((prev) => {
       const next = { ...prev, [key]: value };
+      // An expense or receipt starts in the currency of its bank.
+      const bank =
+        key === "bank" && summed && data.Banks.find((b) => b.Name === value);
+      if (bank && bank.Currency !== prev.currency) {
+        next.currency = bank.Currency;
+        next.usdRate = "";
+      }
       if (key === "company") next.beneficiary = "";
       if (key === "currency" || key === "target") {
         next.usdRate = "";

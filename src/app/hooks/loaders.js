@@ -32,46 +32,65 @@ export async function loadLookups() {
   return rows.map((row) => (row.id === detail.id ? detail : row));
 }
 
-// Read lists for the dropdowns. GetAll gives the code each list has on the
-// server, e.g. "BankType" for "Bank type", and GenericList is asked with exactly
-// that code. A list that is empty, not created yet or fails to load does not
+// The code each dropdown list has on the server, where it differs from its name
+// here. A list found under another code is remembered until the page reloads.
+const listCodes = {
+  "Account type": "Account Type",
+  "Bank type": "BankType",
+  "Bank use": "BankUser",
+  "Form type": "FormType",
+  "Yes no": "YesNo",
+};
+
+// The values of a list, or null when the server has none under this code.
+async function valuesByCode(code) {
+  try {
+    const lookup = await getLookupByCode(code);
+    return lookup.lines.length ? { ...lookup, code } : null;
+  } catch (err) {
+    if (err.status === 400 || err.status === 404) return null;
+    throw err;
+  }
+}
+
+// Read lists for the dropdowns, each with one GenericList request. Lookup/GetAll
+// is read only when a list has no values under its usual code, to find the one it
+// was renamed to. A list that is empty, not created yet or fails to load does not
 // keep the form closed, but the user is told why its dropdown has no choices.
 export async function readLookups(names, onError) {
-  if (!names.length) return [];
-  function noValues(name) {
-    const text = " list has no values. Add them on the Lists of values page.";
-    onError(Error("The " + name + text));
+  let headers = null; // One request, shared by the lists that need it.
+  async function renamed(name) {
+    headers ||= listLookupHeaders();
+    const rows = await headers;
+    return (
+      rows.find((row) => sameText(row.code, name)) ||
+      rows.find((row) => sameList(row.code, name))
+    )?.code;
   }
-  async function read(headers, name) {
-    const header =
-      headers.find((row) => sameText(row.code, name)) ||
-      headers.find((row) => sameList(row.code, name));
-    if (!header) {
-      noValues(name);
-      return { code: name, lines: [], missing: true };
-    }
+  async function read(name) {
+    const usual = listCodes[name] || name;
     try {
-      const { lines } = await getLookupByCode(header.code);
-      if (!lines.length) noValues(header.code);
+      let lookup = await valuesByCode(usual);
+      if (!lookup) {
+        const code = await renamed(name);
+        if (code && code !== usual) lookup = await valuesByCode(code);
+        if (lookup) listCodes[name] = code;
+      }
+      if (!lookup) {
+        const text =
+          " list has no values. Add them on the Lists of values page.";
+        onError(Error("The " + name + text));
+        return { code: usual, lines: [], missing: true };
+      }
       // Without line ids the Lists of values page must read the list itself.
-      const detailed = lines.every((line) => line.lineId);
-      return { ...header, lines, detailed };
+      return { ...lookup, detailed: lookup.lines.every((line) => line.lineId) };
     } catch (err) {
       if (err.status === 401) throw err;
-      if (err.status === 404) noValues(header.code);
-      else onError(err);
+      onError(err);
       return null; // Keep the values read earlier.
     }
   }
-  try {
-    const headers = await listLookupHeaders();
-    const loaded = await Promise.all(names.map((name) => read(headers, name)));
-    return loaded.filter(Boolean);
-  } catch (err) {
-    if (err.status === 401) throw err;
-    onError(err);
-    return [];
-  }
+  return (await Promise.all(names.map(read))).filter(Boolean);
 }
 
 // Workspace changes that put loaded lists over the earlier copies.
