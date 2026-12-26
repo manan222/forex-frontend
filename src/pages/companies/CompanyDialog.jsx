@@ -1,5 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { requireDetails } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { saveCompany } from "../../services/deltaApi.js";
 import { CompanyForm } from "./components/CompanyForm.jsx";
@@ -17,6 +18,7 @@ export function CompanyDialog({ row }) {
   const page = usePageData("Companies");
   const editing = !!(row?.id || row?.companyId || row?.Name);
   async function save(company) {
+    requireDetails(row);
     const id = company.id || company.companyId || 0;
     const saved = api
       ? await saveCompany({ ...company, id }, data, userId)

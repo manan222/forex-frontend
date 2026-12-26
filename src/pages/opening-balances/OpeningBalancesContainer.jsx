@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { detailsOr, orElse } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { replaceRecord } from "../../app/records.js";
 import { AddButton } from "../../components/AddButton.jsx";
@@ -45,11 +46,12 @@ export function OpeningBalancesContainer() {
       async () => {
         const company = isCompanyBalance(row);
         const [record, offered] = await Promise.all([
-          row.apiId ? getOpeningBalance(row, data) : row,
-          api ? listOpeningChoices(company, data) : [],
+          row.apiId ? detailsOr(getOpeningBalance(row, data), row) : row,
+          api ? orElse(listOpeningChoices(company, data), []) : [],
           catalogs.lookups(["Currency"]),
         ]);
-        setChoices(offered.length ? offered : listedChoices(company, data));
+        const listed = !api || (!company && !offered.length);
+        setChoices(listed ? listedChoices(company, data) : offered);
         return record;
       },
       { wide: false },

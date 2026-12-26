@@ -45,7 +45,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 | `src/app/hooks/pageNeeds.js` | The lists each page loads when it opens |
 
 - **Paging:** `GetAll` is read page by page with `pageNumber` and `pageSize` (10 rows, 100 for the chart of accounts) until `totalPages`. Tables then page, search and sort in the browser.
-- **Forms:** what a form needs, such as details and dropdown lists, is read when it opens. A spinner shows in the dialog meanwhile.
+- **Forms:** what a form needs, such as details and dropdown lists, is read when it opens. A spinner shows in the dialog meanwhile. A read that fails, for example with a 403, shows its message and the form still opens (`src/app/hooks/optional.js`): a dropdown keeps its earlier values and a record shows its listed values. A role, user, company or calendar whose lines could not be read opens but cannot be saved, because saving would remove them. When the calendars cannot be read, closed periods are not checked in the browser, so the server must reject postings to them. Give a role that may open a form the read rights on every endpoint the form uses.
 - **Create answers:** return the new id. When it is missing, the client reads the whole list again to find the record.
 - **Dates:** date-only and time-only values travel as ISO strings.
 
@@ -77,6 +77,8 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 - Saving uses `Create` and `UpdateById/${id}`.
 - The bank code is read-only on screen. `BankMaster` has no field for it, so the client builds it from the id: bank 5 is `BNK-005`. If the server returns `bankCode`, that value is shown instead.
 - GL code is a dropdown filled from `GetGlAccount`. The chosen account's id is saved as `accountId`.
+- Settlement account is a Yes/No dropdown filled from the YesNo lookup. It is saved as the boolean `settlement`, which `GetAll` and `GetById` must return. `GenericList/GetSettlementBanks` should return the banks where it is true.
+- **Wanted:** `openingDate` on `BankMaster`, stored and returned. The form asks for it but the API has no field, so in a server session a transaction may be dated before its bank opened. Once the server returns the date, the client checks it again.
 - Operating unit is not on the form, and `operatingUnit` is not sent in `Create` or `UpdateById`.
 
 ### Companies and beneficiaries (`Companies`)
@@ -111,8 +113,9 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Forex desk (`ForexDesk`)
 
-- The listing reads `GetAll`. Add and edit open in a dialog, and edit reads `GetById/${id}`.
-- Saving uses `Create` and `UpdateById/${id}`. The client sends `sDefExRate` as UGX per USD, `fDefExRate` as foreign units per USD (1 for USD), and the dealer account in both `sBankID` and `fBankID`.
+- The listing reads `GetAll` and shows the document number, date, type, currency, `fAmount`, `exRate`, `sAmount`, accounts and status. Add and edit open in a dialog, and edit reads `GetById/${id}`.
+- Saving uses `Create` and `UpdateById/${id}`, then reads `GetById/${id}` to show what the server stored, such as its `docNum`. The client sends `sDefExRate` as UGX per USD, `fDefExRate` as foreign units per USD (1 for USD), the foreign currency account in `fBankID` and the shilling account in `sBankID`. The form fills Foreign account (`fBankID`) from `GenericList/GetForeignBanks` and Settlement account (`sBankID`) from `GenericList/GetSettlementBanks`. The foreign account sets `fCurrency`; `sCurrency` is UGX, so only settlement banks held in UGX are offered and the bank form refuses Settlement account Yes for any other currency. A ticket cannot be saved without a settlement account. Each journal line posts to the ledger account of its own bank.
+- There is no delete endpoint. Cancelling sends `UpdateById/${id}` with status `Cancelled` and `isPosted` false.
 - `transType` is sent as `Buy` or `Sell`, the only values the API accepts.
 - For a currency other than USD the form asks for both USD rates and works out `exRate` as `sDefExRate / fDefExRate`. If the dealer types `exRate` instead, `fDefExRate` follows it.
 - Editing a posted ticket also updates its journal and both lines. A journal holds no ticket number, so without a link in this browser the client matches it by type, date, narration and amount. It refuses the edit when the match is not certain.
@@ -120,7 +123,10 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### TT payments (`TTPayments`)
 
-- Payments and Approvals read `GetAll`, plus the companies so their names can be shown. Opening a payment reads `GetById/${id}`.
+- Payments and Approvals read `GetAll`, plus `GenericList/GetCompanies` so company names can be shown. The form takes its companies from there and its banks from `GenericList/GetBank`.
+- **Wanted:** `companyId` in each `GetCompanies` row. TT payments and beneficiaries need it, and `currencyId` is not the same id. Until it is there, the listing reads `Companies/GetById/${id}` for each company its payments name and the browser does not know yet. Only a new or draft payment, where any company can be chosen, still reads `Companies/GetAll`, once for companies whose id is not known.
+- **Wanted:** `id`, `bankName`, `currency` and `accountId` in each row of `GetBank`, `GetForeignBanks` and `GetSettlementBanks`, and `bankUse` in `GetBank`. When `GetBank` leaves one out, a TT payment also reads `BankMaster/GetAll`.
+- Opening a payment reads `GetById/${id}`.
 - Save draft, submit, authorise and cancel all use `Create` or `UpdateById/${id}` with the new `status`.
 
 ### Journals (`Journals`)
@@ -133,17 +139,17 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 - Bank reads `GetAll?glType=Bank` and Companies reads `GetAll?glType=Company`, 25 rows per request until the last page. The Companies page and Reports read the same lists for their balances.
 - Edit reads `GetById/${id}`. Values missing there are kept from the listing.
-- The form's bank dropdown reads `GenericList/GetBank` and its company dropdown `GenericList/GetCompanies`. When an answer has no rows, the chart of accounts and `Companies/GetAll` are offered instead. A `GetBank` row needs an `accountId`: without one the bank is shown but its balance cannot be saved.
-- Names in the tables come from `ChartOfAccounts/GetAll` and `Companies/GetAll`, matched by `accountId` and `customerId`, else from the answer itself.
+- The form's bank dropdown reads `GenericList/GetBank` and its company dropdown `GenericList/GetCompanies`. `GetCompanies` returns `currencyId`, `accountName` and `currencyName`; each row is one option, shown as `accountName - currencyName`, and choosing it sets the currency. When `GetBank` has no rows, the chart of accounts is offered instead. A `GetBank` row needs an `accountId`: without one the bank is shown but its balance cannot be saved.
+- Bank names in the table come from `ChartOfAccounts/GetAll`, matched by `accountId`. Company names come from `companyName` in the answer, else from `GetCompanies`, matching `customerId` to `currencyId`.
 - Saving uses `Create` and `UpdateById/${id}`, then reads both lists again. A new record sends `lineType` `Bank` or `Company`, today as `glDate` and no `periodName`. An edited one keeps what it had. `exchangeRate` is units per USD.
-- For a company, `accountId` comes from its row in `GenericList/GetCompanies`, for the same currency when the row names one. It is 0 when there is none.
+- For a company, `customerId` is the `currencyId` of the chosen row, the only id `GetCompanies` returns. `accountId` is sent as 0 unless that row holds one.
 - Before a company balance is saved for a new company or currency, the client reads `Companies/GetById/${id}` and refuses a second one for the same pair.
 
 ### Without an endpoint
 
 Transfers, expenses and loan receipts are kept in this browser. Transfers, expenses and loan receipts still write their journal to the server when posted.
 
-Opening or adding any transaction reads the banks, the calendars with their periods and the chart of accounts. TT payments and transfers also read the companies, and TT payments the lookups Payment mode and Country. All of them read the Currency lookup.
+Opening or adding any transaction reads the banks, the calendars with their periods and the chart of accounts. Desk tickets do not read the chart, and on the Forex desk page the banks are already there. The Forex desk listing itself reads only `ForexDesk/GetAll` and the generic lists `GetForeignBanks`, `GetSettlementBanks` and `GetBank`, for the account names. It never reads `BankMaster/GetAll`. `BankMaster/GetById/${id}` runs only for a bank whose currency the lists leave out, and before posting for one whose `accountId` they leave out. The TT payments and Approvals listings read `TTPayments/GetAll` and the companies. TT payments and transfers also read the companies, and TT payments the lookups Payment mode and Country. All of them read the Currency lookup, except on the Forex desk page, where the foreign account sets the currency.
 
 ## To confirm with the backend
 
@@ -157,7 +163,7 @@ Opening or adding any transaction reads the banks, the calendars with their peri
 8. An `Access-Control-Max-Age` header. Without it the browser repeats its `OPTIONS` check before calls when the app and API are on different addresses.
 9. The field names `BankMaster/GetGlAccount` returns. Swagger does not list them. The client expects `accountId`, `accountCode` and `accountDesc`, as in the chart of accounts, and also accepts a few similar names.
 10. A units-per-USD rate and date for each opening balance on `BankMaster` and on company currencies. The API returns balances without a rate, and `BankMasterV` has no field to save an opening balance, date or rate. Without a rate the balance shows in its own currency but is left out of the USD reports, which name the accounts concerned.
-11. On `GlOpenBalance`: that `lineType` takes the same values as `glType` (`Bank` and `Company`), the field names `GetAll`, `GetById`, `GetBank` and `GetCompanies` return, and which `glDate` and `periodName` a new record should have. Swagger does not describe them.
+11. On `GlOpenBalance`: that `lineType` takes the same values as `glType` (`Bank` and `Company`), the field names `GetAll`, `GetById`, `GetBank` and `GetCompanies` return, which `glDate` and `periodName` a new record should have, that `customerId` holds the `currencyId` of `GetCompanies`, and which `accountId` a company balance needs. Swagger does not describe them.
 
 ## Local rules
 

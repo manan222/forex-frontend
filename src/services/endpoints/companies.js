@@ -6,6 +6,7 @@ import {
   currencyPayload,
   filePayload,
   mapCompany,
+  mapCompanyChoices,
   mapCompanyCurrency,
   mapCompanyFile,
 } from "../mappers/companies.js";
@@ -70,6 +71,71 @@ export async function listCompanies(options = {}) {
     return companies;
   return Promise.all(
     companies.map((company) => withCompanyParts(company, options)),
+  );
+}
+
+// Add the companies with these ids that are not known yet, one request each. Used
+// for the companies existing payments name.
+export async function addCompanies(known, ids, onError) {
+  const missing = [...new Set(ids)].filter(
+    (id) => id && !known.some((company) => company.id === id),
+  );
+  const read = await Promise.all(
+    missing.map(async (id) => {
+      try {
+        const raw = await getRecord("Companies/GetById/" + id);
+        const company = { ...mapCompany(raw), id, companyId: id };
+        // GetCompanies listed it without an id, but with its currencies.
+        const listed = known.find(
+          (row) => !row.id && row.Name === company.Name,
+        );
+        return listed?.Currencies?.length
+          ? { ...company, Currencies: listed.Currencies }
+          : company;
+      } catch (err) {
+        if (err.status === 401) throw err;
+        onError(err);
+        return null;
+      }
+    }),
+  );
+  const added = read.filter((company) => company?.Name);
+  const replaced = (row) =>
+    !row.id && added.some((company) => company.Name === row.Name);
+  return [...known.filter((row) => !replaced(row)), ...added];
+}
+
+// The companies of a TT payment, from GetCompanies. It leaves out the company id
+// that saving and beneficiaries need. `known` are the companies read before and
+// give the id where they can. Only with `ids`, for a form where any company can
+// be chosen, is Companies/GetAll read for the rest. With `all`, known companies
+// missing in GetCompanies are added, for a listing that shows names.
+export async function listCompanyChoices(
+  known,
+  { beneficiaries = false, all = false, ids = false, onError },
+) {
+  const choices = mapCompanyChoices(await readList("GenericList/GetCompanies"));
+  const find = (rows, { id, Name }) =>
+    rows.find((row) => (id ? row.id === id : row.id && row.Name === Name));
+  let master = [];
+  if (ids && choices.some((row) => !row.id && !find(known, row)))
+    try {
+      master = (await apiGetAll("Companies/GetAll")).map(mapCompany);
+    } catch (err) {
+      if (err.status === 401) throw err;
+      onError(err);
+    }
+  const rows = choices.map((choice) => {
+    const full = find(master, choice) || find(known, choice);
+    const id = choice.id || full?.id || 0;
+    return { ...full, ...choice, id, companyId: id, Beneficiaries: [] };
+  });
+  const others = all
+    ? known.filter((row) => row.id && !rows.some(({ id }) => id === row.id))
+    : [];
+  const parts = { currencies: false, files: false, beneficiaries, onError };
+  return Promise.all(
+    [...rows, ...others].map((company) => withCompanyParts(company, parts)),
   );
 }
 

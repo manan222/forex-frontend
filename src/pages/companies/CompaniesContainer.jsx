@@ -1,5 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { detailsOr } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { getCompany } from "../../services/deltaApi.js";
 import { AddButton } from "../../components/AddButton.jsx";
@@ -46,11 +47,15 @@ export function CompaniesContainer() {
     form.open("Edit Company Account", async () => {
       if (!api || !company.id) return company;
       const [remote] = await Promise.all([
-        getCompany(company.id, {
-          currencies: true,
-          files: true,
-          beneficiaries: false,
-        }),
+        detailsOr(
+          getCompany(company.id, {
+            currencies: true,
+            files: true,
+            beneficiaries: false,
+          }),
+          company,
+          !!company.Currencies?.length,
+        ),
         lookups(),
       ]);
       return mergeDetails(company, remote);

@@ -7,28 +7,55 @@ import { notifyError } from "../../components/notify.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { useBusy } from "../../components/useBusy.js";
 import { TransactionList } from "../transactions/components/TransactionList.jsx";
+import { DeskRow, deskColumns, deskExport } from "./components/DeskRow.jsx";
 import { DeskTicket } from "./components/DeskTicket.jsx";
 import { NoDeskAccount } from "./components/NoDeskAccount.jsx";
 import { TicketToolbar } from "./components/TicketToolbar.jsx";
-import { AREA, canEditTicket, isPeriodOpen } from "./deskRules.js";
+import {
+  AREA,
+  bankKey,
+  canEditTicket,
+  foreignKey,
+  isForeign,
+  isPeriodOpen,
+  isSettlement,
+  settlementAccounts,
+  settlementKey,
+} from "./deskRules.js";
 
 // The list of desk tickets. Adding or editing one opens the form in a dialog.
 export function ForexDeskContainer() {
   const app = useApp();
-  const { can, commit, loading } = app;
+  const { api, can, commit, loading } = app;
   const data = usePageData("Banks");
   // Null closes the dialog, {} is a new ticket, a record the one being edited.
   const [ticket, setTicket] = useState(null),
     [cancelling, run] = useBusy();
-  const banks = data.Banks.filter(
-    (b) =>
-      (b.Status === "Active" && b.Use === "Desk") ||
-      // Keep the account of an old ticket, even after it was switched off.
-      (ticket?.bank && b.Name === ticket.bank),
+  // Keep the account of an old ticket, even after it was switched off.
+  const offered = (allowed, saved) =>
+    data.Banks.filter(
+      (b) =>
+        (b.Status !== "Inactive" && allowed(b)) ||
+        (ticket?.id && bankKey(b) === saved),
+    );
+  const banks = offered(isForeign, foreignKey(ticket || {}));
+  const settlementBanks = settlementAccounts(
+    offered(isSettlement, settlementKey(ticket || {})),
+    api,
   );
   const editable = (row) => canEditTicket(row, can);
 
   const closeForm = () => setTicket(null);
+  async function add() {
+    const ready = await app.load(
+      async () => {
+        await app.readLists("Forex buy");
+        return true;
+      },
+      { title: "Add forex dealer desk" },
+    );
+    if (ready) setTicket({});
+  }
   async function open(row) {
     // Without the right to edit, a row opens as a read-only record.
     if (!editable(row)) return app.open(row);
@@ -57,9 +84,7 @@ export function ForexDeskContainer() {
     <>
       <PageHeading title="Forex Dealer Desk">
         {can(AREA, "Create") && (
-          <AddButton onClick={() => setTicket({})}>
-            Add forex dealer desk
-          </AddButton>
+          <AddButton onClick={add}>Add forex dealer desk</AddButton>
         )}
       </PageHeading>
       {!can(AREA, "Create") && (
@@ -73,6 +98,9 @@ export function ForexDeskContainer() {
         go={app.go}
         exportable={can(AREA, "Print")}
         busy={loading}
+        headings={deskColumns}
+        Row={DeskRow}
+        fields={deskExport}
       />
       {ticket && (
         <Modal
@@ -93,8 +121,10 @@ export function ForexDeskContainer() {
               }
               onCancel={ticket.id && can(AREA, "Cancel") ? cancel : null}
             />
-            {!loading && !banks.length && (
+            {!loading && !(banks.length && settlementBanks.length) && (
               <NoDeskAccount
+                foreign={!banks.length}
+                settlement={!settlementBanks.length}
                 onOpenBanks={can("Banks") ? () => app.go(VIEW.banks) : null}
               />
             )}
@@ -102,6 +132,7 @@ export function ForexDeskContainer() {
               record={ticket}
               data={data}
               banks={banks}
+              settlementBanks={settlementBanks}
               save={save}
               canPost={can(AREA, "Post")}
             />

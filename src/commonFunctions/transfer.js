@@ -1,5 +1,6 @@
 import { postingAccounts } from "./chart.js";
 import { currencyCodes } from "./currencies.js";
+import { openedOn } from "./openedOn.js";
 import { dateKey } from "../staticData/data.js";
 export function transferAccounts(data, bankOnly = false) {
   return [
@@ -18,7 +19,7 @@ export function transferAccounts(data, bankOnly = false) {
         !bankOnly && b.Use === "Desk"
           ? [...new Set([b.Currency, "UGX"])]
           : [b.Currency],
-      opened: b["Opening date"],
+      opened: openedOn(b, data),
     })),
     ...(bankOnly ? [] : postingAccounts(data)).map((a) => ({
       name: a.Code + " · " + a.Name,

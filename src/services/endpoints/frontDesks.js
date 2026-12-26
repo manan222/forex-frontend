@@ -2,6 +2,7 @@ import { apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
 import {
   createFrontDeskPayload,
   mapFrontDesk,
+  mergeFrontDesk,
   updateFrontDeskPayload,
 } from "../mappers/frontDesks.js";
 import { createdId } from "./shared.js";
@@ -39,17 +40,29 @@ async function resolveFrontDeskId(record, created, data) {
   return match?.apiId || 0;
 }
 
-// Create or update a ticket. The answer may hold only an id or a message, so
-// keep the values that were sent and take just the id from it.
+// The ticket as the server stored it. It is already saved, so a failed read
+// must not look like a failed save: keep the values that were sent.
+async function readBack(sent, data) {
+  if (!sent.apiId) return sent;
+  try {
+    return mergeFrontDesk(sent, await getFrontDesk(sent.apiId, data));
+  } catch {
+    return sent;
+  }
+}
+
+// Create or update a ticket and return it with the number the server gave it.
 export async function saveFrontDesk(record, data, userId) {
   if (record.apiId) {
     await updateFrontDesk(record, data, userId);
-    return record;
+    return readBack(record, data);
   }
   const created = await createFrontDesk(record, data, userId);
-  return {
-    ...record,
-    apiId: await resolveFrontDeskId(record, created, data),
-    createdBy: userId || 0,
-  };
+  let apiId = 0;
+  try {
+    apiId = await resolveFrontDeskId(record, created, data);
+  } catch {
+    // Saved, but its id is unknown until the listing is loaded again.
+  }
+  return readBack({ ...record, apiId, createdBy: userId || 0 }, data);
 }

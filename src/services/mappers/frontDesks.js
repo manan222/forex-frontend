@@ -4,16 +4,22 @@ const deskType = (value) =>
   /sell/i.test(value || "") ? "Forex sell" : "Forex buy";
 
 export function mapFrontDesk(raw = {}, data = {}) {
-  const bank =
-    named(data.Banks, raw.fBankID) || named(data.Banks, raw.sBankID) || {};
+  // One account can stand for a missing one, never for one that is not listed:
+  // saving would then replace its id.
+  const nameOf = (id) => named(data.Banks, id)?.Name || "";
+  const bank = nameOf(raw.fBankID || raw.sBankID);
+  const localBank = nameOf(raw.sBankID || raw.fBankID);
   const posted = raw.isPosted === true || raw.status === "Posted";
   return {
     type: deskType(raw.transType),
     apiId: raw.id,
+    docNum: raw.docNum || "",
     id: raw.docNum || (raw.id ? "FD-" + raw.id : ""),
     date: asDate(raw.transDate),
-    bank: bank.Name || raw.bank || "",
+    bank,
     bankId: raw.fBankID || raw.sBankID || 0,
+    localBank,
+    localBankId: raw.sBankID || raw.fBankID || 0,
     currency: raw.fCurrency || "",
     target: raw.sCurrency || "UGX",
     amount: raw.fAmount ?? "",
@@ -32,14 +38,30 @@ export function mapFrontDesk(raw = {}, data = {}) {
   };
 }
 
+// The answer of GetById over a ticket the app already holds. Values the answer
+// leaves empty are kept, and an answer that is no ticket changes nothing.
+export function mergeFrontDesk(record, remote) {
+  if (!remote?.apiId) return record;
+  const filled = Object.fromEntries(
+    Object.entries(remote).filter(
+      ([, value]) => value !== "" && value !== null && value !== undefined,
+    ),
+  );
+  return { ...record, ...filled, id: remote.docNum || record.id };
+}
+
 // Body of the ForexDesk endpoints. F is the foreign currency, S the shilling
 // side. Default rates are units per USD, so a USD ticket has an F rate of 1.
 function frontDeskPayload(record, data = {}) {
-  const bank = (data.Banks || []).find((row) => row.Name === record.bank);
+  // Banks can share a name, so the id counts while it still fits the name.
+  const bankIdOf = (name, id) => {
+    const named = (data.Banks || []).filter((row) => name && row.Name === name);
+    return (named.find((row) => row.id === id) || named[0])?.id || id || 0;
+  };
   const amount = Number(record.amount) || 0;
   const rate = Number(record.rate) || 0;
   const usdRate = Number(record.usdRate) || 0;
-  const bankId = bank?.id || record.bankId || 0;
+  const foreignBankId = bankIdOf(record.bank, record.bankId);
   return {
     docNum: String(record.id || ""),
     transDate: asApiDate(record.date),
@@ -59,9 +81,8 @@ function frontDeskPayload(record, data = {}) {
         : rate
           ? Number((usdRate / rate).toFixed(8))
           : 0,
-    // One dealer account holds both currencies of a ticket.
-    sBankID: bankId,
-    fBankID: bankId,
+    sBankID: bankIdOf(record.localBank, record.localBankId),
+    fBankID: foreignBankId,
     isPosted: record.status === "Posted",
     status: record.status || "Draft",
     operatingUnit: record.operatingUnit || "DF",

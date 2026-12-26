@@ -7,6 +7,7 @@ const keys = [
   "date",
   "approvedOn",
   "bank",
+  "localBank",
   "company",
   "beneficiary",
   "destination",
@@ -17,6 +18,8 @@ const keys = [
   "mode",
   "nationality",
 ];
+
+const labels = { localBank: "UGX account" };
 
 // Read-only record of a posted, pending or cancelled transaction.
 export function TradeDetails({ record, exchange }) {
@@ -33,7 +36,7 @@ export function TradeDetails({ record, exchange }) {
         .filter((key) => record[key] !== undefined && record[key] !== "")
         .map((key) => (
           <div key={key}>
-            <span>{key}</span>
+            <span>{labels[key] || key}</span>
             <b>{text(key)}</b>
           </div>
         ))}

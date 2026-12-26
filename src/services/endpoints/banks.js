@@ -1,9 +1,99 @@
 import { apiGet, apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
-import { bankPayload, mapBank, mapGlAccount } from "../mappers/banks.js";
-import { listRows } from "./shared.js";
+import {
+  bankPayload,
+  mapBank,
+  mapBankChoice,
+  mapGlAccount,
+} from "../mappers/banks.js";
+import { listRows, readList } from "./shared.js";
 
 export async function listBanks() {
   return (await apiGetAll("BankMaster/GetAll")).map(mapBank);
+}
+
+// The row of a bank in another list, by id or else by name.
+const sameBank = (rows, { id, Name }) =>
+  rows.find((bank) => (id ? bank.id === id : bank.id && bank.Name === Name));
+
+// A choice over what is known of the bank. A ledger account is named after its
+// bank, so the known name stays.
+const completed = (choice, ...known) => {
+  const full = Object.assign({}, ...known);
+  return { ...full, ...choice, Name: full.Name || choice.Name };
+};
+// A bank without an id or currency could be saved wrongly, so it is not offered.
+const usable = (bank) => bank.id && bank.Name && bank.Currency;
+
+// The banks of a TT payment. BankMaster/GetAll is read only when GetBank leaves
+// out a value that saving needs. `known` are the banks read before.
+export async function listBankChoices(known, onError) {
+  const choices = (await readList("GenericList/GetBank")).map(mapBankChoice);
+  const needed = ["id", "Currency", "accountId", "Use"];
+  let master = [];
+  if (choices.some((bank) => needed.some((key) => bank[key] === undefined)))
+    try {
+      master = await listBanks();
+    } catch (err) {
+      if (err.status === 401) throw err;
+      onError(err);
+    }
+  return choices
+    .map((choice) =>
+      completed(choice, sameBank(master, choice) || sameBank(known, choice)),
+    )
+    .filter(usable);
+}
+
+// Banks for the Forex desk, from GenericList only. GetForeignBanks and
+// GetSettlementBanks fill the two dropdowns: `Foreign` and "Settlement account"
+// tell which one a bank is in. GetBank adds what they leave out, and the names
+// of other banks on older tickets.
+export async function listDeskBanks(known, onError) {
+  const read = async (list) =>
+    (await readList("GenericList/" + list, onError)).map(mapBankChoice);
+  const [all, foreign, settlement] = await Promise.all(
+    ["GetBank", "GetForeignBanks", "GetSettlementBanks"].map(read),
+  );
+  // Only the list a bank came in sets its two flags, never an older copy.
+  const plain = (bank) => {
+    const { Foreign, "Settlement account": settles, ...rest } = bank;
+    return rest;
+  };
+  const older = known.map(plain);
+  const listed = all.map(plain);
+  const banks = new Map();
+  // Later rows are fresher and win over the ones added before.
+  function add(rows, flags) {
+    for (const choice of rows.map(plain)) {
+      const bank = completed(
+        choice,
+        sameBank(older, choice),
+        sameBank(listed, choice),
+      );
+      if (bank.id && bank.Name)
+        banks.set(bank.id, { ...banks.get(bank.id), ...bank, ...flags });
+    }
+  }
+  const neither = { Foreign: false, "Settlement account": "No" };
+  add([...older.filter((bank) => bank.id), ...listed], neither);
+  add(foreign, { Foreign: true });
+  add(settlement, { "Settlement account": "Yes" });
+  // Without its currency a bank cannot be offered. Read that bank alone.
+  return Promise.all(
+    [...banks.values()].map(async (bank) => {
+      const offered = bank.Foreign || bank["Settlement account"] === "Yes";
+      if (bank.Currency || !offered) return bank;
+      try {
+        const { Foreign, "Settlement account": settles } = bank;
+        const full = await getBank(bank.id);
+        return { ...bank, ...full, Foreign, "Settlement account": settles };
+      } catch (err) {
+        if (err.status === 401) throw err;
+        onError(err);
+        return { ...bank, ...neither };
+      }
+    }),
+  );
 }
 
 export async function getBank(id) {

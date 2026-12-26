@@ -1,4 +1,5 @@
 import { mapBeneficiary } from "./beneficiaries.js";
+import { field } from "./shared.js";
 
 export function mapCompanyCurrency(raw = {}) {
   const currency = raw.currencyName || raw.currency || raw.Currency || "USD";
@@ -13,6 +14,27 @@ export function mapCompanyCurrency(raw = {}) {
     status: raw.status || "Active",
     usdRate: raw.usdRate,
   };
+}
+
+// Companies from GenericList/GetCompanies, which has one row per company and
+// currency: { currencyId, accountName, currencyName }. `id` is 0 while the rows
+// carry no companyId; a currencyId must never be used for it.
+export function mapCompanyChoices(rows) {
+  const companies = new Map();
+  for (const raw of rows) {
+    const Name = field(raw, "accountName", "companyName") || "";
+    const id = Number(field(raw, "companyId")) || 0;
+    if (!Name) continue;
+    const key = id || Name;
+    if (!companies.has(key)) companies.set(key, { id, Name, Currencies: [] });
+    const currency = field(raw, "currencyName", "currency");
+    if (currency)
+      companies.get(key).Currencies.push({
+        currencyId: field(raw, "currencyId") || 0,
+        currency,
+      });
+  }
+  return [...companies.values()];
 }
 
 export function currencyPayload(row) {

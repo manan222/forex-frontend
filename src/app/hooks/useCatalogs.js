@@ -1,18 +1,24 @@
 import {
+  addCompanies,
   getLookup,
   getLookupByCode,
+  listBankChoices,
   listBanks,
   listCalendars,
   listChartAccounts,
   listCompanies,
+  listCompanyChoices,
+  listDeskBanks,
 } from "../../services/deltaApi.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { periodMap } from "../../commonFunctions/calendar.js";
 import { notifyError } from "../../components/notify.js";
 import { beneficiariesOf } from "../records.js";
 import { lookupChanges, readLookups } from "./loaders.js";
+import { orElse } from "./optional.js";
 
-// Reference lists a form needs before it opens. Demo sessions already hold
+// Reference lists a form reads before it opens. A list that fails keeps its
+// earlier values and never keeps the form closed. Demo sessions already hold
 // them, so every loader does nothing there.
 export function useCatalogs({ api, workspace, setList }) {
   const { patch, latest } = workspace;
@@ -41,45 +47,81 @@ export function useCatalogs({ api, workspace, setList }) {
 
   async function chart() {
     if (!api) return;
-    patch({ "Chart of accounts": await listChartAccounts() });
+    const accounts = await orElse(listChartAccounts(), null);
+    if (accounts) patch({ "Chart of accounts": accounts });
   }
 
   async function companies() {
     if (!api) return;
-    const rows = await listCompanies({
-      currencies: true,
-      files: false,
-      beneficiaries: false,
-      onError,
-    });
+    const rows = await orElse(
+      listCompanies({
+        currencies: true,
+        files: false,
+        beneficiaries: false,
+        onError,
+      }),
+      null,
+    );
+    if (!rows) return;
     setList("Companies", rows);
     patch({ Companies: rows });
   }
 
-  // Everything a transaction form offers. Company data only where it is used.
-  async function trade(type) {
+  // TT payments and desk tickets take banks and companies from GenericList.
+  const banksFor = (tt, desk) => {
+    const known = latest.current.Banks;
+    if (tt) return listBankChoices(known, onError);
+    return desk ? listDeskBanks(known, onError) : listBanks();
+  };
+  async function companiesFor(tt, companyId) {
+    if (!tt)
+      return listCompanies({
+        currencies: true,
+        files: false,
+        beneficiaries: true,
+        onError,
+      });
+    const known = latest.current.Companies;
+    return listCompanyChoices(
+      companyId ? await addCompanies(known, [companyId], onError) : known,
+      { beneficiaries: true, ids: !companyId, onError },
+    );
+  }
+
+  // Everything a transaction form offers, each list only where it is used. Pass
+  // `banks: false` on a page that has already loaded them, and `currencies:
+  // false` for a form without a currency dropdown. `companyId` is for a TT payment
+  // whose company can no longer change.
+  async function trade(
+    type,
+    { banks = true, currencies = true, companyId = 0 } = {},
+  ) {
     if (!api) return;
     const tt = type === "TT payment";
+    // Desk tickets post to the ledger accounts of their banks, not to the chart.
+    const desk = type === "Forex buy" || type === "Forex sell";
     const [companyRows, Banks, lists, Calendars, accounts] = await Promise.all([
       tt || type === "Transfer"
-        ? listCompanies({
-            currencies: true,
-            files: false,
-            beneficiaries: true,
-            onError,
-          })
+        ? orElse(companiesFor(tt, companyId), null)
         : null,
-      listBanks(),
+      banks ? orElse(banksFor(tt, desk), null) : null,
       readLookups(
-        ["Currency", ...(tt ? ["Payment mode", "Country"] : [])],
+        [
+          ...(currencies ? ["Currency"] : []),
+          ...(tt ? ["Payment mode", "Country"] : []),
+        ],
         onError,
       ),
-      listCalendars({ lines: true, onError }),
-      listChartAccounts(),
+      orElse(
+        listCalendars({ lines: true, onError }),
+        null,
+        " Closed accounting periods could not be checked.",
+      ),
+      desk ? null : orElse(listChartAccounts(), null),
     ]);
     if (companyRows) setList("Companies", companyRows);
-    setList("Banks", Banks);
-    setList("Calendars", Calendars);
+    if (Banks) setList("Banks", Banks);
+    if (Calendars) setList("Calendars", Calendars);
     patch((current) => ({
       ...(companyRows
         ? {
@@ -87,10 +129,14 @@ export function useCatalogs({ api, workspace, setList }) {
             Beneficiaries: beneficiariesOf(companyRows),
           }
         : {}),
-      Banks,
-      Calendars,
-      Calendar: { ...current.Calendar, ...periodMap(Calendars) },
-      "Chart of accounts": accounts,
+      ...(Banks ? { Banks } : {}),
+      ...(Calendars
+        ? {
+            Calendars,
+            Calendar: { ...current.Calendar, ...periodMap(Calendars) },
+          }
+        : {}),
+      ...(accounts ? { "Chart of accounts": accounts } : {}),
       ...lookupChanges(current, lists),
     }));
   }

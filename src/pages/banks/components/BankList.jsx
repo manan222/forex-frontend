@@ -28,6 +28,10 @@ export function BankList({ data, busy, onEdit }) {
         column("Currency"),
         { label: "Balance", render: balance },
         column("Use"),
+        {
+          label: "Settlement account",
+          render: (bank) => bank["Settlement account"] || "No",
+        },
         { label: "Status", render: (bank) => status(bank.Status) },
       ]}
       noun="banks"

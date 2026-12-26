@@ -26,7 +26,8 @@ const exported = [
 
 // Transactions of the types a page lists, with search, status filter, export
 // and paging. The dashboard shows only the six most recent.
-// `editable(row)` marks the rows that open in an edit form.
+// `editable(row)` marks the rows that open in an edit form. A page can bring its
+// own table with `headings`, `Row` and `fields`, the exported values.
 export function TransactionList({
   rows,
   view,
@@ -35,6 +36,9 @@ export function TransactionList({
   go,
   exportable,
   busy,
+  headings = columns,
+  Row = TransactionRow,
+  fields = exported,
 }) {
   const approvals = view === VIEW.approvals,
     home = view === VIEW.dashboard;
@@ -82,10 +86,7 @@ export function TransactionList({
             </button>
           )}
           {home && (
-            <button
-              className="outline"
-              onClick={() => go(VIEW.transactions)}
-            >
+            <button className="outline" onClick={() => go(VIEW.transactions)}>
               View all <ArrowRight />
             </button>
           )}
@@ -94,8 +95,8 @@ export function TransactionList({
               className="outline"
               onClick={() =>
                 csv("transactions", [
-                  exported,
-                  ...filtered.map((row) => exported.map((key) => row[key])),
+                  fields,
+                  ...filtered.map((row) => fields.map((key) => row[key])),
                 ])
               }
             >
@@ -120,17 +121,17 @@ export function TransactionList({
         <table>
           <thead>
             <tr>
-              {columns.map((title) => (
+              {headings.map((title) => (
                 <th key={title}>{title}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {busy ? (
-              <TableBusy columns={columns.length} />
+              <TableBusy columns={headings.length} />
             ) : (
               (home ? filtered.slice(0, 6) : page).map((row) => (
-                <TransactionRow
+                <Row
                   key={row.id}
                   row={row}
                   showParties={[VIEW.payments, VIEW.approvals].includes(view)}
@@ -139,7 +140,9 @@ export function TransactionList({
                 />
               ))
             )}
-            {!busy && !filtered.length && <EmptyRow columns={columns.length} />}
+            {!busy && !filtered.length && (
+              <EmptyRow columns={headings.length} />
+            )}
           </tbody>
         </table>
       </div>

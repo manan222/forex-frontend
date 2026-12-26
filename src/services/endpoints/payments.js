@@ -6,10 +6,14 @@ import {
 } from "../mappers/payments.js";
 import { createdId } from "./shared.js";
 
-export async function listTTPayments(data) {
-  return (await apiGetAll("TTPayments/GetAll")).map((row) =>
-    mapTTPayment(row, data),
-  );
+// `readCompanies(ids)` returns the companies including those of the payments, so
+// their names can be shown.
+export async function listTTPayments(data, readCompanies) {
+  const rows = await apiGetAll("TTPayments/GetAll");
+  const Companies = readCompanies
+    ? await readCompanies(rows.map((row) => row.companyId))
+    : data.Companies;
+  return rows.map((row) => mapTTPayment(row, { ...data, Companies }));
 }
 
 export async function getTTPayment(id, data) {

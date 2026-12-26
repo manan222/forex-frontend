@@ -1,5 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { detailsOr } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { replaceRecord } from "../../app/records.js";
 import {
@@ -31,9 +32,9 @@ export function BeneficiariesContainer() {
   const edit = (beneficiary) =>
     form.open("Edit beneficiary", async () => {
       if (!api || !beneficiary.id) return beneficiary;
-      const remote = await getCompanyBeneficiary(
-        beneficiary.id,
-        beneficiary.Company,
+      const remote = await detailsOr(
+        getCompanyBeneficiary(beneficiary.id, beneficiary.Company),
+        beneficiary,
       );
       return {
         ...beneficiary,

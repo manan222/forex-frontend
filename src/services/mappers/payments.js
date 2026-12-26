@@ -42,23 +42,31 @@ export function ttPaymentPayload(record, data = {}) {
     (row) => row.Name === record.beneficiary && row.Company === record.company,
   );
   const bank = (data.Banks || []).find((row) => row.Name === record.bank);
+  // The chosen names come first: the ids on an edited record can be old.
+  const companyId = company?.id || record.companyId || 0;
+  if (!companyId)
+    throw Error(
+      "The server gave no id for " +
+        record.company +
+        ", so it cannot be saved.",
+    );
   return {
     id: record.apiId || 0,
     docNum: String(record.id || ""),
     transNum: String(record.id || ""),
     transDate: asApiDate(record.date) || asDate(record.date),
     paymentMode: record.mode || "",
-    companyId: record.companyId || company?.id || 0,
+    companyId,
     receivingCountry: record.recipientCountry || record.destination || "",
     receivingCurrency: record.currency || "",
     receivingAmount: Number(record.amount) || 0,
     exchangeRate: Number(record.rate) || 0,
     defaultExchangeRate: Number(record.defaultRate || record.rate) || 0,
     swiftCharges: Number(record.fee) || 0,
-    beneficiaryId: record.beneficiaryId || beneficiary?.id || 0,
+    beneficiaryId: beneficiary?.id || record.beneficiaryId || 0,
     invoiceRef: record.invoice || "",
     approvalDate: record.approvedOn ? asApiDateTime(record.approvedOn) : null,
-    fundingBank: record.bankId || bank?.id || 0,
+    fundingBank: bank?.id || record.bankId || 0,
     bankRate: Number(record.bankRate) || 0,
     bankSwiftCharges: Number(record.bankFee) || 0,
     status: record.status || "Draft",

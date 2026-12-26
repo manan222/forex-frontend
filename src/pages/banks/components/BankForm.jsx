@@ -24,7 +24,7 @@ export function BankForm({ row, data, glAccounts, save, close }) {
       wide
       title={adding ? "Add bank account" : "Banks"}
       submitLabel={adding ? "Save bank account" : "Save changes"}
-      check={() => bankProblem(v, row, data.Banks)}
+      check={() => bankProblem(v, row, data.Banks, Array.isArray(data.Lookups))}
       save={() => save(v)}
       close={close}
     >
@@ -46,6 +46,12 @@ export function BankForm({ row, data, glAccounts, save, close }) {
         ...lov(data, "Bank type", row["Bank type"]),
       })}
       {field("Use", "Use", lov(data, "Bank use", row.Use))}
+      {/* Yes offers the bank as the UGX account of a Forex desk ticket. */}
+      {field(
+        "Settlement account",
+        "Settlement account",
+        lov(data, "Yes no", v["Settlement account"]),
+      )}
       {field("Opening date", "Opening date", { type: "date" })}
       {field("Opening balance", "Opening balance", { type: "amount" })}
       {field("usdRate", (v.Currency || "Units") + " per USD", {

@@ -123,6 +123,7 @@ export const masters = {
     "Opening date": "date",
     "Opening balance": "amount",
     usdRate: "number",
+    "Settlement account": ["Yes", "No"],
     "Display on reports": ["Yes", "No"],
     Status: "lov:Status",
   },
@@ -339,6 +340,7 @@ export const seed = {
     "Account title": Name,
     "Bank type": "Bank",
     Use: "Desk",
+    "Settlement account": "Yes",
     "Opening date": ago(90),
     usdRate: rates.USD / rates[codes[i]],
     "Display on reports": "Yes",
@@ -489,6 +491,7 @@ seed.Banks.push(
     "Account title": ["Delta Forex Bureau Limited", "Delta Trading Limited"][i],
     "Opening balance": 0,
     Use: "TT",
+    "Settlement account": "No",
   })),
 );
 const series = [

@@ -1,5 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { detailsOr, orElse, requireDetails } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { setPassword } from "../../services/auth.js";
@@ -29,9 +30,10 @@ export function UsersContainer() {
   async function loadChoices() {
     if (!api) return [];
     const [roles] = await Promise.all([
-      listRoles(),
+      orElse(listRoles(), null),
       app.catalogs.lookups(["Status"]),
     ]);
+    if (!roles) return app.latest.current.Roles;
     app.patch((current) => ({ Roles: mergeRoles(current.Roles, roles) }));
     return roles;
   }
@@ -44,7 +46,8 @@ export function UsersContainer() {
     form.open("Edit user · " + user.Username, async () => {
       if (!api || !user.id) return user;
       const [remote, roles] = await Promise.all([
-        getUser(user.id),
+        // Without the assigned roles, saving would take them away.
+        detailsOr(getUser(user.id), user, !!user.Roles?.length),
         loadChoices(),
       ]);
       const assigned = remote.Roles?.length ? remote.Roles : user.Roles || [];
@@ -71,6 +74,7 @@ export function UsersContainer() {
     )?.id;
   }
   async function save(user) {
+    requireDetails(opened);
     // The password itself is never stored in this browser. The demo keeps a
     // salted hash; in a server session only the server receives it.
     const { Password, ...record } = user;

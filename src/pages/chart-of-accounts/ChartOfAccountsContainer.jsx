@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Download, Layers } from "lucide-react";
 import { useApp } from "../../app/AppContext.js";
+import { detailsOr } from "../../app/hooks/optional.js";
 import { mergeAccounts } from "../../app/records.js";
 import {
   LEVELS,
@@ -70,7 +71,9 @@ export function ChartOfAccountsContainer() {
   }
 
   const read = async (account) =>
-    api && account.id ? getChartAccount(account.id) : account;
+    api && account.id
+      ? detailsOr(getChartAccount(account.id), account)
+      : account;
   const save = (parent) => async (edit) => {
     const account = edit.Code
       ? edit
@@ -85,10 +88,7 @@ export function ChartOfAccountsContainer() {
     if (!account.Code)
       throw Error("This level is full under " + parent.Name + ".");
     const message =
-      account.Code +
-      " · " +
-      account.Name +
-      (edit.Code ? " updated" : " added");
+      account.Code + " · " + account.Name + (edit.Code ? " updated" : " added");
     if (!api)
       return app.update(
         (current) => ({ [form]: mergeAccounts(current[form], [account]) }),

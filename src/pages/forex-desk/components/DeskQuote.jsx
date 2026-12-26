@@ -14,6 +14,12 @@ export function DeskQuote({ side, currency, local, amount, rate, quote }) {
         {side} · Total ({local ? currency : "UGX"})
       </small>
       <strong>{valid ? fmt(total) : "—"}</strong>
+      {rate > 0 && (
+        <small>
+          1 {currency} = UGX{" "}
+          {Number(rate).toLocaleString("en-US", { maximumFractionDigits: 6 })}
+        </small>
+      )}
       {currency !== "USD" && base.valid && (
         <small>Base amount · USD {fmt(base.usd / 100)}</small>
       )}

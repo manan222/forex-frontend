@@ -1,8 +1,15 @@
-import { active, asDate, field } from "./shared.js";
+import { active, asDate, field, isOn } from "./shared.js";
 
 // The API has no bank code. Until it returns one, the record id makes it.
 const bankCode = (raw, id) =>
   raw.bankCode || (id ? "BNK-" + String(id).padStart(3, "0") : "");
+
+// The mark tells this date from one that only the bank form filled in, see
+// openedOn.js.
+function openingDateOf(raw) {
+  const date = asDate(field(raw, "openingDate"));
+  return date ? { "Opening date": date, openingDateFromServer: true } : {};
+}
 
 export function mapBank(raw = {}) {
   return {
@@ -22,13 +29,48 @@ export function mapBank(raw = {}) {
     "GL code": raw.accountId ? String(raw.accountId) : "0000",
     accountId: raw.accountId || 0,
     userId: raw.userId || 0,
-    ...(raw.openingDate ? { "Opening date": asDate(raw.openingDate) } : {}),
+    // Left out when the answer has no such field, so a listed value is kept.
+    ...((raw.settlement ?? null) === null
+      ? {}
+      : { "Settlement account": isOn(raw.settlement) ? "Yes" : "No" }),
+    ...openingDateOf(raw),
     ...(raw.openingBalance !== undefined
       ? { "Opening balance": raw.openingBalance }
       : {}),
     ...(raw.usdRate || raw.currency === "USD"
       ? { usdRate: raw.usdRate || 1 }
       : {}),
+  };
+}
+
+// A bank from GenericList. Swagger does not describe the answer, so likely names
+// are tried and what is absent is left out, to be read elsewhere.
+export function mapBankChoice(raw = {}) {
+  const status = field(raw, "status");
+  const settlement = field(raw, "settlement");
+  const account = field(raw, "accountId", "glAccountId");
+  const accountId = account == null ? undefined : Number(account) || 0;
+  const values = {
+    id: Number(field(raw, "bankId", "id", "value")) || undefined,
+    Name: field(raw, "bankName", "name", "text", "accountTitle"),
+    Currency: field(raw, "currency", "currencyName", "currencyCode"),
+    accountId,
+    "GL code": accountId ? String(accountId) : undefined,
+    "Account title": field(raw, "accountTitle"),
+    "Account number": field(raw, "accountNumber"),
+    "Bank type": field(raw, "bankType"),
+    Use: field(raw, "bankUse"),
+    Status: status === undefined ? undefined : active(status),
+    "Settlement account":
+      settlement === undefined ? undefined : isOn(settlement) ? "Yes" : "No",
+  };
+  return {
+    ...Object.fromEntries(
+      Object.entries(values).filter(
+        ([, value]) => value !== undefined && value !== null && value !== "",
+      ),
+    ),
+    ...openingDateOf(raw),
   };
 }
 
@@ -61,6 +103,7 @@ export function bankPayload(bank, userId) {
     bankType: bank["Bank type"] || "Bank",
     bankUse: bank.Use || "Transfer",
     status: bank.Status !== "Inactive",
+    settlement: bank["Settlement account"] === "Yes",
     accountId: Number(bank["GL code"]) || 0,
     displayReport: bank["Display on reports"] || "Yes",
     userId: userId || bank.userId || 0,

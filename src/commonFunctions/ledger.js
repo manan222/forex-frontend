@@ -3,11 +3,18 @@ import { ttEntries } from "./tt.js";
 import { ago, dateKey, seed, CASH_ACCOUNT } from "../staticData/data.js";
 
 // Signed integer hundredths. A positive amount is a debit.
+import { openedOn } from "./openedOn.js";
 import { cents, usdCents, fxValue } from "./usd.js";
 export { cents };
 export const bankName = (n) => "Bank · " + (n || "Unassigned");
 export const clientName = (n) => "Client · " + (n || "Unassigned");
 export const desk = (n) => "Desk · " + n;
+// The ledger account of a bank, by its Use. A bank no longer listed counts as a
+// dealer account, as only those could be on older tickets.
+const bankAccount = (data, name) => {
+  const use = data.Banks.find((b) => b.Name === name)?.Use;
+  return !use || use === "Desk" ? desk(name) : bankName(name);
+};
 const capital = "Opening equity";
 export const scenario = {
   ...seed,
@@ -310,8 +317,16 @@ export function journal(data) {
         const dir = type === "Forex buy" ? 1 : -1;
         const { usd, settlement, ugxRate, valid } = fxValue(r);
         if (!valid) throw Error("Missing or invalid USD conversion on " + id);
-        post(desk(bank), c, dir * units, ugxRate / r.rate, dir * usd);
-        post(desk(bank), "UGX", -dir * settlement, ugxRate, -dir * usd);
+        post(
+          bankAccount(data, bank),
+          c,
+          dir * units,
+          ugxRate / r.rate,
+          dir * usd,
+        );
+        // Older tickets hold both currencies on one account.
+        const local = bankAccount(data, r.localBank || bank);
+        post(local, "UGX", -dir * settlement, ugxRate, -dir * usd);
         break;
       }
       case "Expense":
@@ -380,7 +395,8 @@ export function journal(data) {
   // explicitly remove its carrying value before applying the opening stock.
   for (const b of data.Banks.filter((b) => b.Use === "Desk" && bankValued(b))) {
     const account = desk(b.Name),
-      date = b["Opening date"];
+      date = openedOn(b, data);
+    if (!date) continue;
     const prior = balances(
       lines.filter((l) => l.account === account && l.date < date),
     );
@@ -493,17 +509,14 @@ export function deskBalance(data, bank, currency) {
   if (!inventories.has(data)) {
     inventories.set(
       data,
-      balances(
-        journal(data).filter(
-          (l) => l.account.startsWith("Desk · ") && l.date <= dateKey(),
-        ),
-      ),
+      balances(journal(data).filter((l) => l.date <= dateKey())),
     );
   }
   return (
     (inventories
       .get(data)
-      .find((s) => s.account === desk(bank) && s.currency === currency)
-      ?.units || 0) / 100
+      .find(
+        (s) => s.account === bankAccount(data, bank) && s.currency === currency,
+      )?.units || 0) / 100
   );
 }

@@ -76,7 +76,11 @@ export function CalendarForm({ row, save, close, canEdit }) {
             }
           />
         ) : (
-          <p>The calendar periods appear here after you save.</p>
+          <p>
+            {row.unread && saved
+              ? "The periods of this calendar could not be read."
+              : "The calendar periods appear here after you save."}
+          </p>
         )}
         {error && <p role="alert">{error}</p>}
         <footer>

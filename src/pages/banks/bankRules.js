@@ -11,6 +11,7 @@ export const newBank = () => ({
   Currency: "USD",
   "Bank type": "Bank",
   Use: "Transfer",
+  "Settlement account": "No",
   "Opening date": dateKey(),
   "Opening balance": 0,
   usdRate: 1,
@@ -21,6 +22,7 @@ export const newBank = () => ({
 // Server records can miss fields the form requires. Fill them for editing.
 export const editableBank = (row) => ({
   ...row,
+  "Settlement account": row["Settlement account"] || "No",
   "Opening date": row["Opening date"] || dateKey(),
   // "0000" stands for no account, so the user has to choose one.
   "GL code": row["GL code"] === "0000" ? "" : row["GL code"] || "",
@@ -47,8 +49,15 @@ const required = [...unique, "Short name", "Account title"];
 const text = (value) => String(value ?? "").trim();
 
 // Returns a message, or "" when the bank can be saved. `row` is the bank being
-// edited, which must not clash with itself.
-export function bankProblem(bank, row, banks) {
+// edited, which must not clash with itself. The `server` accepts only a UGX bank
+// as the settlement account of a ticket.
+export function bankProblem(bank, row, banks, server) {
+  if (
+    server &&
+    bank["Settlement account"] === "Yes" &&
+    !sameText(bank.Currency, "UGX")
+  )
+    return "A settlement account must be in UGX. Change the currency or set Settlement account to No.";
   const others = othersOf(banks, row);
   const taken = unique.find((key) =>
     others.some((other) => text(bank[key]) && sameText(other[key], bank[key])),

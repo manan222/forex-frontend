@@ -1004,14 +1004,6 @@ section header select {
     margin: 0;
   }
 }
-.demo {
-  font-size: 11px;
-  font-weight: 520;
-  background: #f0f1eb;
-  color: #646753;
-  border-radius: 5px;
-  padding: 3px 6px;
-}
 .allocations {
   border-block: 1px solid var(--border);
   padding: 12px 0;
@@ -1070,9 +1062,6 @@ section header select {
   }
 }
 @media (max-width: 375px) {
-  .demo {
-    display: none;
-  }
   .records table {
     font-size: 11px;
   }
@@ -1108,31 +1097,25 @@ dialog:has(.dealer) article header {
   box-shadow: none;
   overflow: visible;
 }
-.funds,
 .desk-summary,
 .switch {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-/* One row, however many fields it holds. */
+/* Foreign side, settlement side, then the date or the deal rate. */
 .desk-fields {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
 }
-.funds {
-  margin-bottom: 12px;
+.desk-account small {
+  display: block;
+  margin-top: 5px;
 }
-.funds section {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-  padding: 9px 14px;
+.desk-amount > :last-child {
+  grid-column: span 2;
 }
 .dealer small {
   font-weight: 590;
@@ -1275,7 +1258,6 @@ dialog:has(.dealer) article header {
 }
 @media (max-width: 850px) {
   .desk-fields {
-    grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .desk-fields .desk-currency {
@@ -1283,12 +1265,8 @@ dialog:has(.dealer) article header {
   }
 }
 @media (max-width: 600px) {
-  .funds,
   .desk-fields {
     gap: 8px;
-  }
-  .funds section {
-    padding: 8px 10px;
   }
   .desk-summary {
     grid-template-columns: 1fr;

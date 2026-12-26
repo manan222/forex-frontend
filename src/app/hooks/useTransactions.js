@@ -3,6 +3,7 @@ import { pendingTT } from "../../commonFunctions/tt.js";
 import { journal } from "../../commonFunctions/ledger.js";
 import {
   findDeskJournal,
+  getBank,
   getFrontDesk,
   getTTPayment,
   postedJournal,
@@ -10,6 +11,7 @@ import {
   saveJournal,
   saveTTPayment,
 } from "../../services/deltaApi.js";
+import { mergeFrontDesk } from "../../services/mappers.js";
 import { notifyError } from "../../components/notify.js";
 import {
   moduleFor,
@@ -17,6 +19,7 @@ import {
   types,
 } from "../../pages/transactions/transactionConfig.js";
 import { VIEW } from "../views.js";
+import { detailsOr } from "./optional.js";
 
 const isDesk = (type) => type === "Forex buy" || type === "Forex sell";
 const isWide = (type) => /^TT|transfer$/i.test(type); // Forms in a wide dialog.
@@ -74,22 +77,29 @@ export function useTransactions({
       can(moduleFor(kind)),
   );
 
+  // The lists a transaction form needs. The Forex desk page has the banks, unless
+  // they failed to load, and its form takes the currency from the account.
+  const readLists = (type, row) =>
+    catalogs.trade(type, {
+      companyId: row?.apiId && row.status !== "Draft" ? row.companyId : 0,
+      banks: view !== VIEW.forexDesk || !lists.Banks.length,
+      currencies: view !== VIEW.forexDesk,
+    });
+
   async function readDetails(row) {
     if (!api || !row?.type) return row;
-    await catalogs.trade(row.type);
+    await readLists(row.type, row);
     if (!row.apiId) return row;
-    if (isDesk(row.type)) {
-      const remote = await getFrontDesk(row.apiId, latest.current);
-      return {
-        ...row,
-        ...remote,
-        id: row.id,
-        bank: remote.bank || row.bank,
-        usdRate: remote.usdRate || row.usdRate,
-      };
-    }
+    if (isDesk(row.type))
+      return mergeFrontDesk(
+        row,
+        await detailsOr(getFrontDesk(row.apiId, latest.current), row),
+      );
     if (row.type !== "TT payment") return row;
-    const remote = await getTTPayment(row.apiId, latest.current);
+    const remote = await detailsOr(
+      getTTPayment(row.apiId, latest.current),
+      row,
+    );
     return {
       ...row,
       ...remote,
@@ -111,7 +121,7 @@ export function useTransactions({
     },
   ) => load(() => readDetails(row), dialog);
   async function open(row) {
-    // Do not open a form on partial data: a failed load only shows its error.
+    // Nothing to show when the user closed the dialog or the session expired.
     const trade = await readTransaction(row);
     if (trade) show({ trade });
   }
@@ -119,7 +129,7 @@ export function useTransactions({
   async function create(type) {
     const ready = await load(
       async () => {
-        await catalogs.trade(type);
+        await readLists(type);
         return true;
       },
       { title: type, wide: isWide(type) },
@@ -181,18 +191,48 @@ export function useTransactions({
     return entry;
   }
 
+  // The journal of a desk ticket posts to the ledger accounts of its banks. The
+  // desk's bank lists can leave them out, so read a missing one before saving.
+  // Returns the account ids of the foreign and the shilling line.
+  async function readLedgerAccounts(record) {
+    if (!api || !isDesk(record.type) || record.status !== "Posted") return null;
+    async function accountOf(name, id) {
+      const named = latest.current.Banks.filter((row) => row.Name === name);
+      const bank = named.find((row) => row.id === id) || named[0];
+      if (bank?.accountId) return bank.accountId;
+      const accountId = bank?.id && (await getBank(bank.id)).accountId;
+      if (!accountId)
+        throw Error(
+          (name || "This account") +
+            " has no GL code, so the ticket cannot be posted. Set it in Banks.",
+        );
+      return accountId;
+    }
+    return {
+      foreign: await accountOf(record.bank, record.bankId),
+      local: await accountOf(
+        record.localBank || record.bank,
+        record.localBankId || record.bankId,
+      ),
+    };
+  }
+
   // Save a transaction. Order matters: check the journal, save the
   // transaction, then post its journal entry.
   async function commit(record) {
     const draft = { ...record, id: record.id || nextId(latest.current.rows) };
     ledgerOf(draft); // Throws before anything is saved when USD does not balance.
+    const accounts = await readLedgerAccounts(draft);
     const entered = await journalToEdit(draft);
     if (entered) draft.journalId = entered.apiId;
     let saved = await saveRemote(draft);
     let journalError = null;
     if (api && journalStatuses.includes(saved.status)) {
       try {
-        const lines = ledgerOf(saved).map((line) => {
+        const lines = ledgerOf(saved).map((entry) => {
+          const accountId =
+            accounts?.[entry.currency === "UGX" ? "local" : "foreign"];
+          const line = accountId ? { ...entry, accountId } : entry;
           // A desk entry has one shilling line and one foreign line.
           const existing = entered?.lines.find(
             (row) => (row.currency === "UGX") === (line.currency === "UGX"),
@@ -255,6 +295,7 @@ export function useTransactions({
     deskRows,
     pending,
     allowedTypes,
+    readLists,
     readTransaction,
     open,
     create,

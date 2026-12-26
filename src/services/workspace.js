@@ -63,7 +63,12 @@ export function loadWorkspace() {
     stored["Opening balances"] = (stored["Opening balances"] || []).filter(
       (row) => row.apiId,
     );
-  } else upgradeLists(stored);
+  } else {
+    upgradeLists(stored);
+    // Demo dealer accounts saved before the field existed settle desk tickets.
+    for (const bank of stored.Banks)
+      if (bank.Use === "Desk") bank["Settlement account"] ??= "Yes";
+  }
   return upgradeAccess(upgradeChart(upgradeDemo(stored)));
 }
 export function saveWorkspace(next) {

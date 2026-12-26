@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import {
+  addCompanies,
   listBanks,
   listCalendars,
   listCompanies,
+  listCompanyChoices,
+  listDeskBanks,
   listForms,
   listForexDesks,
   listJournals,
@@ -69,6 +72,16 @@ export function useServerData({ enabled, view, username, workspace }) {
       return rows;
     }
 
+    async function companiesOf(ids) {
+      const { Companies: known } = latest.current;
+      const Companies = await addCompanies(known, ids, onError);
+      if (live) {
+        setList("Companies", Companies);
+        patch({ Companies });
+      }
+      return Companies;
+    }
+
     // Independent lists.
     const masters = () => [
       load(
@@ -81,6 +94,19 @@ export function useServerData({ enabled, view, username, workspace }) {
             ? { Beneficiaries: beneficiariesOf(rows) }
             : {}),
         }),
+      ),
+      load(
+        needs.companyChoices,
+        "Companies",
+        () =>
+          listCompanyChoices(latest.current.Companies, { all: true, onError }),
+        (Companies) => ({ Companies }),
+      ),
+      load(
+        needs.deskBanks,
+        "Banks",
+        () => listDeskBanks(latest.current.Banks, onError),
+        (Banks) => ({ Banks }),
       ),
       load(needs.banks, "Banks", listBanks, (Banks) => ({ Banks })),
       load(needs.users, "Users", listUsers, (Users) => ({ Users })),
@@ -126,7 +152,11 @@ export function useServerData({ enabled, view, username, workspace }) {
       load(
         needs.payments,
         "payments",
-        () => listTTPayments(latest.current),
+        () =>
+          listTTPayments(
+            latest.current,
+            needs.companyChoices ? companiesOf : undefined,
+          ),
         (rows) => (current) => ({
           // Drop demo TT payments; keep rows already saved on the server.
           rows: mergeTTPayments(

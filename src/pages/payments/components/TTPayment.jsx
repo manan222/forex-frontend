@@ -75,7 +75,13 @@ export function TTPayment({
       (row) => row.value === value,
     );
     if (!account) return;
-    const next = { ...r, company: account.company, beneficiary: "" };
+    const next = {
+      ...r,
+      company: account.company,
+      companyId: 0, // Belongs to the company chosen before.
+      beneficiary: "",
+      beneficiaryId: 0,
+    };
     // Another client in the same currency keeps the quote already entered.
     if (account.currency !== r.target) {
       Object.assign(next, {

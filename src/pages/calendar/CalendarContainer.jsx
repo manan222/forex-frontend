@@ -1,5 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { detailsOr, requireDetails } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import {
   buildPeriods,
@@ -27,14 +28,17 @@ export function CalendarContainer() {
     form.open("Add calendar", async () =>
       newCalendar(
         api
-          ? await getNextCalendar()
+          ? // The server assigns the year and dates. Never guess them here.
+            await detailsOr(getNextCalendar(), {}, false)
           : { ...nextFiscalYear(rows), "Operating unit": "DF" },
       ),
     );
   // The list has no period lines. Read them with the calendar.
   const edit = (calendar) =>
     form.open("Edit calendar", async () =>
-      api && calendar.id ? getCalendar(calendar.id) : calendar,
+      api && calendar.id
+        ? detailsOr(getCalendar(calendar.id), calendar, false)
+        : calendar,
     );
   // Demo workspace: assign the values the server would return.
   const saveLocal = (calendar) =>
@@ -52,6 +56,7 @@ export function CalendarContainer() {
         };
   // Returns the saved calendar, so the form can show the assigned values.
   async function save(calendar) {
+    requireDetails(modal.row);
     const adding = !calendar.id;
     const saved = api
       ? await saveCalendar(calendar, app.userId)
@@ -87,7 +92,7 @@ export function CalendarContainer() {
           row={modal.row}
           save={save}
           close={close}
-          canEdit={can("Calendar", "Edit")}
+          canEdit={can("Calendar", "Edit") && !modal.row.unread}
         />
       )}
     </>

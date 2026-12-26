@@ -1,5 +1,6 @@
 import React from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { detailsOr, orElse, requireDetails } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { roleNames } from "../../commonFunctions/access.js";
 import { getRole, listForms, saveRole } from "../../services/deltaApi.js";
@@ -27,7 +28,9 @@ export function RolesContainer() {
 
   // The form offers the registered forms and reports.
   async function loadForms() {
-    if (api) app.patch({ "Registered forms": await listForms() });
+    if (!api) return;
+    const forms = await orElse(listForms(), null);
+    if (forms) app.patch({ "Registered forms": forms });
   }
   const create = () =>
     form.open("Add role", async () => {
@@ -37,10 +40,15 @@ export function RolesContainer() {
   const open = (role) =>
     form.open("Role · " + role.Name, async () => {
       if (!api || !role.id) return role;
-      const [remote] = await Promise.all([getRole(role.id), loadForms()]);
+      const [remote] = await Promise.all([
+        // The list has only the counts of a role's forms and reports.
+        detailsOr(getRole(role.id), role, !!role.detailed),
+        loadForms(),
+      ]);
       return { ...remote, id: remote.id || role.id, locked: role.locked };
     });
   async function save(role) {
+    requireDetails(opened);
     const record = { ...role, id: opened.id || role.id };
     let saved = record;
     if (api) {
@@ -81,7 +89,9 @@ export function RolesContainer() {
           data={data}
           // A user who may create but not edit still fills in a new role.
           readOnly={
-            !!opened.locked || !can("Roles", opened.Name ? "Edit" : "Create")
+            !!opened.locked ||
+            !!opened.unread ||
+            !can("Roles", opened.Name ? "Edit" : "Create")
           }
           save={save}
           close={close}

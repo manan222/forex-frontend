@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { useApp, usePageData } from "../../app/AppContext.js";
+import { detailsOr, orElse } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { VIEW } from "../../app/views.js";
 import { getBank, listGlAccounts, saveBank } from "../../services/deltaApi.js";
@@ -28,7 +29,7 @@ export function BanksContainer() {
         "Yes no",
         "Status",
       ]),
-      api && listGlAccounts().then(setServerAccounts),
+      api && orElse(listGlAccounts().then(setServerAccounts), null),
     ]);
 
   const add = () =>
@@ -39,7 +40,10 @@ export function BanksContainer() {
   const edit = (bank) =>
     form.open("Banks", async () => {
       if (!api || !bank.id) return bank;
-      const [remote] = await Promise.all([getBank(bank.id), choices()]);
+      const [remote] = await Promise.all([
+        detailsOr(getBank(bank.id), bank),
+        choices(),
+      ]);
       return {
         ...bank,
         ...remote,

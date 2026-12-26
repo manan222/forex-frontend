@@ -15,15 +15,13 @@ const accountCode = (raw, data, accountId) =>
   String(accountId || "");
 const accountName = (raw) =>
   field(raw, "accountDesc", "accountName", "accountTitle", "bankName") || "";
-const companyName = (raw, data, customerId) =>
-  byId(data.Companies, customerId)?.Name ||
-  field(raw, "companyName", "accountName", "customerName") ||
-  "";
 
-export function mapOpeningBalance(raw = {}, data = {}, type) {
+// `companies` are the choices of GetCompanies, whose ids `customerId` holds.
+export function mapOpeningBalance(raw = {}, data = {}, type, companies = []) {
   const currency = field(raw, "currency") || "";
   const accountId = numberOf(raw, "accountId");
   const customerId = numberOf(raw, "customerId", "companyId");
+  const company = companies.find((row) => row.customerId === customerId);
   const id = field(raw, "id", "glOpenBalanceId", "openBalanceId", "glId") || 0;
   return {
     id,
@@ -40,7 +38,10 @@ export function mapOpeningBalance(raw = {}, data = {}, type) {
     ...(type === OPENING_TYPES.company
       ? {
           Company:
-            companyName(raw, data, customerId) || "Company " + customerId,
+            field(raw, "companyName") ||
+            company?.name ||
+            field(raw, "accountName", "customerName") ||
+            "Company " + customerId,
         }
       : {
           Account: accountCode(raw, data, accountId),
@@ -62,19 +63,14 @@ export const mapOpeningAccount = (raw, data) => {
     : { accountId, name: bank };
 };
 
-// A company from GenericList/GetCompanies. It can be listed once per currency.
-export const mapOpeningCompany = (raw, data) => {
-  const customerId = numberOf(raw, "customerId", "companyId", "id", "value");
-  return {
-    customerId,
-    accountId: numberOf(raw, "accountId", "glAccountId"),
-    currency: field(raw, "currency", "currencyName") || "",
-    name:
-      companyName(raw, data, customerId) ||
-      field(raw, "name", "text", "description") ||
-      "",
-  };
-};
+// A company from GenericList/GetCompanies: { currencyId, accountName,
+// currencyName }. A company has one row, and one choice, per currency.
+export const mapOpeningCompany = (raw) => ({
+  customerId: numberOf(raw, "currencyId"),
+  accountId: numberOf(raw, "accountId"),
+  name: field(raw, "accountName") || "",
+  currency: field(raw, "currencyName") || "",
+});
 
 // Body of GlOpenBalance/Create and UpdateById. `today` dates a new record.
 export function openingBalancePayload(record, today) {

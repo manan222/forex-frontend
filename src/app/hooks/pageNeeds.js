@@ -1,16 +1,15 @@
 import { VIEW as V } from "../views.js";
 
-// Which server lists each screen needs before it can show its records.
+// Which server lists each screen needs before it can show its records. What only
+// a transaction form needs is read when the form opens, see trade() in
+// useCatalogs.js.
 const screens = {
-  companies: [
-    V.payments,
-    V.approvals,
-    V.companies,
-    V.beneficiaries,
-    V.openingBalances,
-    V.reports,
-  ],
-  banks: [V.forexDesk, V.banks, V.reports],
+  // TT payments hold a company id. The listing shows its name.
+  companyChoices: [V.payments, V.approvals],
+  companies: [V.companies, V.beneficiaries, V.openingBalances, V.reports],
+  // Desk tickets hold bank ids. The listing shows their names.
+  deskBanks: [V.forexDesk],
+  banks: [V.banks, V.reports],
   desks: [V.dashboard, V.transactions, V.forexDesk, V.reports],
   payments: [V.dashboard, V.transactions, V.payments, V.approvals, V.reports],
   journals: [V.reports],
@@ -20,10 +19,10 @@ const screens = {
   roles: [V.roles],
   forms: [V.registeredForms],
   lookups: [V.listsOfValues],
-  // The Calendar page lists calendars. Posting screens also need their periods.
-  calendars: [V.calendar, V.forexDesk, V.payments, V.approvals, V.reports],
-  periods: [V.forexDesk, V.payments, V.approvals, V.reports],
-  chart: [V.forexDesk, V.chartOfAccounts, V.openingBalances, V.reports],
+  // The Calendar page lists calendars. Vouchers in Reports also need the periods.
+  calendars: [V.calendar, V.reports],
+  periods: [V.reports],
+  chart: [V.chartOfAccounts, V.openingBalances, V.reports],
 };
 
 export function needsOf(view) {
@@ -33,14 +32,14 @@ export function needsOf(view) {
   // Currencies, files and beneficiaries cost one request per company each, so
   // ask only for the parts this screen shows.
   needs.companyParts = {
-    currencies: [V.companies, V.payments, V.approvals].includes(view),
+    currencies: view === V.companies,
     files: view === V.companies,
     beneficiaries: view === V.beneficiaries,
   };
   // Lists for dropdowns on the page itself, or in forms that open without a
   // request of their own. Other forms read their lists when they open.
   needs.dropdowns = [
-    ...([V.companies, V.forexDesk, V.beneficiaries, V.reports].includes(view)
+    ...([V.companies, V.beneficiaries, V.reports].includes(view)
       ? ["Currency"]
       : []),
     ...(view === V.beneficiaries ? ["Country"] : []),

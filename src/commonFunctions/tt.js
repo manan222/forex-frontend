@@ -1,15 +1,19 @@
 import { currencyCodes } from "./currencies.js";
+import { openedOn } from "./openedOn.js";
 import { usdCents } from "./usd.js";
 import { codes, dateKey, fmt, day } from "../staticData/data.js";
 export const pendingTT = (r) =>
   r.status === "Pending" || r.status === "Funding";
+// The server's bank list can leave out all but the currency. What it does not
+// say does not exclude a bank.
+const isOrUnknown = (value, wanted) => value === undefined || value === wanted;
 export const activeBanks = (data) =>
   data.Banks.filter(
     (b) =>
-      b.Status === "Active" &&
       b.Currency === "USD" &&
-      b["Bank type"] === "Bank" &&
-      b.Use === "TT",
+      isOrUnknown(b.Status, "Active") &&
+      isOrUnknown(b["Bank type"], "Bank") &&
+      isOrUnknown(b.Use, "TT"),
   );
 export function remitterNames(data, date) {
   return [
@@ -17,7 +21,7 @@ export function remitterNames(data, date) {
       (data.Banks || [])
         .filter((b) => {
           const type = String(b["Bank type"] || "Bank").toLowerCase();
-          const opened = b["Opening date"];
+          const opened = openedOn(b, data);
           return (
             b.Status !== "Inactive" &&
             type === "bank" &&
@@ -118,7 +122,7 @@ export function authorise(record, inputs, data, actor) {
   if (record.status !== "Funding" || !record.firstOn)
     throw Error("First authorisation required.");
   const bank = activeBanks(data).find((b) => b.Name === inputs.bank);
-  if (!bank || bank["Opening date"] > now)
+  if (!bank || openedOn(bank, data) > now)
     throw Error("Select an active USD funding account.");
   const funded = {
     ...record,

@@ -6,7 +6,8 @@ export function useRecordForm(key) {
   const { api, data, lists, load, show, setList, update } = useApp();
 
   // Open the form in a dialog. `read` returns the record to edit, {} for a new
-  // one. The dialog shows a spinner meanwhile, and stays closed if it fails.
+  // one. The dialog shows a spinner meanwhile. `read` should wrap requests the
+  // form can do without, see optional.js: it stays closed only if `read` fails.
   async function open(title, read, { wide = true } = {}) {
     const row = await load(read, { title, wide });
     if (row) show({ row });

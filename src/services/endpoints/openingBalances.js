@@ -9,12 +9,15 @@ import {
 } from "../mappers/openingBalances.js";
 import { readList } from "./shared.js";
 
-// Both tables of the page in one list, one request for each.
+// Both tables of the page in one list, one request for each. The company list
+// gives the names; without it the ones in the answer are used.
 export async function listOpeningBalances(data) {
+  const companies = await readList("GenericList/GetCompanies", () => {});
+  const choices = companies.map(mapOpeningCompany);
   const tables = await Promise.all(
     Object.values(OPENING_TYPES).map(async (glType) =>
       (await apiGetAll("GlOpenBalance/GetAll", 25, { glType })).map((row) =>
-        mapOpeningBalance(row, data, glType),
+        mapOpeningBalance(row, data, glType, choices),
       ),
     ),
   );
@@ -65,16 +68,9 @@ function withIds(record, data, choices) {
       throw Error("The bank list gives no ledger account for this bank.");
     return { ...record, accountId };
   }
-  const rows = choices.filter((row) => row.name === record.Company);
-  const choice =
-    rows.find((row) => row.currency === record.Currency) || rows[0];
-  const customerId =
-    choice?.customerId ||
-    data.Companies.find((row) => row.Name === record.Company)?.id ||
-    record.customerId;
-  // The account of another company must not stay on the record.
-  const kept = customerId === record.customerId ? record.accountId : 0;
-  return { ...record, customerId, accountId: choice?.accountId || kept };
+  // The form takes the ids of a company from the choice itself.
+  if (!record.customerId) throw Error("Choose a company from the list.");
+  return record;
 }
 
 export async function saveOpeningBalance(record, data, choices) {
