@@ -19,7 +19,7 @@ export function TradeFields({
 }) {
   const { fx, exchange, bankAllocations, needRate, rateCurrency, summed } =
     shape;
-  const banks = data.Banks.filter((b) => b.Status === "Active").map(
+  const banks = data.Banks.filter((b) => b.Status !== "Inactive").map(
     (b) => b.Name,
   );
   // Changing a currency clears the rate. One is never filled in silently.

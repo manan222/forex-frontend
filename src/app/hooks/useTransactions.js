@@ -84,13 +84,15 @@ export function useTransactions({
       can(moduleFor(kind)),
   );
 
-  // The lists a transaction form needs. The Forex desk page has the banks, unless
-  // they failed to load, and its form takes the currency from the account.
+  // The lists a transaction form needs. The Forex desk and Banks pages have the
+  // banks, unless they failed to load. A desk ticket takes its currency from the
+  // account.
   const readLists = (type, row) =>
     catalogs.trade(type, {
       companyId: row?.apiId && row.status !== "Draft" ? row.companyId : 0,
       funding: row?.status === "Funding", // Its bank is chosen next.
-      banks: view !== VIEW.forexDesk || !lists.Banks.length,
+      banks:
+        ![VIEW.forexDesk, VIEW.banks].includes(view) || !lists.Banks.length,
       currencies: view !== VIEW.forexDesk,
     });
 
@@ -158,7 +160,7 @@ export function useTransactions({
       { title: type, wide: isWide(type) },
     );
     if (!ready) return;
-    const bank = latest.current.Banks.find((b) => b.Status === "Active");
+    const bank = latest.current.Banks.find((b) => b.Status !== "Inactive");
     show({
       trade: {
         type,

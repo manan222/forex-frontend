@@ -3,7 +3,6 @@ import {
   getLookup,
   getLookupByCode,
   listBankChoices,
-  listBanks,
   listCalendarPeriods,
   listChartChoices,
   listCompanies,
@@ -61,22 +60,17 @@ export function useCatalogs({ api, workspace, setList }) {
     patch({ Companies: rows });
   }
 
-  // TT payments and desk tickets take banks and companies from GenericList.
+  // Transaction forms take their banks from GenericList. Every form but the first
+  // steps of a TT payment posts to the bank it chooses.
   const banksFor = (tt, desk, funding) => {
     const known = latest.current.Banks;
-    if (tt) return listBankChoices(known, { funding, onError });
-    return desk ? listDeskBanks(known, onError) : listBanks();
+    return desk
+      ? listDeskBanks(known, onError)
+      : listBankChoices(known, { posting: !tt || funding, onError });
   };
   async function companiesFor(tt, companyId) {
-    if (!tt)
-      return listCompanies({
-        currencies: true,
-        files: false,
-        beneficiaries: true,
-        generic: true,
-        onError,
-      });
     const known = latest.current.Companies;
+    if (!tt) return listCompanyChoices(known, { onError });
     return listCompanyChoices(
       companyId ? await addCompanies(known, [companyId], onError) : known,
       { beneficiaries: true, ids: !companyId, onError },
@@ -121,7 +115,8 @@ export function useCatalogs({ api, workspace, setList }) {
       ...(companyRows
         ? {
             Companies: companyRows,
-            Beneficiaries: beneficiariesOf(companyRows),
+            // Only a TT payment reads them.
+            ...(tt ? { Beneficiaries: beneficiariesOf(companyRows) } : {}),
           }
         : {}),
       ...(Banks ? { Banks } : {}),

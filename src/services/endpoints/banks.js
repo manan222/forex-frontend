@@ -21,17 +21,17 @@ const completed = (choice, ...known) => {
   const full = Object.assign({}, ...known);
   return { ...full, ...choice, Name: full.Name || choice.Name };
 };
-// The banks of a TT payment, from GenericList/GetBank only. `known` are the banks
-// read before. With `funding` a payment is about to be paid from one of them:
-// what GetBank leaves out is then read for that bank alone, and a bank that is
-// still without an id or currency is not offered, as it could be saved wrongly.
-export async function listBankChoices(known, { funding = false, onError }) {
+// The banks of a transaction form, from GenericList/GetBank only. `known` are the
+// banks read before. With `posting` the form posts to one of them: what GetBank
+// leaves out is then read for that bank alone, and a bank that is still without an
+// id or currency is not offered, as it could be saved wrongly.
+export async function listBankChoices(known, { posting = false, onError }) {
   const banks = (await readList("GenericList/GetBank"))
     .map(mapBankChoice)
     .map((choice) => completed(choice, sameBank(known, choice)))
     .filter((bank) => bank.Name);
-  if (!funding) return banks;
-  const needed = ["Currency", "accountId", "Use"];
+  if (!posting) return banks;
+  const needed = ["Currency", "accountId", "Use", "Bank type"];
   const full = await Promise.all(
     banks.map(async (bank) => {
       if (!bank.id || needed.every((key) => bank[key] !== undefined))

@@ -18,7 +18,8 @@ export function transferAccounts(data, bankOnly = false) {
       opened: c["Opening date"],
     })),
     ...data.Banks.filter(
-      (b) => b.Status === "Active" && (!bankOnly || b["Bank type"] === "Bank"),
+      (b) =>
+        b.Status !== "Inactive" && (!bankOnly || b["Bank type"] === "Bank"),
     ).map((b) => ({
       name: (b.Use === "Desk" ? "Desk" : "Bank") + " · " + b.Name,
       code: bankOnly ? glCode(b, data) : b["Bank code"],

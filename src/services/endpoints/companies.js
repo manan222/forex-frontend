@@ -116,11 +116,11 @@ export async function addCompanies(known, ids, onError) {
   return [...known.filter((row) => !replaced(row)), ...added];
 }
 
-// The companies of a TT payment, from GetCompanies. It leaves out the company id
-// that saving and beneficiaries need. `known` are the companies read before and
-// give the id where they can. Only with `ids`, for a form where any company can
-// be chosen, is Companies/GetAll read for the rest. With `all`, known companies
-// missing in GetCompanies are added, for a listing that shows names.
+// The companies of a Workspace form or listing, from GetCompanies only. `known` are
+// the companies read before: they fill in what it leaves out, such as the id and
+// the balances. With `all`, known companies missing in GetCompanies are added, for
+// a listing that shows names. `ids` is for a form that saves the id of the chosen
+// company and reads beneficiaries by it: the user is told when ids are missing.
 export async function listCompanyChoices(
   known,
   { beneficiaries = false, all = false, ids = false, onError },
@@ -128,19 +128,28 @@ export async function listCompanyChoices(
   const choices = mapCompanyChoices(await readList("GenericList/GetCompanies"));
   const find = (rows, { id, Name }) =>
     rows.find((row) => (id ? row.id === id : row.id && row.Name === Name));
-  let master = [];
-  if (ids && choices.some((row) => !row.id && !find(known, row)))
-    try {
-      master = (await apiGetAll("Companies/GetAll")).map(mapCompany);
-    } catch (err) {
-      if (err.status === 401) throw err;
-      onError(err);
-    }
   const rows = choices.map((choice) => {
-    const full = find(master, choice) || find(known, choice);
+    const full = find(known, choice);
     const id = choice.id || full?.id || 0;
-    return { ...full, ...choice, id, companyId: id, Beneficiaries: [] };
+    const Currencies = choice.Currencies.map((row) => ({
+      ...full?.Currencies?.find(({ currency }) => currency === row.currency),
+      ...row,
+    }));
+    return {
+      ...full,
+      ...choice,
+      id,
+      companyId: id,
+      Currencies,
+      Beneficiaries: [],
+    };
   });
+  if (ids && rows.some((row) => !row.id))
+    onError(
+      Error(
+        "The company list has no company id for some companies. Their beneficiaries cannot be shown and their payments cannot be saved.",
+      ),
+    );
   const others = all
     ? known.filter((row) => row.id && !rows.some(({ id }) => id === row.id))
     : [];
