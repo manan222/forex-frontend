@@ -59,14 +59,14 @@ export function RegisteredForm({ row, data, save, close }) {
       close={close}
     >
       {field("Type", "Form type", {
-        options: ["Form", "Report"],
+        ...lov(data, "Form type", row.Type),
         disabled: editing,
       })}
       {field("Name", "Form name", { disabled: editing })}
       {field("Prompt", "Prompt")}
       {field("Trans type", "Trans type", { options: kinds, optional: true })}
       {field("Application", "Application", { options: applications })}
-      {field("Linked", "Linked", { options: ["No", "Yes"] })}
+      {field("Linked", "Linked", lov(data, "Yes no", row.Linked))}
       {field("Status", "Status", lov(data, "Status", row.Status))}
     </RecordForm>
   );

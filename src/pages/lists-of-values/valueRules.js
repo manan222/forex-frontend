@@ -1,6 +1,7 @@
 import { prompt } from "../../commonFunctions/access.js";
 import {
   listUses,
+  sameList,
   suggestCode,
   valueProblem,
   valuesOf,
@@ -24,7 +25,7 @@ export const usedByOptions = (data) =>
 // server keeps the chosen page in `application`, demo data in `listUses`. Lists
 // made before that choice existed hold "Management", which is no page.
 export function listUse(data, list) {
-  const builtIn = Object.keys(listUses).find((name) => sameText(name, list));
+  const builtIn = Object.keys(listUses).find((name) => sameList(name, list));
   if (builtIn) return listUses[builtIn];
   const page =
     (data.Lookups || []).find((row) => sameText(row.code, list))?.application ||

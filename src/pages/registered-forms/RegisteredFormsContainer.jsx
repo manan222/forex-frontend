@@ -39,7 +39,7 @@ export function RegisteredFormsContainer() {
     recordForm.open(
       form,
       async () => {
-        await catalogs.lookups(["Status"]);
+        await catalogs.lookups(["Form type", "Yes no", "Status"]);
         return row;
       },
       { wide: false },

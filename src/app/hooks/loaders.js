@@ -6,7 +6,7 @@ import {
   listLookupHeaders,
 } from "../../services/deltaApi.js";
 import { flattenLookups } from "../../services/mappers.js";
-import { markLookupRows } from "../../commonFunctions/lists.js";
+import { markLookupRows, sameList } from "../../commonFunctions/lists.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { mergeAccounts, mergeLookupHeaders } from "../records.js";
 
@@ -32,36 +32,46 @@ export async function loadLookups() {
   return rows.map((row) => (row.id === detail.id ? detail : row));
 }
 
-// Read lists by name for the dropdowns. A list that is empty, not created yet or
-// fails to load does not keep the form closed, but the user is told why its
-// dropdown has no choices.
+// Read lists for the dropdowns. GetAll gives the code each list has on the
+// server, e.g. "BankType" for "Bank type", and GenericList is asked with exactly
+// that code. A list that is empty, not created yet or fails to load does not
+// keep the form closed, but the user is told why its dropdown has no choices.
 export async function readLookups(names, onError) {
-  const noValues = (name) =>
-    onError(
-      Error(
-        "The " +
-          name +
-          " list has no values. Add them on the Lists of values page.",
-      ),
-    );
-  const loaded = await Promise.all(
-    names.map(async (name) => {
-      try {
-        const lookup = await getLookupByCode(name);
-        if (!lookup.lines.length) noValues(name);
-        return { ...lookup, code: lookup.code || name };
-      } catch (err) {
-        if (err.status === 401) throw err;
-        if (err.status === 404) {
-          noValues(name);
-          return { code: name, lines: [], missing: true };
-        }
-        onError(err);
-        return null; // Keep the values read earlier.
-      }
-    }),
-  );
-  return loaded.filter(Boolean);
+  if (!names.length) return [];
+  function noValues(name) {
+    const text = " list has no values. Add them on the Lists of values page.";
+    onError(Error("The " + name + text));
+  }
+  async function read(headers, name) {
+    const header =
+      headers.find((row) => sameText(row.code, name)) ||
+      headers.find((row) => sameList(row.code, name));
+    if (!header) {
+      noValues(name);
+      return { code: name, lines: [], missing: true };
+    }
+    try {
+      const { lines } = await getLookupByCode(header.code);
+      if (!lines.length) noValues(header.code);
+      // Without line ids the Lists of values page must read the list itself.
+      const detailed = lines.every((line) => line.lineId);
+      return { ...header, lines, detailed };
+    } catch (err) {
+      if (err.status === 401) throw err;
+      if (err.status === 404) noValues(header.code);
+      else onError(err);
+      return null; // Keep the values read earlier.
+    }
+  }
+  try {
+    const headers = await listLookupHeaders();
+    const loaded = await Promise.all(names.map((name) => read(headers, name)));
+    return loaded.filter(Boolean);
+  } catch (err) {
+    if (err.status === 401) throw err;
+    onError(err);
+    return [];
+  }
 }
 
 // Workspace changes that put loaded lists over the earlier copies.

@@ -55,7 +55,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Users (`UsersController`)
 
-- The listing reads `GetAll`. Opening a user reads `GetById/${id}`, `Roles/GetAll` and `Lookup/GetByCode/Status`.
+- The listing reads `GetAll`. Opening a user reads `GetById/${id}`, `Roles/GetAll` and `GenericList/GetByCode/Status`.
 - `Create` and `UpdateById/${id}` send identity, dates, login hours, status and `appUserLine`, the assigned roles.
 - `password` is `null` on an update when the user did not type a new one. Keep the old password then.
 
@@ -68,12 +68,12 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Registered forms (`RegisterForm`)
 
-- The listing reads `GetAll`. Opening a form reads only `Lookup/GetByCode/Status`; `GetById` is not used.
+- The listing reads `GetAll`. Opening a form reads only the lookups FormType, YesNo and Status; `GetById` is not used.
 - Saving uses `Create` and `UpdateById/${id}`.
 
 ### Banks (`BankMaster`)
 
-- The listing reads `GetAll`. Opening a bank reads `GetById/${id}`, `GetGlAccount` and the lookups Currency, Bank type and Status. Adding one reads the same lists.
+- The listing reads `GetAll`. Opening a bank reads `GetById/${id}`, `GetGlAccount` and the lookups Currency, BankType, BankUser, YesNo and Status. Adding one reads the same lists.
 - Saving uses `Create` and `UpdateById/${id}`.
 - The bank code is read-only on screen. `BankMaster` has no field for it, so the client builds it from the id: bank 5 is `BNK-005`. If the server returns `bankCode`, that value is shown instead.
 - GL code is a dropdown filled from `GetGlAccount`. The chosen account's id is saved as `accountId`.
@@ -100,11 +100,12 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Lists of values (`Lookup`)
 
-- The page reads `GetAll`, then the values of the open list with `GetById/${id}`, which returns `{header, lines}`. Forms read only the lists they use, with `GetByCode/${code}`.
+- The page reads `GetAll`, then the values of the open list with `GetById/${id}`, which returns `{header, lines}`. Forms read only the lists they use, with `GenericList/GetByCode/${code}`.
 - The client never creates lists on its own. An empty table shows an empty page.
-- Dropdowns show the `lineCode` of the lists `Currency`, `Country`, `Account type`, `Bank type`, `Payment mode` and `Status`, read by those names. Currency and Country also save it. The other four save the name the posting rules use (for example `Credit`), so `lineCode` or `codeDesc` must match that name.
+- Forms read `Lookup/GetAll` first and pass each list's own `code`, unchanged, to `GenericList/GetByCode/${code}`. The lists are `Currency`, `Country`, `Account Type`, `BankType`, `BankUser` (a bank's Use), `YesNo`, `FormType`, `Status` and `Payment mode`. Case, spaces and symbols do not matter when a dropdown looks for its list, and `Company type` also counts as `Account Type`.
+- Dropdowns show the `lineCode`. Currency and Country also save it. The others save the name the posting rules use (for example `Credit`, `Desk` or `Yes`), so `lineCode` or `codeDesc` must match that name.
 - A currency `lineCode` must be a three-letter ISO code. On beneficiaries and TT payments a country `lineCode` must be a two-letter ISO code.
-- `GetByCode` may answer with `{header, lines}` or with the lines alone. A 404 or an answer without lines leaves the dropdown empty, and a message asks the user to add the values. Built-in choices are used in demo sessions only.
+- `GenericList` may answer with `{header, lines}` or with the lines alone. A list that is not in `GetAll`, or has no lines, leaves the dropdown empty, and a message asks the user to add the values. Built-in choices are used in demo sessions only.
 - A new list asks for a name and **Used by**, the page it belongs to. That page name is sent in `application`, for example `Companies`. Lists made before this hold `Management`.
 - Saving uses `Create` or `UpdateById/${id}`, `UpdateLineById/${lineId}` for a changed value and `DeleteLineById/${lineId}` for one that is switched off.
 

@@ -28,6 +28,11 @@ export const Field = React.forwardRef(function Field(
     onChange: (e) => onChange(e.target.value),
     ...props,
   };
+  // Without this the browser shows the first option for a value that is not
+  // offered, while the form still holds and saves the other one.
+  const chosen = options?.some((o) => String(o) === String(common.value))
+    ? common.value
+    : "";
   const mandatory = common.required && !props.readOnly && !props.disabled;
   const input = (
     <input
@@ -49,7 +54,7 @@ export const Field = React.forwardRef(function Field(
       {type === "amount" ? (
         <AmountInput {...common} onValue={onChange} />
       ) : options ? (
-        <select {...common}>
+        <select {...common} value={chosen}>
           <option value="" disabled={!optional}>
             Select…
           </option>

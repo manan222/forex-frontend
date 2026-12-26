@@ -67,7 +67,7 @@ export function TTEntry({
           ))}
         </PlainSelect>
         {field("currency", "Receiving currency", {
-          options: receivingCurrencies(data, country),
+          options: receivingCurrencies(data, country, r.currency),
           disabled: !country,
         })}
         {field("amount", r.target ? "Amount - " + r.target : "Amount", {

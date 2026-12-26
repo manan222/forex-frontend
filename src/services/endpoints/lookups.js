@@ -27,7 +27,7 @@ export async function getLookup(id) {
 export async function getLookupByCode(code) {
   return {
     ...mapLookup(
-      await getRecord("Lookup/GetByCode/" + encodeURIComponent(code)),
+      await getRecord("GenericList/GetByCode/" + encodeURIComponent(code)),
     ),
     detailed: true,
   };

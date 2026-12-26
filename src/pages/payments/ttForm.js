@@ -99,9 +99,13 @@ export const debitAccounts = (data, currency) =>
     }));
   });
 
+// A server session offers only currencies of the Currency list.
+const isListed = (data, code) =>
+  !Array.isArray(data.Lookups) || currencyCodes(data).includes(code);
+
 // Currencies offered for a destination: its own, USD, and any a saved
-// beneficiary there already uses.
-export function receivingCurrencies(data, country) {
+// beneficiary there already uses. `current` stays selectable.
+export function receivingCurrencies(data, country, current) {
   if (!country) return [];
   const [name, local] = country;
   return [
@@ -112,14 +116,17 @@ export function receivingCurrencies(data, country) {
         (b) => b.Currency,
       ),
     ]),
-  ];
+  ].filter((code) => code === current || isListed(data, code));
 }
 
 // Apply one field change and clear every value that depended on the old one.
 export function changePayment(payment, key, value, data) {
   const next = { ...payment, [key]: value };
   const currencyChanged = ["destination", "currency", "target"].includes(key);
-  if (key === "destination") next.currency = countries[value][1];
+  if (key === "destination") {
+    const local = countries[value][1];
+    next.currency = isListed(data, local) ? local : "";
+  }
   if (key === "date" && !senderOptions(data, value).includes(payment.sender))
     next.sender = "";
   if (["destination", "company", "currency"].includes(key))

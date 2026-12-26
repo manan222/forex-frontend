@@ -5,6 +5,9 @@ import { sameText } from "./text.js";
 export const systemValues = {
   "Account type": ["Company", "Individual"],
   "Bank type": ["Bank", "Cash"],
+  "Bank use": ["TT", "Desk", "Transfer"],
+  "Form type": ["Form", "Report"],
+  "Yes no": ["Yes", "No"],
   "Payment mode": ["Cash", "Cheque", "Credit"],
   Status: ["Active", "Inactive"],
 };
@@ -27,6 +30,9 @@ export const starterValues = {
 export const listUses = {
   "Account type": "Company accounts",
   "Bank type": "Banks",
+  "Bank use": "Banks",
+  "Form type": "Registered forms",
+  "Yes no": "Banks and registered forms",
   "Payment mode": "TT payments",
   Status: "Users, banks and form register",
   Country: "Company accounts, beneficiaries and TT payments",
@@ -39,6 +45,9 @@ export const listUses = {
 export const seedCodes = {
   "Account type": { Company: "CO", Individual: "IN" },
   "Bank type": { Bank: "BANK", Cash: "CASH" },
+  "Bank use": { TT: "TT", Desk: "DESK", Transfer: "TRANSFER" },
+  "Form type": { Form: "F", Report: "R" },
+  "Yes no": { Yes: "Y", No: "N" },
   "Payment mode": { Cash: "CASH", Cheque: "CHQ", Credit: "CR" },
   Status: { Active: "A", Inactive: "I" },
   Country: {
@@ -55,10 +64,26 @@ export const seedCodes = {
   Gender: { Male: "MALE", Female: "FEMALE" },
 };
 
+// Other names people give the lists the dropdowns read.
+const listAliases = {
+  bankuser: "bankuse",
+  companytype: "accounttype",
+  countries: "country",
+  currencies: "currency",
+};
+const listKey = (name) => {
+  const key = String(name ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return listAliases[key] || key;
+};
+// "Bank type", "BankType" and "BANK_TYPE" are the same list to a dropdown.
+export const sameList = (a, b) => listKey(a) === listKey(b);
+
 export function markLookupRows(rows = []) {
   return rows.map((row) => {
     const list = Object.keys(systemValues).find((name) =>
-      sameText(name, row.List),
+      sameList(name, row.List),
     );
     return list && systemValues[list].includes(row.Value)
       ? { ...row, system: true }
@@ -148,8 +173,16 @@ export const valuesOf = (data, list) =>
     .filter((x) => sameText(x.List, list))
     .sort((a, b) => a.Order - b.Order);
 
-export const activeValues = (data, list) =>
-  valuesOf(data, list).filter((row) => row.Status !== "Inactive");
+// Values for a dropdown: of the list with this name, else of one named alike.
+export function activeValues(data, list) {
+  const exact = valuesOf(data, list);
+  const rows = exact.length
+    ? exact
+    : (data["Lists of values"] || [])
+        .filter((row) => sameList(row.List, list))
+        .sort((a, b) => a.Order - b.Order);
+  return rows.filter((row) => row.Status !== "Inactive");
+}
 
 // The dropdown props of a list, for Field: `options` and `formatOption`.
 // Server lists show and save the line code. The system lists are the exception:

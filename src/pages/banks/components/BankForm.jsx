@@ -45,7 +45,7 @@ export function BankForm({ row, data, glAccounts, save, close }) {
       {field("Bank type", "Bank type", {
         ...lov(data, "Bank type", row["Bank type"]),
       })}
-      {field("Use", "Use", { options: ["TT", "Desk", "Transfer"] })}
+      {field("Use", "Use", lov(data, "Bank use", row.Use))}
       {field("Opening date", "Opening date", { type: "date" })}
       {field("Opening balance", "Opening balance", { type: "amount" })}
       {field("usdRate", (v.Currency || "Units") + " per USD", {
@@ -53,7 +53,7 @@ export function BankForm({ row, data, glAccounts, save, close }) {
         readOnly: v.Currency === "USD",
       })}
       {field("Display on reports", "Display on reports", {
-        options: ["Yes", "No"],
+        ...lov(data, "Yes no", row["Display on reports"]),
       })}
       {field("Status", "Status", lov(data, "Status", row.Status))}
     </RecordForm>

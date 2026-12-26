@@ -1,10 +1,15 @@
+import { field } from "./shared.js";
+
 const lookupName = (raw = {}) => raw.code || raw.Code || raw.List || "";
 
+// Swagger does not describe GenericList, so likely other names are read too.
 export function mapLookupLine(raw = {}, list = "", order = 1) {
+  const Code = String(field(raw, "lineCode", "code", "value", "name") ?? "");
   return {
     List: list,
-    Code: raw.lineCode || raw.Code || "",
-    Value: raw.codeDesc || raw.Value || raw.lineCode || "",
+    Code,
+    Value:
+      field(raw, "codeDesc", "description", "text", "name", "value") || Code,
     Order: order,
     Status: "Active",
     lineId: raw.lineId || raw.id || 0,
@@ -12,8 +17,9 @@ export function mapLookupLine(raw = {}, list = "", order = 1) {
 }
 
 export function mapLookup(answer) {
-  // GetByCode can answer with the lines alone, without a header.
-  const raw = Array.isArray(answer) ? { lines: answer } : answer || {};
+  // GenericList can answer with the lines alone, also wrapped in `data`.
+  const alone = [answer, answer?.data].find(Array.isArray);
+  const raw = alone ? { lines: alone } : answer || {};
   const header =
     raw.header && typeof raw.header === "object" ? raw.header : raw;
   const list = lookupName(header);
