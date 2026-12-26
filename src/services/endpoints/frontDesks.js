@@ -6,26 +6,26 @@ import {
 } from "../mappers/frontDesks.js";
 import { createdId } from "./shared.js";
 
-export async function listFrontDesks(data) {
-  return (await apiGetAll("FrontDesks/GetAll")).map((row) =>
+export async function listForexDesks(data) {
+  return (await apiGetAll("ForexDesk/GetAll")).map((row) =>
     mapFrontDesk(row, data),
   );
 }
 
 export async function getFrontDesk(id, data) {
-  return mapFrontDesk(await getRecord("FrontDesks/GetById/" + id), data);
+  return mapFrontDesk(await getRecord("ForexDesk/GetById/" + id), data);
 }
 
 export async function createFrontDesk(record, data, userId) {
   return postRecord(
-    "FrontDesks/Create",
+    "ForexDesk/Create",
     createFrontDeskPayload(record, data, userId),
   );
 }
 
 export async function updateFrontDesk(record, data, userId) {
   return putRecord(
-    "FrontDesks/UpdateById/" + record.apiId,
+    "ForexDesk/UpdateById/" + record.apiId,
     updateFrontDeskPayload(record, data, userId),
   );
 }
@@ -33,7 +33,7 @@ export async function updateFrontDesk(record, data, userId) {
 async function resolveFrontDeskId(record, created, data) {
   const id = createdId(created);
   if (id) return id;
-  const match = (await listFrontDesks(data)).find(
+  const match = (await listForexDesks(data)).find(
     (row) => row.id === record.id,
   );
   return match?.apiId || 0;

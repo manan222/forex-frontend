@@ -32,7 +32,7 @@ export function mapFrontDesk(raw = {}, data = {}) {
   };
 }
 
-// Body of the FrontDesks endpoints. F is the foreign currency, S the shilling
+// Body of the ForexDesk endpoints. F is the foreign currency, S the shilling
 // side. Default rates are units per USD, so a USD ticket has an F rate of 1.
 function frontDeskPayload(record, data = {}) {
   const bank = (data.Banks || []).find((row) => row.Name === record.bank);
@@ -68,7 +68,7 @@ function frontDeskPayload(record, data = {}) {
   };
 }
 
-// POST FrontDesks/Create body.
+// POST ForexDesk/Create body.
 export function createFrontDeskPayload(record, data, userId) {
   return {
     ...frontDeskPayload(record, data),
@@ -78,7 +78,7 @@ export function createFrontDeskPayload(record, data, userId) {
   };
 }
 
-// PUT FrontDesks/UpdateById/${id} body.
+// PUT ForexDesk/UpdateById/${id} body.
 export function updateFrontDeskPayload(record, data, userId) {
   return {
     ...frontDeskPayload(record, data),

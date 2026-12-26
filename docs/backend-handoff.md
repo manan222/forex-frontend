@@ -109,7 +109,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 - A new list asks for a name and **Used by**, the page it belongs to. That page name is sent in `application`, for example `Companies`. Lists made before this hold `Management`.
 - Saving uses `Create` or `UpdateById/${id}`, `UpdateLineById/${lineId}` for a changed value and `DeleteLineById/${lineId}` for one that is switched off.
 
-### Forex desk (`FrontDesks`)
+### Forex desk (`ForexDesk`)
 
 - The listing reads `GetAll`. Add and edit open in a dialog, and edit reads `GetById/${id}`.
 - Saving uses `Create` and `UpdateById/${id}`. The client sends `sDefExRate` as UGX per USD, `fDefExRate` as foreign units per USD (1 for USD), and the dealer account in both `sBankID` and `fBankID`.
@@ -133,10 +133,10 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 - Bank reads `GetAll?glType=Bank` and Companies reads `GetAll?glType=Company`, 25 rows per request until the last page. The Companies page and Reports read the same lists for their balances.
 - Edit reads `GetById/${id}`. Values missing there are kept from the listing.
-- The form's account dropdown reads `GetBank` and its company dropdown `GetCompanies`. When an answer has no usable rows, the chart of accounts and `Companies/GetAll` are offered instead. A `GetBank` row needs an `accountId`, and a `GetCompanies` row a `customerId` or `companyId`.
+- The form's bank dropdown reads `GenericList/GetBank` and its company dropdown `GenericList/GetCompanies`. When an answer has no rows, the chart of accounts and `Companies/GetAll` are offered instead. A `GetBank` row needs an `accountId`: without one the bank is shown but its balance cannot be saved.
 - Names in the tables come from `ChartOfAccounts/GetAll` and `Companies/GetAll`, matched by `accountId` and `customerId`, else from the answer itself.
 - Saving uses `Create` and `UpdateById/${id}`, then reads both lists again. A new record sends `lineType` `Bank` or `Company`, today as `glDate` and no `periodName`. An edited one keeps what it had. `exchangeRate` is units per USD.
-- For a company, `accountId` comes from its row in `GetCompanies`, for the same currency when the row names one. It is 0 when there is none.
+- For a company, `accountId` comes from its row in `GenericList/GetCompanies`, for the same currency when the row names one. It is 0 when there is none.
 - Before a company balance is saved for a new company or currency, the client reads `Companies/GetById/${id}` and refuses a second one for the same pair.
 
 ### Without an endpoint
@@ -147,7 +147,7 @@ Opening or adding any transaction reads the banks, the calendars with their peri
 
 ## To confirm with the backend
 
-1. The meaning of `sDefExRate`, `fDefExRate`, `sBankID` and `fBankID` on `FrontDesks`, as described above.
+1. The meaning of `sDefExRate`, `fDefExRate`, `sBankID` and `fBankID` on `ForexDesk`, as described above.
 2. That nothing else relies on `application` in `Lookup`, which now holds the Used by page.
 3. Whether `totalForms` and `totalReports` count switched-off rows.
 4. Whether `BankMaster` will return its own `bankCode`.

@@ -46,7 +46,7 @@ export async function getOpeningBalance(row, data) {
 // What the form's first dropdown offers, for a company or an account balance.
 export async function listOpeningChoices(company, data) {
   const rows = await readList(
-    "GlOpenBalance/" + (company ? "GetCompanies" : "GetBank"),
+    "GenericList/" + (company ? "GetCompanies" : "GetBank"),
   );
   const map = company ? mapOpeningCompany : mapOpeningAccount;
   return rows.map((row) => map(row, data)).filter((choice) => choice.name);
@@ -58,7 +58,12 @@ function withIds(record, data, choices) {
     const account =
       choices.find((row) => row.name === record.Account)?.accountId ||
       data["Chart of accounts"].find((row) => row.Code === record.Account)?.id;
-    return { ...record, accountId: account || record.accountId };
+    // The id on the record belongs to the account it was saved with.
+    const unchanged = record.Account === record.savedAccount;
+    const accountId = account || (unchanged && record.accountId);
+    if (!accountId)
+      throw Error("The bank list gives no ledger account for this bank.");
+    return { ...record, accountId };
   }
   const rows = choices.filter((row) => row.name === record.Company);
   const choice =

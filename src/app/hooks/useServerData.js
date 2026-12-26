@@ -4,7 +4,7 @@ import {
   listCalendars,
   listCompanies,
   listForms,
-  listFrontDesks,
+  listForexDesks,
   listJournals,
   listOpeningBalances,
   listRoles,
@@ -139,7 +139,7 @@ export function useServerData({ enabled, view, username, workspace }) {
       load(
         needs.desks,
         "desks",
-        () => listFrontDesks(latest.current),
+        () => listForexDesks(latest.current),
         (rows) => (current) => ({
           rows: [...rows, ...current.rows.filter((row) => !isDesk(row))],
         }),

@@ -44,30 +44,35 @@ export function mapOpeningBalance(raw = {}, data = {}, type) {
         }
       : {
           Account: accountCode(raw, data, accountId),
+          savedAccount: accountCode(raw, data, accountId),
           accountName: accountName(raw),
         }),
   };
 }
 
-// An account from GetBank, for the Bank dropdown. A row without an
-// account id is no use: a plain `id` there could be the bank's.
+// A bank from GenericList/GetBank, known by the code of its ledger account. A
+// plain `id` could be the bank's own, so it is never taken for the account's.
 export const mapOpeningAccount = (raw, data) => {
   const accountId = numberOf(raw, "accountId", "glAccountId");
-  return {
-    accountId,
-    name: accountId ? accountCode(raw, data, accountId) : "",
-    label: accountName(raw),
-  };
+  const bank =
+    field(raw, "bankName", "accountTitle", "name", "text", "description") ||
+    accountName(raw);
+  return accountId
+    ? { accountId, name: accountCode(raw, data, accountId), label: bank }
+    : { accountId, name: bank };
 };
 
-// A company from GetCompanies. It can be listed once per currency.
+// A company from GenericList/GetCompanies. It can be listed once per currency.
 export const mapOpeningCompany = (raw, data) => {
-  const customerId = numberOf(raw, "customerId", "companyId", "id");
+  const customerId = numberOf(raw, "customerId", "companyId", "id", "value");
   return {
     customerId,
     accountId: numberOf(raw, "accountId", "glAccountId"),
     currency: field(raw, "currency", "currencyName") || "",
-    name: customerId ? companyName(raw, data, customerId) : "",
+    name:
+      companyName(raw, data, customerId) ||
+      field(raw, "name", "text", "description") ||
+      "",
   };
 };
 

@@ -24,7 +24,7 @@ export function OpeningBalanceForm({ row, data, choices, save, close }) {
       save={() => save(v)}
       close={close}
     >
-      {field(owner, owner, {
+      {field(owner, owner === "Account" ? "Bank" : owner, {
         options: [...new Set(names.filter(Boolean))],
         formatOption: ownerText,
       })}
