@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Printer } from "lucide-react";
 import { fmt, kinds } from "../../../staticData/data.js";
 import { Letterhead } from "../../../documents/Letterhead.jsx";
+import { CancelButton } from "../../../components/CancelButton.jsx";
 import { Modal } from "../../../components/Modal.jsx";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { moduleFor } from "../transactionConfig.js";
@@ -89,14 +90,7 @@ export function Trade({ data, record, commit, can, close }) {
           {r.id &&
             ["Draft", "Pending", "Posted"].includes(r.status) &&
             allowed("Cancel") && (
-              <button
-                type="button"
-                className="red"
-                disabled={busy}
-                onClick={() => save("Cancelled")}
-              >
-                Cancel transaction
-              </button>
+              <CancelButton busy={busy} onCancel={() => save("Cancelled")} />
             )}
           {edit && (
             <>

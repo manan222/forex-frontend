@@ -1,7 +1,9 @@
+import { dateKey } from "../../staticData/data.js";
 import { mapLoginRoles } from "./session.js";
 import {
   active,
   asApiDate,
+  asApiDateTime,
   asApiTime,
   asDate,
   asTime,
@@ -75,9 +77,8 @@ export function userPayload(user, data) {
             role?.id ||
             roles.findIndex((x) => x.Name === r.Role) + 1,
           application: r.application || role?.Application || "",
-          creationDate: r.Assigned
-            ? new Date(r.Assigned + "T00:00:00").toISOString()
-            : new Date().toISOString(),
+          // Local dates: in UTC the day would move back one on every save.
+          creationDate: asApiDateTime(r.Assigned || dateKey()),
           status: r.Status !== "Revoked" && r.Status !== "Inactive",
           userId: user.id || 0,
         };

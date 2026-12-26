@@ -498,6 +498,11 @@ dialog {
 .rates header {
   margin-bottom: 8px;
 }
+.rates h2 small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 450;
+}
 .rate {
   height: 65px;
   font-size: 13px;
@@ -519,7 +524,7 @@ dialog {
 }
 .rate div {
   text-align: right;
-  width: 71px;
+  min-width: 82px;
 }
 .rate div b {
   font-size: 14px;
@@ -569,11 +574,17 @@ th {
   height: 59px;
   color: #555851;
 }
-.records td:nth-child(4),
-.records th:nth-child(4) {
+.brief td:nth-child(4),
+.brief th:nth-child(4) {
   text-align: right;
   padding-right: 5%;
   color: var(--ink);
+}
+/* Amount, rate and shilling amount of the Forex desk. */
+.records:not(.brief)
+  :is(td, th):is(:nth-child(5), :nth-child(6), :nth-child(7)) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .records td:last-child {
   width: 58px;
@@ -1048,53 +1059,53 @@ section header select {
   flex: 1;
 }
 @media (max-width: 600px) {
-  .records :is(table, tbody) {
+  .brief :is(table, tbody) {
     display: block;
   }
-  .records thead,
-  .records td:last-child {
+  .brief thead,
+  .brief td:last-child {
     display: none;
   }
-  .records tr {
+  .brief tr {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 5px;
     border-top: 1px solid var(--border);
     padding: 14px;
   }
-  .records tr td:nth-child(n) {
+  .brief tr td:nth-child(n) {
     border: 0;
     padding: 0;
     height: auto;
     text-align: left;
   }
-  .records tr td:nth-child(2) {
+  .brief tr td:nth-child(2) {
     display: none;
   }
-  .records tr td:nth-child(3) {
+  .brief tr td:nth-child(3) {
     grid-column: 1;
     grid-row: 2;
     padding-left: 43px;
     font-size: 11px;
   }
-  .records tr td:nth-child(4),
-  .records tr td:nth-child(5) {
+  .brief tr td:nth-child(4),
+  .brief tr td:nth-child(5) {
     grid-column: 2;
     text-align: right;
     align-self: center;
   }
-  .records tr td:nth-child(4) {
+  .brief tr td:nth-child(4) {
     grid-row: 1;
   }
-  .records .symbol {
+  .brief .symbol {
     margin-bottom: -19px;
   }
-  .records .badge {
+  .brief .badge {
     font-size: 10px;
   }
 }
 @media (max-width: 375px) {
-  .records table {
+  .brief table {
     font-size: 11px;
   }
   .heading {
@@ -1234,6 +1245,14 @@ dialog:has(.dealer) article header {
   justify-content: flex-end;
   gap: 6px;
   margin-bottom: 8px;
+}
+/* The second step of cancelling a transaction, in place of its button. */
+.confirm-cancel {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
 }
 .desk-notice {
   display: flex;
@@ -2295,7 +2314,6 @@ nav .logo {
   height: 41px;
 }
 .tt .quote-fields input[type="number"] {
-  font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
 .quote-result .document-totals {
@@ -3460,6 +3478,13 @@ tr > td.empty:only-child,
 }
 .coa-grid .act {
   width: 1%;
+  white-space: nowrap;
+}
+.save-cancel {
+  gap: 4px;
+}
+.coa-grid td.muted {
+  white-space: normal;
 }
 .coa-grid .rowlink {
   padding: 0;

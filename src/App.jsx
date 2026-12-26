@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { modules } from "./staticData/data.js";
+import { formApplication, modules } from "./staticData/data.js";
 import { permits, prompt } from "./commonFunctions/access.js";
 import {
   authRoute,
@@ -196,6 +196,7 @@ export function App() {
           <Letterhead printOnly />
           <Header
             title={app.title}
+            area={formApplication[name] || "Workspace"}
             onToggleMenu={() =>
               window.innerWidth <= 850
                 ? setMobileMenu(!mobileMenu)

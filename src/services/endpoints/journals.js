@@ -5,6 +5,7 @@ import {
   journalPayload,
   mapJournal,
 } from "../mappers/journals.js";
+import { price } from "../../commonFunctions/tt.js";
 import { createdId } from "./shared.js";
 
 export async function listJournals(data) {
@@ -94,7 +95,9 @@ export async function saveJournal(record, data, userId) {
 export async function findDeskJournal(record, known = [], data) {
   const linked =
     record.journalId ||
-    known.find((row) => row.apiId && row.id === record.id)?.apiId;
+    known.find(
+      (row) => row.apiId && row.id === record.id && row.type === record.type,
+    )?.apiId;
   if (linked) return getJournal(linked, data);
   // The server keeps no ticket number on a journal. Compare its contents, and
   // skip journals that belong to another transaction ("DF-…").
@@ -118,6 +121,30 @@ export async function findDeskJournal(record, known = [], data) {
     ),
   );
   return same.length === 1 ? same[0] : null;
+}
+
+// What the journal of an authorised payment still knows and the payment does not:
+// the client's currency, its USD valuation and the day it was posted. Its
+// narration is the payment number. Null when there is no such journal.
+export async function readPaymentJournal(payment, data) {
+  const entry = (await listJournals(data)).find(
+    (row) => row.type === payment.type && row.note === payment.id,
+  );
+  if (!entry) return null;
+  const { lines } = entry.lines.length
+    ? entry
+    : await getJournal(entry.apiId, data);
+  // The client is debited the whole amount, in the currency it pays in.
+  const debit = lines.find((line) => line.units === price(payment).total);
+  return debit
+    ? {
+        target: debit.currency,
+        targetUnsure: false,
+        internalRate: debit.rate,
+        firstOn: payment.firstOn || entry.date,
+        journalId: entry.apiId,
+      }
+    : null;
 }
 
 export function postedJournal(record, lines) {

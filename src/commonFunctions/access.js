@@ -145,10 +145,9 @@ export function upgradeAccess(data) {
     for (const [form, given] of Object.entries(old.Permissions || {})) {
       const app = formApplication[form];
       if (!app || !given?.length) continue;
-      const list = [...given, ...(given.includes("Print") ? ["Export"] : [])];
       (byApp[app] ||= []).push({
         Form: form,
-        Rights: rights.filter((r) => list.includes(r)),
+        Rights: rights.filter((r) => given.includes(r)),
         Status: "Active",
       });
     }

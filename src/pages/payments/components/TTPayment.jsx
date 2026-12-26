@@ -17,10 +17,12 @@ import {
   eligibleCompanies,
   initialPayment,
   initialSendAmount,
+  isIn,
   isPeriodOpen,
   receiveAmount,
   senderOptions,
   shownRate,
+  withBeneficiary,
 } from "../ttForm.js";
 import { Steps } from "./Steps.jsx";
 import { TTActions } from "./TTActions.jsx";
@@ -32,7 +34,7 @@ import { TTReview } from "./TTReview.jsx";
 // TT payment through its whole life: entry, review, client debit, USD funding
 // and the final confirmation. Rules and pricing are in commonFunctions/tt.js.
 export function TTPayment({
-  record,
+  record: opened,
   proposedId,
   data,
   can,
@@ -41,6 +43,7 @@ export function TTPayment({
   commit,
   add,
 }) {
+  const [record] = useState(() => withBeneficiary(opened, data));
   const [r, setPayment] = useState(() => initialPayment(record, data)),
     // The user types what is sent. `r.amount` keeps what is received.
     [sendAmount, setSendAmount] = useState(() => initialSendAmount(record)),
@@ -57,11 +60,13 @@ export function TTPayment({
   const beneficiaries = data.Beneficiaries.filter(
       (b) =>
         b.Company === r.company &&
-        b.Country === country?.[0] &&
+        isIn(b, r.destination) &&
         b.Currency === r.currency,
     ),
     beneficiary = beneficiaries.find((b) => b.Name === r.beneficiary);
   const price = priceOf(r);
+  // The saved payment with the currency chosen here, if it had none.
+  const paid = { ...record, target: r.target, targetUnsure: !r.target };
 
   function change(key, value) {
     if (value === r[key]) return;
@@ -144,6 +149,7 @@ export function TTPayment({
       countryCode: r.destination,
       invoice: r.invoice?.trim() || "",
       status,
+      targetUnsure: false,
       ttVersion: 2,
       bank: undefined, // Chosen at the second authorisation.
     };
@@ -153,7 +159,7 @@ export function TTPayment({
     const action = e.nativeEvent.submitter?.value;
     attempt(async () => {
       if (action === "authorise" && authoriser && waiting)
-        return commit(authorise(record, r, data, actor));
+        return commit(authorise(paid, r, data, actor));
       const instruction = buildInstruction(action);
       if (action === "Draft") return commit(instruction);
       warn("");
@@ -175,7 +181,7 @@ export function TTPayment({
     });
   const submissionPDF = () =>
     attempt(async () => {
-      (await prepareSubmission(record))();
+      (await prepareSubmission(paid))();
       notifySuccess("Submission PDF downloaded");
     }, "Could not download the submission PDF. Please try again.");
   const receiptPDF = () =>
@@ -264,7 +270,18 @@ export function TTPayment({
             payment={r}
             data={data}
             authoriser={authoriser}
+            valued={record.internalRate > 0}
             field={field}
+            onTarget={
+              record.targetUnsure
+                ? (target) =>
+                    setPayment({
+                      ...r,
+                      target,
+                      internalRate: target === "USD" ? 1 : "",
+                    })
+                : null
+            }
           />
         )}
         {error && <p role="alert">{error}</p>}

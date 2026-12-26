@@ -6,6 +6,7 @@ import {
   journal,
   scenario,
   unvaluedOpenings,
+  unvaluedRows,
 } from "../../commonFunctions/ledger.js";
 import { saveJournal } from "../../services/deltaApi.js";
 import { journalLinesFrom } from "../../services/mappers.js";
@@ -47,7 +48,11 @@ export function ReportsContainer() {
 
   const bookData = [data, scenario, ageingBook][book];
   const lines = useMemo(() => journal(bookData), [bookData]);
-  const missingRates = <MissingRates names={unvaluedOpenings(bookData)} />;
+  const missingRates = (
+    <MissingRates
+      names={[...unvaluedOpenings(bookData), ...unvaluedRows(bookData)]}
+    />
+  );
   const labelOf = (name) => reportLabel(data, user, name);
   // The examples are part of the app. An empty report must not be downloaded.
   const hidden = useHidden() && book === 0;

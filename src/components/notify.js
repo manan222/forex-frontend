@@ -18,9 +18,19 @@ function show(kind, text) {
   queueMicrotask(raiseToastLayer);
 }
 
+let lastSuccess = "";
+
 export function notifySuccess(message) {
   const text = textOf(message);
-  if (text) show("success", text);
+  if (!text) return;
+  show("success", text);
+  lastSuccess = "success:" + text;
+}
+
+// A dialog calls this when it opens: the toast would cover its close button.
+export function clearSuccess() {
+  if (lastSuccess) toast.dismiss(lastSuccess);
+  lastSuccess = "";
 }
 
 export function notifyError(message) {

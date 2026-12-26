@@ -58,9 +58,15 @@ export const mapOpeningAccount = (raw, data) => {
   const bank =
     field(raw, "bankName", "accountTitle", "name", "text", "description") ||
     accountName(raw);
+  const currency = field(raw, "currency", "currencyName", "currencyCode") || "";
   return accountId
-    ? { accountId, name: accountCode(raw, data, accountId), label: bank }
-    : { accountId, name: bank };
+    ? {
+        accountId,
+        name: accountCode(raw, data, accountId),
+        label: bank,
+        currency,
+      }
+    : { accountId, name: bank, currency };
 };
 
 // A company from GenericList/GetCompanies: { currencyId, accountName,

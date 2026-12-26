@@ -1,5 +1,6 @@
 import React from "react";
 import { Printer } from "lucide-react";
+import { CancelButton } from "../../../components/CancelButton.jsx";
 
 // Actions of a saved ticket. A handler that is not given hides its button.
 export function TicketToolbar({ busy, onView, onCancel }) {
@@ -12,16 +13,7 @@ export function TicketToolbar({ busy, onView, onCancel }) {
           View record
         </button>
       )}
-      {onCancel && (
-        <button
-          type="button"
-          className="red"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          Cancel transaction
-        </button>
-      )}
+      {onCancel && <CancelButton busy={busy} onCancel={onCancel} />}
     </div>
   );
 }

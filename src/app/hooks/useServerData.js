@@ -44,6 +44,7 @@ const empty = {
   desks: [],
   payments: [],
 };
+const isTT = (row) => row.type === "TT payment";
 const isDesk = (row) => row.type === "Forex buy" || row.type === "Forex sell";
 
 // In a server session, load the lists the open screen needs each time it opens,
@@ -165,18 +166,19 @@ export function useServerData({ enabled, view, username, workspace }) {
       load(
         needs.payments,
         "payments",
-        () =>
-          listTTPayments(
+        async () => {
+          const payments = await listTTPayments(
             latest.current,
             needs.companyChoices ? companiesOf : undefined,
-          ),
-        (rows) => (current) => ({
-          // Drop demo TT payments; keep rows already saved on the server.
-          rows: mergeTTPayments(
-            current.rows.filter((r) => r.type !== "TT payment" || r.apiId),
-            rows,
-            current,
-          ),
+          );
+          // Add what only this browser knows, such as the sender.
+          return mergeTTPayments(
+            latest.current.rows.filter((row) => isTT(row) && row.apiId),
+            payments,
+          );
+        },
+        (payments) => (current) => ({
+          rows: [...payments, ...current.rows.filter((row) => !isTT(row))],
         }),
       ),
       load(

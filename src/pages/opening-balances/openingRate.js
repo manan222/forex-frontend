@@ -21,6 +21,20 @@ export const changeOpening = (record, key, value) => ({
   ...(key === "Currency" ? { usdRate: value === "USD" ? 1 : "" } : {}),
 });
 
+// Debit and credit of an opening balance form, 0 for the one left empty.
+export const openingSides = (record) => ({
+  Debit: +record.Debit || 0,
+  Credit: +record.Credit || 0,
+});
+
+// An account opens on one side only. Returns a message, or "" when valid.
+export function sidesProblem(record) {
+  const { Debit, Credit } = openingSides(record);
+  if (!Debit && !Credit) return "Enter a debit or a credit amount.";
+  if (Debit && Credit) return "Enter either a debit or a credit, not both.";
+  return openingProblem(Debit - Credit, record.usdRate);
+}
+
 // An opening balance must have a rate that gives at least one US cent.
 export function openingProblem(amount, rate) {
   const valid =

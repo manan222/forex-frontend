@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { day, fmt } from "../../../staticData/data.js";
-import { volumePath } from "../volume.js";
+import { shortAmount, volumePath } from "../volume.js";
 
 export function VolumeChart({ values, days, bucket }) {
   const [hover, setHover] = useState(null);
@@ -20,7 +20,7 @@ export function VolumeChart({ values, days, bucket }) {
     >
       {[0, 1, 2, 3, 4].map((i) => (
         <div className="gridline" key={i} style={{ bottom: i * 25 + "%" }}>
-          <span>{i ? (i * unit) / 1e6 + "M" : "0"}</span>
+          <span>{shortAmount(i * unit)}</span>
         </div>
       ))}
       <svg viewBox="0 0 600 160" preserveAspectRatio="none">

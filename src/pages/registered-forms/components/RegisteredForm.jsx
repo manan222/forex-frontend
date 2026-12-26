@@ -53,7 +53,7 @@ export function RegisteredForm({ row, data, save, close }) {
   const field = fieldsOf(v, change);
   return (
     <RecordForm
-      title="Registered forms"
+      title={editing ? "Edit " + row.Name : "Register form or report"}
       check={() => problemOf(v, row, data["Registered forms"] || [])}
       save={() => save(v)}
       close={close}

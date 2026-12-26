@@ -1,4 +1,5 @@
 import { apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
+import { listRoles } from "./roles.js";
 import { unwrapKey } from "../mappers/shared.js";
 import {
   createUserPayload,
@@ -6,10 +7,29 @@ import {
   updateUserPayload,
 } from "../mappers/users.js";
 
+// The listing can name a role by its id alone. mapLoginRole then shows the
+// application, so the name is read from the roles.
+const unnamed = (role) => role.roleId && role.Role === role.application;
+
 export async function listUsers() {
-  return (await apiGetAll("UsersController/GetAll"))
+  const users = (await apiGetAll("UsersController/GetAll"))
     .filter((row) => row && typeof row === "object")
     .map(mapUser);
+  if (!users.some((user) => user.Roles.some(unnamed))) return users;
+  let roles = [];
+  try {
+    roles = await listRoles();
+  } catch (err) {
+    // The users are still worth showing without the names of their roles.
+    if (err.status === 401) throw err;
+  }
+  const nameOf = (role) =>
+    (unnamed(role) && roles.find(({ id }) => id === role.roleId)?.Name) ||
+    role.Role;
+  return users.map((user) => ({
+    ...user,
+    Roles: user.Roles.map((role) => ({ ...role, Role: nameOf(role) })),
+  }));
 }
 
 export async function getUser(id) {

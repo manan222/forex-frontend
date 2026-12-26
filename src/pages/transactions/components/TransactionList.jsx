@@ -62,7 +62,7 @@ export function TransactionList({
   );
   const { rows: page, pager, reset } = usePages(filtered);
   return (
-    <section className="records">
+    <section className={"records" + (Row === TransactionRow ? " brief" : "")}>
       <header>
         {home ? (
           <h2>Recent transactions</h2>
@@ -136,7 +136,7 @@ export function TransactionList({
             ) : (
               (home ? filtered.slice(0, 6) : page).map((row) => (
                 <Row
-                  key={row.id}
+                  key={row.type + row.id}
                   row={row}
                   showParties={[VIEW.payments, VIEW.approvals].includes(view)}
                   onOpen={open}

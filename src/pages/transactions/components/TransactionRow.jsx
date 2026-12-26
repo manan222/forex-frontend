@@ -19,7 +19,7 @@ export function TransactionRow({ row, showParties, editable, onOpen }) {
         {row.accounts && <small>{row.accounts}</small>}
         {showParties && (
           <small>
-            {row.company} · {row.beneficiary}
+            {[row.company, row.beneficiary].filter(Boolean).join(" · ")}
           </small>
         )}
       </td>

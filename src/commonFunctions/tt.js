@@ -119,18 +119,26 @@ export function authorise(record, inputs, data, actor) {
       throw Error("Check the customer and internal exchange rates.");
     return { ...pay, status: "Funding", firstBy: actor, firstOn: now };
   }
-  if (record.status !== "Funding" || !record.firstOn)
-    throw Error("First authorisation required.");
+  if (record.status !== "Funding") throw Error("First authorisation required.");
   const bank = activeBanks(data).find((b) => b.Name === inputs.bank);
   if (!bank || openedOn(bank, data) > now)
     throw Error("Select an active USD funding account.");
   const funded = {
     ...record,
+    // The server keeps neither of these. Without a journal to read them from,
+    // the second authoriser enters the valuation again.
+    firstOn: record.firstOn || record.date,
+    internalRate:
+      record.target === "USD"
+        ? 1
+        : +(record.internalRate || inputs.internalRate),
     bank: bank.Name,
     bankRate: record.currency === "USD" ? 1 : +inputs.bankRate,
     bankFee: +inputs.bankFee,
   };
   const c = cost(funded);
+  if (!valid(price(funded).usdTotal))
+    throw Error("Check the internal exchange rate.");
   if (
     !valid(c.principal) ||
     !valid(c.total) ||
@@ -141,9 +149,18 @@ export function authorise(record, inputs, data, actor) {
   return { ...funded, status: "Approved", approvedBy: actor, approvedOn: now };
 }
 
+// Whether the USD value of a payment is known. The server stores no internal
+// valuation, so a payment authorised in another browser can arrive without one.
+export const isValued = (r) =>
+  valid(price(r).usdTotal) && (r.status !== "Approved" || valid(cost(r).total));
+
 // USD amounts are signed cents. Preserve the client's original units separately.
 export function ttEntries(r) {
-  if (r.ttVersion !== 2 || !["Funding", "Approved"].includes(r.status))
+  if (
+    r.ttVersion !== 2 ||
+    !["Funding", "Approved"].includes(r.status) ||
+    !isValued(r) // Left out as a whole: half an entry would not balance.
+  )
     return [];
   const p = price(r),
     result = [];
@@ -152,7 +169,7 @@ export function ttEntries(r) {
     if (!usd) return;
     result.push({
       id: r.id,
-      date: stage === 1 ? r.firstOn : r.approvedOn,
+      date: (stage === 1 ? r.firstOn : r.approvedOn) || r.date,
       type: stage === 1 ? "TT client debit" : "TT settlement",
       stage,
       account,
@@ -182,7 +199,8 @@ export function ttEntries(r) {
 // Explicit allowlist shared by the print view and customer PDF.
 export function customerCopy(r) {
   const p = price(r),
-    value = (n) => r.target + " " + fmt(n / 100),
+    sent = r.target || "—", // Not known yet, see mapTTPayment.
+    value = (n) => sent + " " + fmt(n / 100),
     debitLabel = ["Funding", "Approved"].includes(r.status)
       ? "Customer debit"
       : "Total payable",
@@ -198,7 +216,7 @@ export function customerCopy(r) {
       [
         "Exchange rate",
         "1 " +
-          r.target +
+          sent +
           " = " +
           (Number(r.rate) > 0
             ? (1 / Number(r.rate)).toLocaleString("en-US", {
@@ -233,7 +251,7 @@ export function customerCopy(r) {
     ].filter(([, v]) => v),
     pricing: [
       ["Payment method", r.mode],
-      ["Sender currency", r.target],
+      ["Sender currency", sent],
       ["Converted amount", value(p.principal)],
       ["SWIFT charges", value(p.fee)],
       [debitLabel, value(p.total), true],

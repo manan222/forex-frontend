@@ -110,7 +110,7 @@ export function ChartOfAccountsContainer() {
             Select an account to see the level below. Level 5 accounts take
             postings; open them from a level 4 row.
           </p>
-          {can("Export") && (
+          {can("Print") && (
             <button
               type="button"
               className="outline"

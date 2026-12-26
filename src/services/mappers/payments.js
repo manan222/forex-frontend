@@ -30,7 +30,11 @@ export function mapTTPayment(raw = {}, data = {}) {
     status: raw.status || "Draft",
     operatingUnit: raw.operatingUnit || "",
     ttVersion: 2,
+    // The server has no field for the currency the client pays in. A company with
+    // one account leaves no doubt; otherwise this is a guess that has to be
+    // confirmed before anything is posted.
     target: company?.Currencies?.[0]?.currency || "UGX",
+    targetUnsure: company?.Currencies?.length !== 1,
   };
 }
 
@@ -83,6 +87,12 @@ export function updateTTPaymentPayload(record, data) {
   return { ...ttPaymentPayload(record, data), id };
 }
 
+// What this browser or the journal knows about the currency the client pays in.
+const targetOf = (match, mapped) =>
+  match && (match.sender || match.targetUnsure === false)
+    ? { target: match.target, targetUnsure: false }
+    : { target: mapped.target || "UGX", targetUnsure: mapped.targetUnsure };
+
 export function mergeTTPayments(localRows, remote, data = {}) {
   const others = (localRows || []).filter((row) => row.type !== "TT payment");
   const local = (localRows || []).filter((row) => row.type === "TT payment");
@@ -93,7 +103,7 @@ export function mergeTTPayments(localRows, remote, data = {}) {
     const match = local.find(
       (row) =>
         (mapped.apiId && row.apiId === mapped.apiId) ||
-        (mapped.id && row.id === mapped.id),
+        (!row.apiId && mapped.id && row.id === mapped.id),
     );
     next.push({
       ...match,
@@ -101,7 +111,7 @@ export function mergeTTPayments(localRows, remote, data = {}) {
       id: match?.id || mapped.id,
       company: mapped.company || match?.company || "",
       beneficiary: mapped.beneficiary || match?.beneficiary || "",
-      target: match?.target || mapped.target || "UGX",
+      ...targetOf(match, mapped),
       sender: match?.sender || mapped.sender,
       internalRate: match?.internalRate ?? mapped.internalRate,
       recipientBank: match?.recipientBank || mapped.recipientBank,

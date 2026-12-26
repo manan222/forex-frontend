@@ -1,4 +1,4 @@
-import { dateKey, rates } from "../../staticData/data.js";
+import { dateKey } from "../../staticData/data.js";
 import { openedOn } from "../../commonFunctions/openedOn.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { crossRate } from "./quote.js";
@@ -44,14 +44,15 @@ export function settlementAccounts(banks, server) {
 const defaultForeign = (banks) =>
   banks.find((bank) => bank.Currency === "USD") || banks[0];
 
-// The rates of a new quote. The sample rate can be changed, and the dealer
-// enters any that is missing.
+// A new quote starts without rates: the dealer enters today's, so a sample or
+// old rate can never be posted by mistake.
 const newQuote = (currency) => ({
   currency,
   amount: "",
-  rate: rates[currency]?.toFixed(2) || "",
+  rate: "",
   usdRate: "",
   foreignRate: "",
+  filled: "",
 });
 
 // Choose the foreign account. It sets the currency, and another currency needs

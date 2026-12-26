@@ -12,8 +12,6 @@ const transactionStatuses = [
 ];
 
 export function StatusFilter({ approvals, value, onChange }) {
-  const label = (status) =>
-    approvals && status === "Cancelled" ? "Canceled" : status || "All statuses";
   return (
     <div
       className="filters"
@@ -27,7 +25,7 @@ export function StatusFilter({ approvals, value, onChange }) {
           className={status === value ? "selected" : ""}
           onClick={() => onChange(status)}
         >
-          {label(status)}
+          {status || "All statuses"}
         </button>
       ))}
     </div>

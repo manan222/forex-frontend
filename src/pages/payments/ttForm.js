@@ -1,6 +1,7 @@
 import { accountLabel, dateKey, fmt } from "../../staticData/data.js";
 import { currencyCodes } from "../../commonFunctions/currencies.js";
-import { remitterNames } from "../../commonFunctions/tt.js";
+import { sameText } from "../../commonFunctions/text.js";
+import { beneficiaryDetails, remitterNames } from "../../commonFunctions/tt.js";
 import { countries } from "../../services/banks.js";
 
 const preferred = ["UGX", "USD", "AED", "EUR", "GBP"];
@@ -27,6 +28,18 @@ export const senderOptions = (data, date) => [
 export const isPeriodOpen = (data, date) =>
   (data.Calendar[date.slice(0, 7)] || "Open") === "Open";
 
+// The server keeps only the id of the beneficiary. Add the bank details from the
+// company's list, so the authoriser can check where the money goes. An approved
+// payment is left as it is: the details can have changed since.
+export function withBeneficiary(record, data) {
+  if (!record.id || record.recipientBank || record.status === "Approved")
+    return record;
+  const saved = data.Beneficiaries.find(
+    (b) => b.Company === record.company && b.Name === record.beneficiary,
+  );
+  return saved ? { ...record, ...beneficiaryDetails(saved) } : record;
+}
+
 // Field naming used across TT records: `target` is the currency the client
 // sends, `currency` is the one the beneficiary receives, and `rate` is the
 // number of `target` units per one unit of `currency`. The form shows the
@@ -48,6 +61,8 @@ export function initialPayment(record, data) {
     (b) => b.Company === record.company && b.Name === record.beneficiary,
   );
   const country = record.recipientCountry || saved?.Country;
+  // A guess is not shown as fact: the user chooses the currency.
+  const target = record.targetUnsure ? "" : record.target;
   return {
     ...record,
     // Server payments store the country name; the form works with its code.
@@ -56,7 +71,8 @@ export function initialPayment(record, data) {
       record.countryCode ||
       Object.keys(countries).find((code) => countries[code][0] === country) ||
       "",
-    internalRate: record.internalRate ?? (record.target === "USD" ? 1 : ""),
+    target,
+    internalRate: record.internalRate ?? (target === "USD" ? 1 : ""),
   };
 }
 
@@ -103,16 +119,23 @@ export const debitAccounts = (data, currency) =>
 const isListed = (data, code) =>
   !Array.isArray(data.Lookups) || currencyCodes(data).includes(code);
 
+// Whether a beneficiary is in the country with this code. The server can store
+// the country as a name or as a code.
+export const isIn = (beneficiary, code) =>
+  [countries[code]?.[0], code].some((name) =>
+    sameText(name, beneficiary.Country),
+  );
+
 // Currencies offered for a destination: its own, USD, and any a saved
 // beneficiary there already uses. `current` stays selectable.
-export function receivingCurrencies(data, country, current) {
-  if (!country) return [];
-  const [name, local] = country;
+export function receivingCurrencies(data, destination, current) {
+  if (!countries[destination]) return [];
+  const local = countries[destination][1];
   return [
     ...new Set([
       local,
       "USD",
-      ...data.Beneficiaries.filter((b) => b.Country === name).map(
+      ...data.Beneficiaries.filter((b) => isIn(b, destination)).map(
         (b) => b.Currency,
       ),
     ]),
@@ -131,7 +154,8 @@ export function changePayment(payment, key, value, data) {
     next.sender = "";
   if (["destination", "company", "currency"].includes(key))
     next.beneficiary = "";
-  if (currencyChanged) {
+  // Choosing the currency of a saved payment that has none keeps its amounts.
+  if (currencyChanged && !(key === "target" && !payment.target)) {
     next.amount = "";
     next.rate = next.target === next.currency ? 1 : "";
     next.fee = "";

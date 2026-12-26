@@ -1,5 +1,5 @@
 import React from "react";
-import { fmt } from "../../../staticData/data.js";
+import { day, fmt } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
 import { money } from "../transactionConfig.js";
 
@@ -19,14 +19,23 @@ const keys = [
   "nationality",
 ];
 
-const labels = { localBank: "UGX account" };
+const labels = { localBank: "UGX account", approvedOn: "Approved on" };
 
 // Read-only record of a posted, pending or cancelled transaction.
 export function TradeDetails({ record, exchange }) {
   const text = (key) => {
     if (key === "fee") return record.target + " " + fmt(record.fee);
+    if (key === "date" || key === "approvedOn") return day(record[key]);
     if (key === "rate")
-      return record.rate + " " + record.target + " / " + record.currency;
+      return (
+        Number(record.rate).toLocaleString("en-US", {
+          maximumFractionDigits: 8,
+        }) +
+        " " +
+        record.target +
+        " / " +
+        record.currency
+      );
     return record[key];
   };
   return (

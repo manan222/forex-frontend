@@ -1,4 +1,5 @@
 import React from "react";
+import { CancelButton } from "../../../components/CancelButton.jsx";
 import { Download, Printer } from "lucide-react";
 
 // Buttons for the payment's stage. Submit buttons carry the action in `value`.
@@ -19,11 +20,7 @@ export function TTActions({
     can("Payments", "Cancel");
   return (
     <footer>
-      {cancellable && (
-        <button type="button" disabled={busy} onClick={onCancel}>
-          Cancel transaction
-        </button>
-      )}
+      {cancellable && <CancelButton busy={busy} onCancel={onCancel} />}
       {edit && (
         <>
           <button className="outline" value="Draft" disabled={busy}>
@@ -47,7 +44,7 @@ export function TTActions({
         <button
           type="button"
           className="outline"
-          disabled={busy}
+          disabled={busy || !r.target}
           onClick={onSubmissionPDF}
         >
           <Download />
@@ -56,14 +53,18 @@ export function TTActions({
       )}
       {r.status === "Approved" && can("Payments", "Print") && (
         <>
-          <button type="button" onClick={() => window.print()}>
+          <button
+            type="button"
+            disabled={!r.target}
+            onClick={() => window.print()}
+          >
             <Printer />
             Print
           </button>
           <button
             className="primary"
             type="button"
-            disabled={busy}
+            disabled={busy || !r.target}
             onClick={onReceiptPDF}
           >
             <Download />

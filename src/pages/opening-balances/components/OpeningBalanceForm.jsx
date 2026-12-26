@@ -3,15 +3,37 @@ import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { RecordForm } from "../../../components/RecordForm.jsx";
 import { isCompanyBalance } from "../openingRules.js";
-import { changeOpening, openingProblem, openingRate } from "../openingRate.js";
+import {
+  changeOpening,
+  openingRate,
+  openingSides,
+  sidesProblem,
+} from "../openingRate.js";
 import { CompanyChoice } from "./CompanyChoice.jsx";
 
 // `row` is a company balance or an account balance, see openingRules.js.
 // `choices` are the companies, see CompanyChoice, or the bank accounts:
-// [{ name, label }].
+// [{ name, label, currency }].
 export function OpeningBalanceForm({ row, data, choices, save, close }) {
-  const [v, set] = useState(() => ({ ...row, usdRate: openingRate(row) }));
-  const field = fieldsOf(v, (key, value) => set(changeOpening(v, key, value)));
+  const [v, set] = useState(() => ({
+    ...row,
+    usdRate: openingRate(row),
+    // An empty side shows as empty, so the other one is clearly the balance.
+    Debit: row.Debit || "",
+    Credit: row.Credit || "",
+  }));
+  const withCurrency = (record, currency) =>
+    !currency || currency === record.Currency
+      ? record
+      : changeOpening(record, "Currency", currency);
+  function change(key, value) {
+    const next = changeOpening(v, key, value);
+    // A listed bank can name its currency.
+    const bank =
+      key === "Account" && choices.find((choice) => choice.name === value);
+    set(bank ? withCurrency(next, bank.currency) : next);
+  }
+  const field = fieldsOf(v, change);
   const company = isCompanyBalance(row);
   function accountText(name) {
     const label = choices.find((choice) => choice.name === name)?.label;
@@ -19,15 +41,23 @@ export function OpeningBalanceForm({ row, data, choices, save, close }) {
   }
   // A company account has one currency, so choosing it sets the currency.
   function chooseCompany({ name, currency, customerId, accountId }) {
-    const next =
-      currency === v.Currency ? v : changeOpening(v, "Currency", currency);
-    set({ ...next, Company: name, customerId, accountId: accountId || 0 });
+    set({
+      ...withCurrency(v, currency),
+      Company: name,
+      customerId,
+      accountId: accountId || 0,
+    });
   }
   return (
     <RecordForm
-      title="Opening balances"
-      check={() => openingProblem(v.Debit - v.Credit, v.usdRate)}
-      save={() => save(v)}
+      title={
+        (row.Currency ? "Edit " : "Add ") +
+        (company ? "company" : "bank") +
+        " opening balance"
+      }
+      submitLabel={row.Currency ? "Save changes" : "Save opening balance"}
+      check={() => sidesProblem(v)}
+      save={() => save({ ...v, ...openingSides(v) })}
       close={close}
     >
       {company ? (
@@ -51,8 +81,8 @@ export function OpeningBalanceForm({ row, data, choices, save, close }) {
         type: "number",
         readOnly: v.Currency === "USD",
       })}
-      {field("Debit", "Debit", { type: "amount" })}
-      {field("Credit", "Credit", { type: "amount" })}
+      {field("Debit", "Debit", { type: "amount", optional: true })}
+      {field("Credit", "Credit", { type: "amount", optional: true })}
     </RecordForm>
   );
 }

@@ -30,9 +30,18 @@ export function volumeSeries(rows, data, period) {
   };
 }
 
+// A round step for the four gridlines, so the highest value fits under them.
+function gridStep(highest) {
+  const least = Math.max(highest, 100) / 4;
+  const power = 10 ** Math.floor(Math.log10(least));
+  return [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => n >= least);
+}
+export const shortAmount = (value) =>
+  value >= 1e6 ? value / 1e6 + "M" : value >= 1e3 ? value / 1e3 + "K" : value;
+
 // Scale the values to the 600 × 160 plot and join them with a smooth line.
 export function volumePath(values) {
-  const unit = Math.max(1, Math.ceil(Math.max(...values) / 4e7)) * 1e7;
+  const unit = gridStep(Math.max(...values));
   const points = values.map((value, i) => [
     (i * 600) / (values.length - 1),
     160 - (40 * value) / unit,

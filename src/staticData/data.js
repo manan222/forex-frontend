@@ -199,8 +199,7 @@ export const rights = [
   "View",
   "Create",
   "Edit",
-  "Print",
-  "Export",
+  "Print", // Also allows CSV exports.
   "Post",
   "Cancel",
   "Approve",
@@ -430,7 +429,7 @@ export const seed = {
       "Management",
       "Read-only access to masters and reports",
       appForms("Management"),
-      ["View", "Print", "Export"],
+      ["View", "Print"],
       reportNames,
     ),
     role(
@@ -438,7 +437,7 @@ export const seed = {
       "Workspace",
       "Reviews and approves TT payments",
       ["Dashboard", "Transactions", "Payments", "Approvals"],
-      ["View", "Print", "Export", "Approve"],
+      ["View", "Print", "Approve"],
     ),
     role(
       "Delta Forex",

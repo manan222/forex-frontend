@@ -4,7 +4,8 @@ import { brand } from "../../documents/brand.js";
 import { SearchButton } from "./SearchButton.jsx";
 
 // Bar above every page: menu toggle, page name and search.
-export function Header({ title, onToggleMenu, onSearch }) {
+// `area` is the application the page belongs to.
+export function Header({ title, area, onToggleMenu, onSearch }) {
   return (
     <div className="top">
       <img className="mobile-brand" src={brand.icon} alt={brand.name} />
@@ -12,7 +13,7 @@ export function Header({ title, onToggleMenu, onSearch }) {
         <PanelLeft />
       </button>
       <span className="crumb">
-        Workspace <ChevronRight />
+        {area} <ChevronRight />
       </span>
       <b>{title}</b>
       <SearchButton onClick={onSearch} />

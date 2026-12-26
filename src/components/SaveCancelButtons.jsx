@@ -11,7 +11,7 @@ export function SaveCancelButtons({
   onCancel,
 }) {
   return (
-    <>
+    <span className="flex save-cancel">
       <button
         type={onSave ? "button" : "submit"}
         className="icon-button save"
@@ -30,7 +30,7 @@ export function SaveCancelButtons({
       >
         <X />
       </button>
-    </>
+    </span>
   );
 }
 

@@ -44,10 +44,8 @@ export async function saveBeneficiary(row, data, userId) {
   const id = beneficiaryId || createdId(created) || created?.beneficiaryId || 0;
   return {
     ...row,
-    ...mapBeneficiary(
-      typeof created === "object" && created ? created : row,
-      row.Company,
-    ),
+    // The answer can be a message only. Mapping that would blank the record.
+    ...mapBeneficiary(created?.beneficiaryName ? created : row, row.Company),
     id: id || row.id,
     Company: row.Company,
     companyId,

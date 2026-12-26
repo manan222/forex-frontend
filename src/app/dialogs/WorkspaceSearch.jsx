@@ -32,7 +32,11 @@ export function WorkspaceSearch() {
         .filter((row) => has(Object.values(row).join(" ")))
         .slice(0, 8)
         .map((row) => (
-          <button className="option" key={row.id} onClick={() => open(row)}>
+          <button
+            className="option"
+            key={row.type + row.id}
+            onClick={() => open(row)}
+          >
             {row.id} · {row.type}
             <b>{money(row)}</b>
           </button>

@@ -1,4 +1,4 @@
-import { dateKey, kinds, rates } from "../../staticData/data.js";
+import { dateKey, kinds } from "../../staticData/data.js";
 import { pendingTT } from "../../commonFunctions/tt.js";
 import { journal } from "../../commonFunctions/ledger.js";
 import {
@@ -7,6 +7,7 @@ import {
   getFrontDesk,
   getTTPayment,
   postedJournal,
+  readPaymentJournal,
   saveFrontDesk,
   saveJournal,
   saveTTPayment,
@@ -22,6 +23,12 @@ import { VIEW } from "../views.js";
 import { detailsOr } from "./optional.js";
 
 const isDesk = (type) => type === "Forex buy" || type === "Forex sell";
+// Each kind has its own table on the server, so two records are the same only
+// within a kind. An id or a number can exist in both.
+const kindOf = (row) => (isDesk(row.type) ? "desk" : row.type);
+const sameRecord = (a, b) =>
+  kindOf(a) === kindOf(b) &&
+  (a.id === b.id || (!!a.apiId && a.apiId === b.apiId));
 const isWide = (type) => /^TT|transfer$/i.test(type); // Forms in a wide dialog.
 const journalStatuses = ["Posted", "Approved", "Funding"];
 
@@ -100,7 +107,7 @@ export function useTransactions({
       getTTPayment(row.apiId, latest.current),
       row,
     );
-    return {
+    const payment = {
       ...row,
       ...remote,
       ...Object.fromEntries(
@@ -108,9 +115,24 @@ export function useTransactions({
       ),
       id: row.id,
       target: row.target,
+      targetUnsure: row.targetUnsure,
       sender: row.sender,
       internalRate: row.internalRate,
     };
+    return { ...payment, ...(await authorisedDetails(payment)) };
+  }
+  // An authorised payment from another browser lacks its currency, valuation and
+  // posting date. Its journal has them. Without it the form asks for them.
+  async function authorisedDetails(payment) {
+    const known =
+      !payment.targetUnsure && payment.firstOn && payment.internalRate > 0;
+    if (known || !["Funding", "Approved"].includes(payment.status)) return null;
+    try {
+      return await readPaymentJournal(payment, latest.current);
+    } catch (err) {
+      if (err.status === 401) throw err;
+      return null;
+    }
   }
   // `dialog` is the title shown while the record loads.
   const readTransaction = (
@@ -140,7 +162,7 @@ export function useTransactions({
         type,
         currency: "USD",
         target: "UGX",
-        rate: rates.USD,
+        rate: "",
         date: dateKey(),
         fee: 0,
         bank: latest.current.Banks.find((b) => b.Status === "Active")?.Name,
@@ -151,10 +173,7 @@ export function useTransactions({
   // Put the saved row first and drop the older copy of it.
   const withRow = (list, saved) => [
     saved,
-    ...list.filter(
-      (row) =>
-        row.id !== saved.id && (!saved.apiId || row.apiId !== saved.apiId),
-    ),
+    ...list.filter((row) => !sameRecord(row, saved)),
   ];
 
   async function saveRemote(record) {
@@ -166,10 +185,9 @@ export function useTransactions({
     return record;
   }
   const ledgerOf = (record) =>
-    journal({
-      ...latest.current,
-      rows: withRow(latest.current.rows, record),
-    }).filter((line) => line.id === record.id);
+    journal({ ...latest.current, rows: [record] }).filter(
+      (line) => line.id === record.id,
+    );
 
   // Editing a posted desk ticket must change its journal entry, not add a
   // second one. Find that entry before anything is saved.

@@ -65,6 +65,7 @@ export async function saveTTPayment(record, data) {
     id: record.id || remote.id,
     apiId: apiId || remote.apiId,
     target: record.target,
+    targetUnsure: !!record.targetUnsure,
     sender: record.sender,
     internalRate: record.internalRate,
     company: record.company || remote.company,

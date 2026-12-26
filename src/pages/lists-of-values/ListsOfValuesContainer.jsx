@@ -86,7 +86,7 @@ export function ListsOfValuesContainer() {
             Values appear in dropdowns in this order. Switched-off values stay
             on existing records. System values are used by posting rules.
           </p>
-          {can("Export") && (
+          {can("Print") && (
             <button
               type="button"
               className="outline"

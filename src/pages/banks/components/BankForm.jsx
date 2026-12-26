@@ -22,7 +22,7 @@ export function BankForm({ row, data, glAccounts, save, close }) {
   return (
     <RecordForm
       wide
-      title={adding ? "Add bank account" : "Banks"}
+      title={adding ? "Add bank account" : "Edit bank account"}
       submitLabel={adding ? "Save bank account" : "Save changes"}
       check={() => bankProblem(v, row, data.Banks, Array.isArray(data.Lookups))}
       save={() => save(v)}
@@ -53,9 +53,13 @@ export function BankForm({ row, data, glAccounts, save, close }) {
         lov(data, "Yes no", v["Settlement account"]),
       )}
       {field("Opening date", "Opening date", { type: "date" })}
-      {field("Opening balance", "Opening balance", { type: "amount" })}
+      {field("Opening balance", "Opening balance", {
+        type: "amount",
+        optional: true,
+      })}
       {field("usdRate", (v.Currency || "Units") + " per USD", {
         type: "number",
+        optional: !+v["Opening balance"],
         readOnly: v.Currency === "USD",
       })}
       {field("Display on reports", "Display on reports", {

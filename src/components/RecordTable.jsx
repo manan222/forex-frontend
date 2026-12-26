@@ -33,7 +33,9 @@ export function RecordTable({
             reset();
           }}
         />
-        {busy ? "Loading…" : list.length + " records"}
+        {busy
+          ? "Loading…"
+          : list.length + (list.length === 1 ? " record" : " records")}
       </header>
       <div className="scroll list-scroll">
         <table>

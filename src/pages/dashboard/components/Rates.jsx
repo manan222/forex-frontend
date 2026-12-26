@@ -60,7 +60,9 @@ export function Rates({ open }) {
   return (
     <section className="rates">
       <header>
-        <h2>Exchange rates</h2>
+        <h2>
+          Exchange rates <small>Sample, not live</small>
+        </h2>
         <button className="link" onClick={open}>
           View all <ArrowRight />
         </button>

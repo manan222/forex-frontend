@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { animateClose, replacesDialog } from "./motion.js";
+import { clearSuccess } from "./notify.js";
 import { raiseToastLayer } from "./ToastHost.jsx";
 
 export function Modal({ title, close, children, wide }) {
@@ -10,6 +11,7 @@ export function Modal({ title, close, children, wide }) {
     let el = ref.current;
     // Only the content fades in then: a new backdrop would flash the page.
     if (replacesDialog()) el.dataset.swap = "";
+    else clearSuccess();
     el.showModal();
     raiseToastLayer();
     return () => {

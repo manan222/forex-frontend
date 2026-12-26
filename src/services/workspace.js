@@ -20,6 +20,8 @@ const isSampleTransfer = (row) =>
   !row.debit &&
   !row.debits;
 
+const isSample = (row) => !row.apiId && row.note === "Sample transaction";
+
 export function loadWorkspace() {
   // Copy the seed: the upgrades below change the object they are given.
   const stored = storedWorkspace() || structuredClone(seed);
@@ -55,6 +57,8 @@ export function loadWorkspace() {
           : [];
   }
   if (isApiSession()) {
+    // Sample expenses, receipts and transfers would count in real reports.
+    stored.rows = stored.rows.filter((row) => !isSample(row));
     stored.Lookups = Array.isArray(stored.Lookups) ? stored.Lookups : [];
     stored["Lists of values"] = (stored["Lists of values"] || []).filter(
       (row) => row.lookupId,

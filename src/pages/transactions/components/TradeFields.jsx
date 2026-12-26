@@ -1,5 +1,5 @@
 import React from "react";
-import { fmt, rates } from "../../../staticData/data.js";
+import { fmt } from "../../../staticData/data.js";
 import { postingAccounts } from "../../../commonFunctions/chart.js";
 import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { deskBalance } from "../../../commonFunctions/ledger.js";
@@ -22,16 +22,14 @@ export function TradeFields({
   const banks = data.Banks.filter((b) => b.Status === "Active").map(
     (b) => b.Name,
   );
-  // Changing a currency restarts the rate from the visible sample table.
+  // Changing a currency clears the rate. One is never filled in silently.
   function change(key, value) {
     setRecord((prev) => {
       const next = { ...prev, [key]: value };
       if (key === "company") next.beneficiary = "";
       if (key === "currency" || key === "target") {
         next.usdRate = "";
-        // Empty for a listed currency without a sample rate.
-        next.rate =
-          +(rates[next.currency] / rates[next.target]).toFixed(6) || "";
+        next.rate = next.currency === next.target ? 1 : "";
       }
       return next;
     });

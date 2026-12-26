@@ -127,12 +127,18 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 - **Wanted:** `companyId` in each `GetCompanies` row. TT payments and beneficiaries need it, and `currencyId` is not the same id. Until it is there, the listing reads `Companies/GetById/${id}` for each company its payments name and the browser does not know yet. Only a new or draft payment, where any company can be chosen, still reads `Companies/GetAll`, once for companies whose id is not known.
 - **Wanted:** `id`, `bankName`, `currency` and `accountId` in each row of `GetBank`, `GetForeignBanks` and `GetSettlementBanks`, and `bankUse` in `GetBank`. When `GetBank` leaves one out, a TT payment also reads `BankMaster/GetAll`.
 - Opening a payment reads `GetById/${id}`.
+- **Wanted:** fields on `TTPayments` for the currency the client pays in, the sender, the internal valuation (UGX or other units per USD), and the first authoriser with date. The API stores none of them. Until it does:
+  - This browser keeps them for the payments it saved. On another computer the client's currency, valuation and first authorisation date are read back from the payment's journal.
+  - Before the first authorisation there is no journal, so the authoriser is asked for the currency the client pays in. Printing is off until it is known.
+  - An approved payment without a valuation is left out of the USD reports, which name it.
 - Save draft, submit, authorise and cancel all use `Create` or `UpdateById/${id}` with the new `status`.
 
 ### Journals (`Journals`)
 
 - Reports read `GetAll`. `GetById/${id}` returns one journal with its lines.
 - Posting a voucher or a transaction uses `Create` or `UpdateById/${id}`, and `UpdateLineById/${lineId}` for lines that already exist.
+- TT payment lines for the client, TT clearing, fee income and exchange loss are sent with `accountId` 0, because no account in the chart is mapped to them. The mapping has to be agreed.
+- Cancelling a posted Forex desk ticket updates the ticket only. The server must reverse its journal.
 - A transaction and its journal are separate calls. If the journal call fails, the transaction stays saved and the user sees a warning.
 
 ### Opening balances (`GlOpenBalance`)
@@ -147,7 +153,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Without an endpoint
 
-Transfers, expenses and loan receipts are kept in this browser. Transfers, expenses and loan receipts still write their journal to the server when posted.
+Transfers, expenses and loan receipts are kept in this browser. A server session starts without the sample ones. Transfers, expenses and loan receipts still write their journal to the server when posted.
 
 Opening or adding any transaction reads the banks, the calendars with their periods and the chart of accounts. Desk tickets do not read the chart, and on the Forex desk page the banks are already there. The Forex desk listing itself reads only `ForexDesk/GetAll` and the generic lists `GetForeignBanks`, `GetSettlementBanks` and `GetBank`, for the account names. It never reads `BankMaster/GetAll`. `BankMaster/GetById/${id}` runs only for a bank whose currency the lists leave out, and before posting for one whose `accountId` they leave out. The TT payments and Approvals listings read `TTPayments/GetAll` and the companies. TT payments and transfers also read the companies, and TT payments the lookups Payment mode and Country. All of them read the Currency lookup, except on the Forex desk page, where the foreign account sets the currency.
 
@@ -165,11 +171,13 @@ Opening or adding any transaction reads the banks, the calendars with their peri
 10. A units-per-USD rate and date for each opening balance on `BankMaster` and on company currencies. The API returns balances without a rate, and `BankMasterV` has no field to save an opening balance, date or rate. Without a rate the balance shows in its own currency but is left out of the USD reports, which name the accounts concerned.
 11. On `GlOpenBalance`: that `lineType` takes the same values as `glType` (`Bank` and `Company`), the field names `GetAll`, `GetById`, `GetBank` and `GetCompanies` return, which `glDate` and `periodName` a new record should have, that `customerId` holds the `currencyId` of `GetCompanies`, and which `accountId` a company balance needs. Swagger does not describe them.
 
+12. Document numbers. The browser gives the next `DF-` number, so two users working at once can produce the same one. The server should assign it on `Create`.
+
 ## Local rules
 
 ### Roles, users and the form register
 
-Rules live in `src/commonFunctions/access.js`. Each role belongs to one application (Workspace, Management or Administration) and has dated validity (From/Until). Its Forms rows grant rights per screen: View, Create, Edit, Print, Export, Post, Cancel and Approve. Its Reports rows list the reports its users see, with an optional display name. A row's status turns it off but keeps it. Only forms and reports in the Registered forms list, under the role's application, can be added. Users keep role assignments as rows with Active or Revoked status and assignment and revocation dates, so the history is preserved. Users can also have a Dashboard flag and optional login hours (Restrict login with start and end times). The demo checks these when the user signs in. The server must enforce role dates, revocations, registered forms and login hours on every request. `upgradeAccess` converts workspaces saved with the older per-module permission map. The form register (Administration) records each form or report with its prompt, form name, transaction type, form type, application, a Linked flag and status. The prompt is the label shown in the menu. Linked is stored but has no effect yet. Location and organisational unit (OU) access is planned for when Delta runs the app in more than one city or country. Roles would then also be scoped by location or OU. Neither is modelled yet.
+Rules live in `src/commonFunctions/access.js`. Each role belongs to one application (Workspace, Management or Administration) and has dated validity (From/Until). Its Forms rows grant rights per screen: View, Create, Edit, Print (which also allows CSV exports), Post, Cancel and Approve. Its Reports rows list the reports its users see, with an optional display name. A row's status turns it off but keeps it. Only forms and reports in the Registered forms list, under the role's application, can be added. Users keep role assignments as rows with Active or Revoked status and assignment and revocation dates, so the history is preserved. Users can also have a Dashboard flag and optional login hours (Restrict login with start and end times). The demo checks these when the user signs in. The server must enforce role dates, revocations, registered forms and login hours on every request. `upgradeAccess` converts workspaces saved with the older per-module permission map. The form register (Administration) records each form or report with its prompt, form name, transaction type, form type, application, a Linked flag and status. The prompt is the label shown in the menu. Linked is stored but has no effect yet. Location and organisational unit (OU) access is planned for when Delta runs the app in more than one city or country. Roles would then also be scoped by location or OU. Neither is modelled yet.
 
 ### Expenses and loan receipts
 

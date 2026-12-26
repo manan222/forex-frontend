@@ -64,9 +64,12 @@ export function bankProblem(bank, row, banks, server) {
   );
   if (taken) return taken + " must be unique";
   return (
-    openingProblem(+bank["Opening balance"], bank.usdRate) ||
+    // Without a balance there is nothing to convert.
+    (+bank["Opening balance"]
+      ? openingProblem(+bank["Opening balance"], bank.usdRate)
+      : "") ||
     (required.some((key) => !text(bank[key]))
-      ? "Complete all bank details and enter a positive exchange rate."
+      ? "Complete all bank details."
       : "")
   );
 }

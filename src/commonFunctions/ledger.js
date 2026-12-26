@@ -1,5 +1,5 @@
 import { transferEntries } from "./transfer.js";
-import { ttEntries } from "./tt.js";
+import { isValued, ttEntries } from "./tt.js";
 import { ago, dateKey, seed, CASH_ACCOUNT } from "../staticData/data.js";
 
 // Signed integer hundredths. A positive amount is a debit.
@@ -161,6 +161,24 @@ export const unvaluedOpenings = (data) => [
     .map((o) => (o.Company ? "(" + o.Currency + ") " + o.Company : o.Account)),
 ];
 
+// References of transactions journal() leaves out: the server returned them
+// without a USD rate.
+export const unvaluedRows = (data) =>
+  data.rows
+    .filter((r) =>
+      r.type === "TT payment"
+        ? r.ttVersion === 2 &&
+          ["Funding", "Approved"].includes(r.status) &&
+          !isValued(r)
+        : isUnvaluedDesk(r),
+    )
+    .map((r) => r.id);
+const isUnvaluedDesk = (r) =>
+  !!r.apiId &&
+  r.status === "Posted" &&
+  ["Forex buy", "Forex sell"].includes(r.type) &&
+  !fxValue(r).valid;
+
 // Balances in original currency units, for screens that show no USD. Units do
 // not depend on the rate, so 1 stands in for a missing one. The `usd` values
 // are meaningless here: never show or post them.
@@ -290,6 +308,8 @@ export function journal(data) {
       continue;
     }
     if (!["Posted", "Approved", "Pending"].includes(r.status)) continue;
+    // One server ticket without a rate must not stop every page.
+    if (isUnvaluedDesk(r)) continue;
     const { type, currency: c, bank, date, id } = r;
     const t = r.target || "UGX",
       units = cents(r.amount),
