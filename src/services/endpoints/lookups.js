@@ -17,6 +17,11 @@ export async function listLookupHeaders() {
   return (await apiGetAll("Lookup/GetAll")).map(mapLookup);
 }
 
+// The same headers for the Workspace forms, whose users may not open Lookup.
+export async function listLookupChoices() {
+  return (await apiGetAll("GenericList/GetLookup", 25)).map(mapLookup);
+}
+
 export async function getLookup(id) {
   return {
     ...mapLookup(await getRecord("Lookup/GetById/" + id)),

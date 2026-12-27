@@ -3,6 +3,7 @@ import {
   getLookupByCode,
   listChartAccounts,
   listChartByLevel,
+  listLookupChoices,
   listLookupHeaders,
 } from "../../services/deltaApi.js";
 import { flattenLookups } from "../../services/mappers.js";
@@ -39,6 +40,7 @@ const listCodes = {
   "Bank type": "BankType",
   "Bank use": "BankUser",
   "Form type": "FormType",
+  "Payment mode": "PaymentMode",
   "Yes no": "YesNo",
 };
 
@@ -53,14 +55,15 @@ async function valuesByCode(code) {
   }
 }
 
-// Read lists for the dropdowns, each with one GenericList request. Lookup/GetAll
-// is read only when a list has no values under its usual code, to find the one it
-// was renamed to. A list that is empty, not created yet or fails to load does not
-// keep the form closed, but the user is told why its dropdown has no choices.
-export async function readLookups(names, onError) {
+// Read lists for the dropdowns, each with one GenericList request. The list
+// headers are read only when a list has no values under its usual code, to find the
+// one it was renamed to: from GenericList for a `workspace` form, else from Lookup.
+// A list that is empty, not created yet or fails to load does not keep the form
+// closed, but the user is told why its dropdown has no choices.
+export async function readLookups(names, onError, workspace = false) {
   let headers = null; // One request, shared by the lists that need it.
   async function renamed(name) {
-    headers ||= listLookupHeaders();
+    headers ||= workspace ? listLookupChoices() : listLookupHeaders();
     const rows = await headers;
     return (
       rows.find((row) => sameText(row.code, name)) ||
@@ -93,10 +96,17 @@ export async function readLookups(names, onError) {
   return (await Promise.all(names.map(read))).filter(Boolean);
 }
 
-// Workspace changes that put loaded lists over the earlier copies.
-export function lookupChanges(current, loaded) {
+// Workspace changes that put loaded lists over the earlier copies. For a form, a
+// copy under another spelling ("Payment mode" for "PaymentMode") goes, or the
+// dropdown would show its values instead. The Lists of values page passes
+// `keepAlike`: there they are two lists, and both stay on screen.
+export function lookupChanges(current, loaded, keepAlike = false) {
   const gone = (row) =>
-    loaded.some((lookup) => lookup.missing && sameText(lookup.code, row.code));
+    loaded.some((lookup) =>
+      sameText(lookup.code, row.code)
+        ? lookup.missing
+        : !keepAlike && !lookup.missing && sameList(lookup.code, row.code),
+    );
   const Lookups = mergeLookupHeaders(
     (current.Lookups || []).filter((row) => !gone(row)),
     loaded.filter((lookup) => !lookup.missing),

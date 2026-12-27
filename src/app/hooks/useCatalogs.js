@@ -40,7 +40,7 @@ export function useCatalogs({ api, workspace, setList }) {
       ? await getLookup(header.id)
       : await getLookupByCode(name);
     patch((current) =>
-      lookupChanges(current, [{ ...loaded, code: loaded.code || name }]),
+      lookupChanges(current, [{ ...loaded, code: loaded.code || name }], true),
     );
   }
 
@@ -100,6 +100,7 @@ export function useCatalogs({ api, workspace, setList }) {
           ...(tt ? ["Payment mode", "Country"] : []),
         ],
         onError,
+        true,
       ),
       orElse(
         listCalendarPeriods(onError),
