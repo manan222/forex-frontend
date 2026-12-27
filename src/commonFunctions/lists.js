@@ -214,7 +214,8 @@ export function lov(data, list, current) {
   };
 }
 
-// Returns a message, or "" when the value can be saved.
+// Returns a message, or "" when the value can be saved. Only codes are unique: a
+// description can repeat, such as a country with several currencies.
 export function valueProblem(data, list, value, original) {
   const name = value.Value?.trim();
   if (!list?.trim()) return "Enter a list name.";
@@ -227,10 +228,6 @@ export function valueProblem(data, list, value, original) {
     valuesOf(data, list).some((x) => x !== original && sameText(x.Code, code))
   )
     return "Code " + code.toUpperCase() + " is already used in " + list + ".";
-  if (
-    valuesOf(data, list).some((x) => x !== original && sameText(x.Value, name))
-  )
-    return name + " is already in " + list + ".";
   if (original?.system && original.Value !== name)
     return "System values cannot be renamed.";
   if (original?.system && value.Status === "Inactive")

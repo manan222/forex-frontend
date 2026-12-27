@@ -110,7 +110,7 @@ export function ListValues({ data, list, isNew, busy, can, onSave }) {
                     editor()
                   ) : (
                     <ValueRow
-                      key={row.Value}
+                      key={row.Code + "-" + (row.lineId || 0)}
                       value={row}
                       first={start + i === 0}
                       last={start + i === values.length - 1}
