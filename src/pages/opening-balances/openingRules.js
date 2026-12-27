@@ -10,7 +10,12 @@ export const listedChoices = (company, data) =>
     ? data.Companies.flatMap(({ Name, Currencies = [] }) =>
         Currencies.map(({ currency }) => ({ name: Name, currency })),
       )
-    : postingAccounts(data).map((row) => ({ name: row.Code, label: row.Name }));
+    : postingAccounts(data).map((row) => ({
+        name: row.Code,
+        label: row.Name,
+        currency: data.Banks.find((bank) => bank["GL code"] === row.Code)
+          ?.Currency,
+      }));
 
 // Returns a message, or "" when the company balance can be saved. The ledger
 // keeps one account per company and currency, so a second opening balance for

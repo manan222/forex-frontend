@@ -23,18 +23,21 @@ export function OpeningBalanceForm({ row, data, choices, save, close }) {
     Credit: row.Credit || "",
   }));
   const withCurrency = (record, currency) =>
-    !currency || currency === record.Currency
+    currency === record.Currency
       ? record
       : changeOpening(record, "Currency", currency);
+  const company = isCompanyBalance(row);
+  const bankCurrency = (name) =>
+    choices.find((choice) => choice.name === name)?.currency || "";
+  // Choosing a bank sets its currency, or clears it when it is not known.
   function change(key, value) {
     const next = changeOpening(v, key, value);
-    // A listed bank can name its currency.
-    const bank =
-      key === "Account" && choices.find((choice) => choice.name === value);
-    set(bank ? withCurrency(next, bank.currency) : next);
+    set(key === "Account" ? withCurrency(next, bankCurrency(value)) : next);
   }
   const field = fieldsOf(v, change);
-  const company = isCompanyBalance(row);
+  // The company or bank decides the currency. Only for a bank whose currency is
+  // not known can it be chosen, or the balance would be saved without one.
+  const fixedCurrency = company || !v.Account || !!bankCurrency(v.Account);
   function accountText(name) {
     const label = choices.find((choice) => choice.name === name)?.label;
     return label ? name + " · " + label : name;
@@ -74,8 +77,8 @@ export function OpeningBalanceForm({ row, data, choices, save, close }) {
         })
       )}
       {field("Currency", "Currency", {
-        options: currencyCodes(data, company ? v.Currency : row.Currency),
-        disabled: company,
+        options: currencyCodes(data, v.Currency),
+        disabled: fixedCurrency,
       })}
       {field("usdRate", (v.Currency || "Units") + " per USD", {
         type: "number",

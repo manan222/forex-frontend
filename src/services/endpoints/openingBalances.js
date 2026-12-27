@@ -46,13 +46,33 @@ export async function getOpeningBalance(row, data) {
   );
 }
 
+// The form takes the currency from the bank. When GetBank leaves it out, it is read
+// from the bank itself. The two must share the ledger account, as the id in the
+// list is not described and could be another one.
+async function withBankCurrency(choice) {
+  if (choice.currency || !choice.bankId) return choice;
+  try {
+    const bank = await getRecord("BankMaster/GetById/" + choice.bankId);
+    const same = choice.accountId
+      ? bank?.accountId === choice.accountId
+      : bank?.bankName === choice.name;
+    return same ? { ...choice, currency: bank.currency || "" } : choice;
+  } catch (err) {
+    if (err.status === 401) throw err;
+    return choice; // The user can still choose the currency.
+  }
+}
+
 // What the form's first dropdown offers, for a company or an account balance.
 export async function listOpeningChoices(company, data) {
   const rows = await readList(
     "GenericList/" + (company ? "GetCompanies" : "GetBank"),
   );
   const map = company ? mapOpeningCompany : mapOpeningAccount;
-  return rows.map((row) => map(row, data)).filter((choice) => choice.name);
+  const choices = rows
+    .map((row) => map(row, data))
+    .filter((choice) => choice.name);
+  return company ? choices : Promise.all(choices.map(withBankCurrency));
 }
 
 // The form holds names, the API stores ids. `choices` are the ones offered.
