@@ -9,7 +9,7 @@ import {
   sideText,
   ticketProblem,
 } from "../deskRules.js";
-import { changeRate, deskQuote } from "../quote.js";
+import { deskQuote } from "../quote.js";
 import { AmountCurrency } from "./AmountCurrency.jsx";
 import { DeskAccount } from "./DeskAccount.jsx";
 import { DeskActions } from "./DeskActions.jsx";
@@ -29,14 +29,21 @@ export function DeskTicket({
   const [v, set] = useState(() => initialTicket(record, banks)),
     [local, setLocal] = useState(false); // The amount is typed in shillings.
   const { error, warn, busy, attempt } = useAttempt();
-  const { sell, currency, amount, rate, usdRate, date, note } = v;
+  const { sell, currency, amount, rate, usdRate, foreignRate, date, note } = v;
   // Undefined when there is no such account: the form shows but cannot save.
   const account = banks.find((b) => bankKey(b) === v.bank);
   const localAccount =
     settlementBanks.find((b) => bankKey(b) === v.localBank) ||
     settlementBanks[0];
   const side = sideText(sell, currency);
-  const quote = deskQuote({ currency, amount, rate, usdRate, local });
+  const quote = deskQuote({
+    currency,
+    amount,
+    rate,
+    usdRate,
+    foreignRate,
+    local,
+  });
   const bind = (key) => ({
     value: v[key],
     onChange: (value) => set((prev) => ({ ...prev, [key]: value })),
@@ -44,8 +51,7 @@ export function DeskTicket({
   const bindRate = (key) => ({
     type: "number",
     inputMode: "decimal",
-    value: v[key],
-    onChange: (value) => set((prev) => changeRate(prev, key, value)),
+    ...bind(key),
   });
 
   // The USD rates start at 0. Selecting it lets the dealer type straight over.
@@ -105,6 +111,7 @@ export function DeskTicket({
         amount: quote.units,
         settlement: Math.round(quote.units * Number(rate) * 100) / 100,
         usdRate: quote.base.ugxRate,
+        foreignRate: currency === "USD" ? 0 : Number(foreignRate) || 0,
         rate: Number(rate),
         fee: 0,
         target: "UGX",
@@ -176,9 +183,9 @@ export function DeskTicket({
               {...bindUsdRate("foreignRate")}
             />
             <Field label="Rate (UGX/USD)" {...bindUsdRate("usdRate")} />
-            {!quote.base.valid && (
+            {!quote.rated && (
               <small className="hint small">
-                Enter one of these to post. A draft can keep 0.
+                Enter both of these to post. A draft can keep 0.
               </small>
             )}
           </div>

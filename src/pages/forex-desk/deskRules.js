@@ -1,7 +1,6 @@
 import { dateKey } from "../../staticData/data.js";
 import { openedOn } from "../../commonFunctions/openedOn.js";
 import { sameText } from "../../commonFunctions/text.js";
-import { crossRate } from "./quote.js";
 
 export const AREA = "Forex desk";
 
@@ -54,7 +53,6 @@ const newQuote = (currency) => ({
   rate: "",
   usdRate: "0",
   foreignRate: "0",
-  filled: "",
 });
 
 // Choose the foreign account. It sets the currency, and another currency needs
@@ -95,8 +93,7 @@ export function initialTicket(record, banks) {
     rate: String(record.rate),
     usdRate: record.currency === "USD" ? "0" : String(record.usdRate || 0),
     foreignRate:
-      (record.currency !== "USD" && crossRate(record.usdRate, record.rate)) ||
-      "0",
+      record.currency === "USD" ? "0" : String(record.foreignRate || 0),
     note: record.note === defaultNote ? "" : record.note || "",
     date: record.date,
   };

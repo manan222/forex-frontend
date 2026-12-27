@@ -45,6 +45,8 @@ export function mapFrontDesk(raw = {}, data = {}) {
     // Shillings per USD. The server stores 0 when it was never entered.
     usdRate:
       raw.sDefExRate || (raw.fCurrency === "USD" ? raw.exRate : "") || "",
+    // Foreign units per USD, as entered.
+    foreignRate: raw.fDefExRate ?? "",
     fee: 0,
     note: raw.remarks || "",
     status: statusOf(raw),
@@ -78,7 +80,8 @@ function frontDeskPayload(record, data = {}) {
   };
   const amount = Number(record.amount) || 0;
   const rate = Number(record.rate) || 0;
-  const usdRate = record.currency === "USD" ? 0 : Number(record.usdRate) || 0;
+  const usdRateOf = (value) =>
+    record.currency === "USD" ? 0 : Number(value) || 0;
   const foreignBankId = bankIdOf(record.bank, record.bankId);
   return {
     docNum: String(record.id || ""),
@@ -92,8 +95,8 @@ function frontDeskPayload(record, data = {}) {
     fCurrency: record.currency || "",
     sCurrency: record.target || "UGX",
     exRate: rate,
-    sDefExRate: usdRate,
-    fDefExRate: rate ? Number((usdRate / rate).toFixed(8)) : 0,
+    sDefExRate: usdRateOf(record.usdRate),
+    fDefExRate: usdRateOf(record.foreignRate),
     sBankID: bankIdOf(record.localBank, record.localBankId),
     fBankID: foreignBankId,
     isPosted: record.status === "Posted",
