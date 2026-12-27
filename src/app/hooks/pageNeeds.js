@@ -44,6 +44,11 @@ export function needsOf(view) {
       : []),
     ...(view === V.beneficiaries ? ["Country"] : []),
   ];
+  // Expenses and loan receipts are journals of one type.
+  needs.entryType = {
+    [V.expenses]: "Expense",
+    [V.loanReceipts]: "Loan receipt",
+  }[view];
   // The first level of the chart comes from its own endpoint.
   needs.chartRoots = view === V.chartOfAccounts;
   return needs;

@@ -7,6 +7,7 @@ import {
   listCompanies,
   listCompanyChoices,
   listDeskBanks,
+  listEntries,
   listForms,
   listForexDesks,
   listJournals,
@@ -43,6 +44,7 @@ const empty = {
   "Opening balances": [],
   desks: [],
   payments: [],
+  entries: [],
 };
 const isTT = (row) => row.type === "TT payment";
 const isDesk = (row) => row.type === "Forex buy" || row.type === "Forex sell";
@@ -188,6 +190,12 @@ export function useServerData({ enabled, view, username, workspace }) {
         (rows) => (current) => ({
           rows: [...rows, ...current.rows.filter((row) => !isDesk(row))],
         }),
+      ),
+      load(
+        !!needs.entryType,
+        "entries",
+        () => listEntries(latest.current, needs.entryType),
+        () => ({}),
       ),
       load(
         needs.journals,

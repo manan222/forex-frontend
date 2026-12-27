@@ -1,6 +1,9 @@
 import React from "react";
 import { fmt } from "../../../staticData/data.js";
-import { postingAccounts } from "../../../commonFunctions/chart.js";
+import {
+  entryAccounts,
+  postingAccounts,
+} from "../../../commonFunctions/chart.js";
 import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { deskBalance } from "../../../commonFunctions/ledger.js";
 import { Field, fieldsOf } from "../../../components/Field.jsx";
@@ -16,17 +19,29 @@ export function TradeFields({
   data,
   beneficiaries,
   beneficiary,
+  searchAccounts,
 }) {
   const { fx, exchange, bankAllocations, needRate, rateCurrency, summed } =
     shape;
   const banks = data.Banks.filter((b) => b.Status !== "Inactive").map(
     (b) => b.Name,
   );
+  // An expense or loan receipt is in the currency of its bank, so it cannot be chosen.
+  const bankSetsCurrency =
+    summed && data.Banks.some((b) => b.Name === record.bank && b.Currency);
+  // The account of a saved line stays selectable, even when no longer offered.
+  const accounts = () => [
+    ...new Set([
+      ...(summed ? entryAccounts : postingAccounts)(data).map(
+        (a) => a.Code + " · " + a.Name,
+      ),
+      ...(record.lines || []).map((line) => line.account).filter(Boolean),
+    ]),
+  ];
   // Changing a currency clears the rate. One is never filled in silently.
   function change(key, value) {
     setRecord((prev) => {
       const next = { ...prev, [key]: value };
-      // An expense or receipt starts in the currency of its bank.
       const bank =
         key === "bank" && summed && data.Banks.find((b) => b.Name === value);
       if (bank && bank.Currency !== prev.currency) {
@@ -85,13 +100,13 @@ export function TradeFields({
       )}
       {kind === 6 &&
         field("destination", "Destination bank", { options: banks })}
-      {/* Keeps currency under bank, and rate beside amount. */}
-      {summed && <span className="grid-spacer" aria-hidden="true" />}
+      {summed && field("transNum", "Document No.", { optional: true })}
       {field("currency", currencyLabel, {
         // UGX is always the settlement side of a desk trade.
         options: currencyCodes(data, record.currency).filter(
           (code) => !fx || code !== "UGX",
         ),
+        disabled: bankSetsCurrency,
       })}
       {summed &&
         (needRate ? (
@@ -147,14 +162,11 @@ export function TradeFields({
         <LineBreakdown
           title={bankAllocations ? "Bank allocations" : "Account breakdown"}
           accountLabel={bankAllocations ? "Bank" : "Account"}
-          accounts={
-            bankAllocations
-              ? banks
-              : postingAccounts(data).map((a) => a.Code + " · " + a.Name)
-          }
+          accounts={bankAllocations ? banks : accounts()}
           currency={record.currency}
           lines={record.lines}
           summed={summed}
+          search={searchAccounts}
           onChange={setLines}
         />
       )}

@@ -1,0 +1,69 @@
+import { apiGetAll, getRecord } from "../api.js";
+import {
+  isEntryOf,
+  mapEntry,
+  mergeEntry,
+  withLineIds,
+} from "../mappers/entries.js";
+import { transTypes } from "../mappers/journals.js";
+import { postedJournal, saveJournal, updateJournal } from "./journals.js";
+import { readList, statusParam } from "./shared.js";
+
+// Expenses or loan receipts of one status, or of every status without one. The
+// type is checked again, so a server that ignores `transType` cannot mix them.
+export async function listEntries(data, type, status) {
+  const query = { transType: transTypes[type], status: statusParam(status) };
+  const rows = await apiGetAll("Journals/GetAll", undefined, query);
+  const known = new Map(
+    data.rows
+      .filter((row) => row.type === type && row.journalId)
+      .map((row) => [row.journalId, row]),
+  );
+  return rows
+    .filter((raw) => isEntryOf(raw, type))
+    .map((raw) => mapEntry(raw, data, type))
+    .map((row) => mergeEntry(known.get(row.journalId), row));
+}
+
+// One record with its lines. Read the banks and the chart first: the journal
+// holds only account ids.
+export async function getEntry(row, data) {
+  const raw = await getRecord("Journals/GetById/" + row.journalId);
+  const lines = raw?.lines?.length
+    ? raw.lines
+    : await readList("Journals/GetLines/" + row.journalId);
+  if (!lines.length)
+    throw Error("The server returned this record without its lines.");
+  const remote = mapEntry({ ...raw, id: row.journalId, lines }, data, row.type);
+  const merged = mergeEntry(row, remote);
+  return { ...merged, bank: merged.bank || remote.bankAccount };
+}
+
+// Save with its status: Draft, Posted or Cancelled. `lines` are its ledger lines.
+// Cancelling changes the status only and sends the saved lines back as they were.
+export async function saveEntry(record, lines, data, userId) {
+  const { journalLines = [], ...saved } = record;
+  if (record.status === "Cancelled") {
+    // A record that was never sent has nothing to cancel on the server.
+    if (record.journalId)
+      await updateJournal(
+        { ...postedJournal(record, journalLines), apiId: record.journalId },
+        data,
+        userId,
+      );
+    return saved;
+  }
+  const numbered = withLineIds(lines, journalLines, data);
+  const unknown = numbered.find((line) => line.units && !line.accountId);
+  if (unknown)
+    throw Error(
+      unknown.account + " has no ledger account, so this cannot be saved.",
+    );
+  const journal = await saveJournal(
+    postedJournal(record, numbered),
+    data,
+    userId,
+  );
+  // `sent` tells it is on the server, even when the answer gave no id.
+  return { ...saved, journalId: journal.apiId, sent: true };
+}

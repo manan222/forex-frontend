@@ -4,6 +4,7 @@ import { day, kinds } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
 import { money, typeIcons } from "../transactionConfig.js";
 
+// `editable` is undefined on pages without Edit and View buttons.
 export function TransactionRow({ row, showParties, editable, onOpen }) {
   const kind = kinds.indexOf(row.type);
   const Icon = typeIcons[kind];
@@ -30,13 +31,16 @@ export function TransactionRow({ row, showParties, editable, onOpen }) {
       </td>
       <td>{status(row.status)}</td>
       <td>
-        {/* A click on the button reaches the row, which opens the form. */}
-        {editable ? (
-          <button type="button" aria-label={"Edit " + row.id}>
-            Edit
-          </button>
-        ) : (
+        {/* A click on the button reaches the row, which opens the record. */}
+        {editable === undefined ? (
           <MoreHorizontal />
+        ) : (
+          <button
+            type="button"
+            aria-label={(editable ? "Edit " : "View ") + row.id}
+          >
+            {editable ? "Edit" : "View"}
+          </button>
         )}
       </td>
     </tr>

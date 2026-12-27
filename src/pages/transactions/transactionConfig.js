@@ -31,7 +31,9 @@ export const typeIcons = [
   HandCoins,
   Landmark,
 ];
-export const money = (r) => r.currency + " " + fmt(r.amount);
+// A dash stands for an amount the server list left out.
+export const money = (r) =>
+  (r.amount ?? "") === "" ? "—" : r.currency + " " + fmt(r.amount);
 export const moduleFor = (t) =>
   modules[types.findIndex((a, i) => i >= 2 && a.includes(kinds.indexOf(t)))];
 export function nextId(rows) {

@@ -17,7 +17,9 @@ function formFor(record) {
 // Transactions open from many pages, so their dialog lives in the shell. It must
 // stay a direct child of .app: the print styles hide everything else there.
 export function TransactionDialog() {
-  const { modal, close, data, can, user, commit, addBeneficiary } = useApp();
+  const app = useApp();
+  const { modal, close, data, can, user, commit, addBeneficiary } = app;
+  const { api, catalogs } = app;
   const record = modal?.trade;
   if (!record) return null;
   const Form = formFor(record);
@@ -30,6 +32,7 @@ export function TransactionDialog() {
       proposedId={record.id || nextId(data.rows)}
       close={close}
       commit={commit}
+      searchAccounts={api ? catalogs.searchAccounts : undefined}
       // Keep the payment open after adding a beneficiary from inside it.
       add={(beneficiary) => addBeneficiary(beneficiary, true)}
     />

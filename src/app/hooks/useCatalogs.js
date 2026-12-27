@@ -8,11 +8,13 @@ import {
   listCompanies,
   listCompanyChoices,
   listDeskBanks,
+  listEntryAccounts,
 } from "../../services/deltaApi.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { periodMap } from "../../commonFunctions/calendar.js";
 import { notifyError } from "../../components/notify.js";
-import { beneficiariesOf } from "../records.js";
+import { addAccounts, beneficiariesOf } from "../records.js";
+import { isBreakdown } from "../../pages/transactions/tradeRules.js";
 import { lookupChanges, readLookups } from "./loaders.js";
 import { orElse } from "./optional.js";
 
@@ -77,18 +79,42 @@ export function useCatalogs({ api, workspace, setList }) {
     );
   }
 
+  // The accounts of an expense or loan receipt that match a code or description,
+  // as "code · name". The chart keeps them, as saving looks up their ids there.
+  async function searchAccounts(search) {
+    const accounts = await orElse(listEntryAccounts({ search }), []);
+    if (accounts.length)
+      patch((current) => ({
+        "Chart of accounts": addAccounts(
+          current["Chart of accounts"],
+          accounts,
+        ),
+      }));
+    return accounts.map((row) => row.Code + " · " + row.Name);
+  }
+
   // Everything a transaction form offers, each list only where it is used. Pass
   // `banks: false` on a page that has already loaded them, and `currencies:
   // false` for a form without a currency dropdown. `companyId` is for a TT payment
   // whose company can no longer change, `funding` for one that gets its bank.
+  // `allAccounts` is for a saved expense or loan receipt, whose lines can use any
+  // account; a new one starts with the first ones and searches for the rest.
   async function trade(
     type,
-    { banks = true, currencies = true, companyId = 0, funding = false } = {},
+    {
+      banks = true,
+      currencies = true,
+      companyId = 0,
+      funding = false,
+      allAccounts = false,
+    } = {},
   ) {
     if (!api) return;
     const tt = type === "TT payment";
     // Desk tickets post to the ledger accounts of their banks, not to the chart.
     const desk = type === "Forex buy" || type === "Forex sell";
+    // Expenses and loan receipts have their own list of accounts.
+    const entry = isBreakdown(type);
     const [companyRows, Banks, lists, Calendars, accounts] = await Promise.all([
       tt || type === "Transfer"
         ? orElse(companiesFor(tt, companyId), null)
@@ -107,7 +133,14 @@ export function useCatalogs({ api, workspace, setList }) {
         null,
         " Closed accounting periods could not be checked.",
       ),
-      desk ? null : orElse(listChartChoices(), null),
+      desk
+        ? null
+        : orElse(
+            entry
+              ? listEntryAccounts({ all: allAccounts })
+              : listChartChoices(),
+            null,
+          ),
     ]);
     if (companyRows) setList("Companies", companyRows);
     if (Banks) setList("Banks", Banks);
@@ -127,10 +160,20 @@ export function useCatalogs({ api, workspace, setList }) {
             Calendar: { ...current.Calendar, ...periodMap(Calendars) },
           }
         : {}),
-      ...(accounts ? { "Chart of accounts": accounts } : {}),
+      ...(accounts && !entry ? { "Chart of accounts": accounts } : {}),
+      // The chart gives a saved line its account name, so it needs them too.
+      ...(accounts && entry
+        ? {
+            "Entry accounts": accounts,
+            "Chart of accounts": addAccounts(
+              current["Chart of accounts"],
+              accounts,
+            ),
+          }
+        : {}),
       ...lookupChanges(current, lists),
     }));
   }
 
-  return { lookups, openLookup, companies, trade };
+  return { lookups, openLookup, companies, trade, searchAccounts };
 }

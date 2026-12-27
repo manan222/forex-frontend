@@ -4,6 +4,7 @@ export * from "./endpoints/beneficiaries.js";
 export * from "./endpoints/calendars.js";
 export * from "./endpoints/chart.js";
 export * from "./endpoints/companies.js";
+export * from "./endpoints/entries.js";
 export * from "./endpoints/forms.js";
 export * from "./endpoints/frontDesks.js";
 export * from "./endpoints/journals.js";

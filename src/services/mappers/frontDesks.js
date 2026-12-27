@@ -1,24 +1,10 @@
-import { asApiDate, asDate, named } from "./shared.js";
+import { asApiDate, asDate, named, statusName } from "./shared.js";
 
 const deskType = (value) =>
   /sell/i.test(value || "") ? "Forex sell" : "Forex buy";
 
-// The status words of the API, in any case, as the screens name them.
-const statusNames = {
-  draft: "Draft",
-  post: "Posted",
-  posted: "Posted",
-  cancel: "Cancelled",
-  canceled: "Cancelled",
-  cancelled: "Cancelled",
-};
 function statusOf({ status, isPosted }) {
-  const text = String(status || "").trim();
-  return (
-    statusNames[text.toLowerCase()] ||
-    text ||
-    (isPosted === true ? "Posted" : "Draft")
-  );
+  return statusName(status) || (isPosted === true ? "Posted" : "Draft");
 }
 
 export function mapFrontDesk(raw = {}, data = {}) {

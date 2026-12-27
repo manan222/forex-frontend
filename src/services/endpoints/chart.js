@@ -1,4 +1,11 @@
-import { apiGet, apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
+import {
+  apiGet,
+  apiGetAll,
+  getRecord,
+  pageOf,
+  postRecord,
+  putRecord,
+} from "../api.js";
 import {
   chartAccountPayload,
   mapChartAccount,
@@ -16,6 +23,23 @@ export async function listChartChoices() {
   return (await apiGetAll("GenericList/GetChartOfAccounts", 100))
     .map(mapChartChoice)
     .filter((account) => account.Code);
+}
+
+// The accounts an expense or loan receipt can use, as the server chooses them: the
+// first 25 whose code or description matches `search`, or every one with `all`.
+export async function listEntryAccounts({ search = "", all = false } = {}) {
+  const path = "GenericList/GetExpenseReceiptAccounts";
+  const query = { pageNumber: 1, pageSize: 25, ...(search ? { search } : {}) };
+  const rows = all
+    ? await apiGetAll(path, 100)
+    : pageOf(await apiGet(path, query)).rows;
+  return rows
+    .map(mapChartChoice)
+    .map((account) => ({
+      ...account,
+      Code: account.Code || String(account.id || ""),
+    }))
+    .filter((account) => account.Code && account.Status !== "Inactive");
 }
 
 export async function getChartAccount(id) {

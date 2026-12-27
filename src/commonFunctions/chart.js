@@ -16,6 +16,11 @@ export const roots = (data) => childrenOf(data, "Root");
 export const postingAccounts = (data) =>
   chartOf(data).filter((a) => a.Level === LEVELS && a.Status !== "Inactive");
 
+// The accounts offered for the lines of an expense or loan receipt. The server has
+// a list of its own for them; a demo session offers every posting account.
+export const entryAccounts = (data) =>
+  data["Entry accounts"] || postingAccounts(data);
+
 // Parent chain from level 1 down to the account itself.
 export function lineage(data, code) {
   const chain = [];

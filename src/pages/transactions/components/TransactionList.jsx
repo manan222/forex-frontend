@@ -31,7 +31,7 @@ const exported = [
 
 // Transactions of the types a page lists, with search, status filter, export
 // and paging. The dashboard shows only the six most recent.
-// `editable(row)` marks the rows that open in an edit form. A page can bring its
+// `editable(row)` marks the rows that show Edit; the others show View. A page can bring its
 // own table with `headings`, `Row` and `fields`, the exported values. `local`
 // marks rows kept only in this browser, which also show without internet.
 // With `statuses` the status tabs are always visible, and `onStatus` lets the

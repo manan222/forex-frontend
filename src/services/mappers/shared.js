@@ -79,3 +79,17 @@ export const isOn = (value) => [true, "true", 1, "1"].includes(value);
 export function named(list, id, key = "id") {
   return (list || []).find((row) => row[key] && row[key] === id);
 }
+
+// The status words of the API, in any case, as the screens name them.
+const statusNames = {
+  draft: "Draft",
+  post: "Posted",
+  posted: "Posted",
+  cancel: "Cancelled",
+  canceled: "Cancelled",
+  cancelled: "Cancelled",
+};
+export function statusName(status) {
+  const text = String(status || "").trim();
+  return statusNames[text.toLowerCase()] || text;
+}

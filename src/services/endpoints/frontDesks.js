@@ -5,18 +5,11 @@ import {
   mergeFrontDesk,
   updateFrontDeskPayload,
 } from "../mappers/frontDesks.js";
-import { createdId } from "./shared.js";
-
-// The `status` values of ForexDesk/GetAll, by the status the screens show.
-const statusParams = {
-  Draft: "draft",
-  Posted: "posted",
-  Cancelled: "cancelled",
-};
+import { createdId, statusParam } from "./shared.js";
 
 // Tickets of one status, or of every status without one.
 export async function listForexDesks(data, status) {
-  const query = { status: statusParams[status] || "all" };
+  const query = { status: statusParam(status) };
   return (await apiGetAll("ForexDesk/GetAll", undefined, query)).map((row) =>
     mapFrontDesk(row, data),
   );

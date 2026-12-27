@@ -13,13 +13,18 @@ const keys = [
   "destination",
   "purpose",
   "document",
+  "transNum",
   "account",
   "note",
   "mode",
   "nationality",
 ];
 
-const labels = { localBank: "UGX account", approvedOn: "Approved on" };
+const labels = {
+  localBank: "UGX account",
+  approvedOn: "Approved on",
+  transNum: "Document No.",
+};
 
 // Read-only record of a posted, pending or cancelled transaction.
 export function TradeDetails({ record, exchange }) {

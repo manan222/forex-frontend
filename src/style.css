@@ -1055,7 +1055,8 @@ section header select {
   margin-top: 10px;
   align-items: end;
 }
-.allocations label {
+.allocations label,
+.allocations .search-select {
   flex: 1;
 }
 @media (max-width: 600px) {
@@ -1096,6 +1097,13 @@ section header select {
   }
   .brief tr td:nth-child(4) {
     grid-row: 1;
+  }
+  .brief tr td:last-child:has(button) {
+    display: block;
+    grid-column: 2;
+    grid-row: 3;
+    width: auto;
+    text-align: right;
   }
   .brief .symbol {
     margin-bottom: -19px;
@@ -3635,9 +3643,6 @@ dialog:has(.access-form) {
   font-size: 12px;
   font-weight: 450;
 }
-.fields > .grid-spacer {
-  display: block;
-}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -3762,9 +3767,6 @@ button .spinner {
   min-width: 132px;
 }
 @media (max-width: 715px) {
-  .fields > .grid-spacer {
-    display: none;
-  }
   .calendar-form .fields,
   .calendar-dates {
     grid-template-columns: 1fr;
@@ -4020,4 +4022,165 @@ dialog .level > .scroll {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Read-only card of an expense or loan receipt. */
+.entry-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: white;
+  overflow: hidden;
+}
+.entry-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 20px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--border);
+}
+.entry-card header small,
+.entry-card dt {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.entry-card header strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.entry-card dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
+  margin: 0;
+  padding: 18px 20px;
+}
+.entry-card dd {
+  margin: 3px 0 0;
+  font-weight: 520;
+  overflow-wrap: anywhere;
+}
+.entry-card h3 {
+  margin: 0;
+  padding: 14px 20px 4px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.entry-card ul {
+  margin: 0;
+  padding: 0 20px 10px;
+  list-style: none;
+}
+.entry-card li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+.entry-card li + li {
+  border-top: 1px solid var(--border);
+}
+.entry-card li b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .entry-card dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Dropdown with a search box inside its list. */
+.search-select {
+  position: relative;
+  min-width: 0;
+}
+.search-select label {
+  position: relative;
+}
+.search-select label > button {
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 41px;
+  padding: 9px 11px;
+  border: 1px solid #dadcd6;
+  border-radius: 7px;
+  background: white;
+  font-weight: 430;
+}
+.search-select label > button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-select label > button svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.search-select .unset {
+  color: var(--muted);
+}
+.search-select-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 3;
+  width: max(100%, min(320px, 78vw));
+  padding: 6px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 10px 24px #0002;
+}
+.search-select-box {
+  position: relative;
+}
+.search-select-box input {
+  padding-right: 34px;
+}
+.search-select-box svg {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  width: 16px;
+  height: 16px;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-select [role="listbox"] {
+  max-height: 210px;
+  margin-top: 6px;
+  overflow: auto;
+}
+.search-select [role="option"] {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.search-select [role="option"] small {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.search-select :is([aria-selected="true"], [role="option"]:hover) {
+  background: var(--soft);
+  box-shadow: inset 3px 0 var(--solar);
+}
+.search-select-panel > small {
+  display: block;
+  padding: 8px 10px;
+  color: var(--muted);
+}
+.search-select label.invalid > button {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px #cf453c1a;
 }

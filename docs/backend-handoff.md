@@ -135,11 +135,16 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Journals (`Journals`)
 
-- Reports read `GetAll`. `GetById/${id}` returns one journal with its lines.
-- Posting a voucher or a transaction other than a Forex desk ticket uses `Create` or `UpdateById/${id}`, and `UpdateLineById/${lineId}` for lines that already exist.
+- Reports read `GetAll` and leave out entries with status `Draft` or `Cancelled`. `GetById/${id}` returns one journal with its lines.
+- Expenses and Loan receipts are journals. Their pages read `GetAll` with `transType` `Expenses` or `Receipts` and `status` `all`, `posted`, `draft` or `cancelled`, one per tab. The client also drops rows of another type.
+- They are saved with `Create` or `UpdateById/${id}`, the same `transType` and status `Draft`, `Posted` or `Cancelled`. A draft must not count in the ledger, and the server must reverse a posted one that is cancelled. On an update the existing lines go first, through `UpdateLineById/${lineId}`, then `UpdateById/${id}` with the status and all lines; a new line has `lineId` 0. A record with an account that has no id is not sent. There is no endpoint to delete a line, so a line removed from a draft is sent with zero debit and credit.
+- **Wanted:** `transNum` on `JournalV` and in the answers of `GetAll` and `GetById/${id}`. The Expense and Loan receipt forms send their Document No. there, but Swagger does not list the field yet.
+- Opening one reads `GetById/${id}`, and `GetLines/${headerId}` when that has no lines. For an expense the credit line is the bank and the debit lines are the accounts; for a loan receipt it is the other way round.
+- **Wanted:** `lines` in each `GetAll` row, or `amount` and `currency`. Without them the listing shows a dash for the amount.
+- Posting a voucher, a transfer or a TT payment uses `Create` or `UpdateById/${id}`, and `UpdateLineById/${lineId}` for lines that already exist.
 - TT payment lines for the client, TT clearing, fee income and exchange loss are sent with `accountId` 0, because no account in the chart is mapped to them. The mapping has to be agreed.
 - Cancelling a posted Forex desk ticket updates the ticket only. The server must reverse its journal.
-- Except for Forex desk tickets, a transaction and its journal are separate calls. If the journal call fails, the transaction stays saved and the user sees a warning.
+- For TT payments and transfers, the transaction and its journal are separate calls. If the journal call fails, the transaction stays saved and the user sees a warning.
 
 ### Opening balances (`GlOpenBalance`)
 
@@ -153,9 +158,9 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 
 ### Without an endpoint
 
-Transfers, expenses and loan receipts are kept in this browser. A server session starts without the sample ones. Transfers, expenses and loan receipts still write their journal to the server when posted.
+Transfers are kept in this browser. A server session starts without the sample ones. Expenses and loan receipts saved before their pages read `Journals` stay listed on the browser that has them. Transfers still write their journal to the server when posted.
 
-Opening or adding any transaction reads the banks from `GenericList/GetBank`, the calendars from `GenericList/GetCalendar` with the periods of each from `GenericList/GetCalendar/${headerId}`, and the accounts from `GenericList/GetChartOfAccounts`. Beneficiaries come from `GenericList/GetBeneficiaries/${companyId}`. The Calendar, Chart of accounts, Beneficiaries and Reports pages keep their own endpoints. Desk tickets do not read the chart, and on the Forex desk page the banks are already there. The Forex desk listing itself reads only `ForexDesk/GetAll` and the generic lists `GetForeignBanks`, `GetSettlementBanks` and `GetBank`, for the account names. It never reads `BankMaster/GetAll`. `BankMaster/GetById/${id}` runs only for a bank whose currency the lists leave out, and before posting for one whose `accountId` they leave out. Expenses, loan receipts and transfers read it for a bank whose `currency`, `accountId`, `bankUse` or `bankType` `GetBank` leaves out. Only the Banks and Reports pages read `BankMaster/GetAll`. The TT payments and Approvals listings read `TTPayments/GetAll` and the companies. TT payments and transfers also read the companies, and TT payments the lookups Payment mode and Country. All of them read the Currency lookup, except on the Forex desk page, where the foreign account sets the currency.
+Opening or adding any transaction reads the banks from `GenericList/GetBank`, the calendars from `GenericList/GetCalendar` with the periods of each from `GenericList/GetCalendar/${headerId}`, and the accounts from `GenericList/GetChartOfAccounts`. Expenses and loan receipts read their accounts from `GenericList/GetExpenseReceiptAccounts` instead, and offer every active one it returns. A new record reads the first 25; typing in the Account field reads it again with `search`, matched to `accountCode` or `accountDesc`. Opening a saved record reads all pages, to name its lines. Beneficiaries come from `GenericList/GetBeneficiaries/${companyId}`. The Calendar, Chart of accounts, Beneficiaries and Reports pages keep their own endpoints. Desk tickets do not read the chart, and on the Forex desk page the banks are already there. The Forex desk listing itself reads only `ForexDesk/GetAll` and the generic lists `GetForeignBanks`, `GetSettlementBanks` and `GetBank`, for the account names. It never reads `BankMaster/GetAll`. `BankMaster/GetById/${id}` runs only for a bank whose currency the lists leave out, and before posting for one whose `accountId` they leave out. Expenses, loan receipts and transfers read it for a bank whose `currency`, `accountId`, `bankUse` or `bankType` `GetBank` leaves out. Only the Banks and Reports pages read `BankMaster/GetAll`. The TT payments and Approvals listings read `TTPayments/GetAll` and the companies. TT payments and transfers also read the companies, and TT payments the lookups Payment mode and Country. All of them read the Currency lookup, except on the Forex desk page, where the foreign account sets the currency.
 
 ## To confirm with the backend
 
@@ -172,7 +177,7 @@ Opening or adding any transaction reads the banks from `GenericList/GetBank`, th
 11. On `GlOpenBalance`: that `lineType` takes the same values as `glType` (`Bank` and `Company`), the field names `GetAll`, `GetById`, `GetBank` and `GetCompanies` return, which `glDate` and `periodName` a new record should have, that `customerId` holds the `currencyId` of `GetCompanies`, and which `accountId` a company balance needs. Swagger does not describe them.
 
 12. Document numbers. The browser gives the next `DF-` number, so two users working at once can produce the same one. The server should assign it on `Create`.
-13. The field names of these lists, which Swagger does not describe. `GetChartOfAccounts` needs `accountId`, `accountCode`, `accountDesc` and `status`. `GetCalendar` needs `calendarId`, `fiscalYear` and `isClosed`, and its lines `periodName` and `status`: without ids closed periods cannot be checked. `GetBeneficiaries` needs `beneficiaryId`, `beneficiaryName`, `beneficiaryCurrency`, `beneficiaryCountry`, `countryCode`, `city`, `bankName`, `swiftCode`, `branch`, `bankAddress`, `accountNumber` and `iban`, as a TT payment filters by country and currency and prints the rest.
+13. The field names of these lists, which Swagger does not describe. `GetChartOfAccounts` and `GetExpenseReceiptAccounts` need `accountId`, `accountCode`, `accountDesc` and `status`. `GetCalendar` needs `calendarId`, `fiscalYear` and `isClosed`, and its lines `periodName` and `status`: without ids closed periods cannot be checked. `GetBeneficiaries` needs `beneficiaryId`, `beneficiaryName`, `beneficiaryCurrency`, `beneficiaryCountry`, `countryCode`, `city`, `bankName`, `swiftCode`, `branch`, `bankAddress`, `accountNumber` and `iban`, as a TT payment filters by country and currency and prints the rest.
 
 ## Local rules
 

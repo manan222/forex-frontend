@@ -7,17 +7,18 @@ import { Modal } from "../../../components/Modal.jsx";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { moduleFor } from "../transactionConfig.js";
 import { initialTrade, tradeProblem, tradeShape } from "../tradeRules.js";
+import { EntryCard } from "./EntryCard.jsx";
 import { TradeDetails } from "./TradeDetails.jsx";
 import { TradeFields } from "./TradeFields.jsx";
 
 // Form and record view for desk trades, expenses, loan receipts and older
 // one-rate transfers.
-export function Trade({ data, record, commit, can, close }) {
+export function Trade({ data, record, commit, can, close, searchAccounts }) {
   const [r, setRecord] = useState(() => initialTrade(record));
   const { error, warn, busy, attempt } = useAttempt();
   const kind = kinds.indexOf(r.type);
   const shape = tradeShape(r, kind);
-  const { fx, exchange, needRate, baseCents } = shape;
+  const { fx, exchange, needRate, summed, baseCents } = shape;
   const allowed = (right) => can(moduleFor(r.type), right);
   const edit = !r.id || (r.status === "Draft" && allowed("Edit"));
   const beneficiaries = data.Beneficiaries.filter(
@@ -56,11 +57,16 @@ export function Trade({ data, record, commit, can, close }) {
             data={data}
             beneficiaries={beneficiaries}
             beneficiary={beneficiary}
+            searchAccounts={searchAccounts}
           />
         ) : (
           <>
-            <Letterhead label="Transaction record · Demo" />
-            <TradeDetails record={r} exchange={exchange} />
+            <Letterhead label="Transaction record · Demo" printOnly={summed} />
+            {summed ? (
+              <EntryCard record={r} baseCents={baseCents} />
+            ) : (
+              <TradeDetails record={r} exchange={exchange} />
+            )}
           </>
         )}
         {edit && needRate && (

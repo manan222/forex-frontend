@@ -1,6 +1,13 @@
 import React from "react";
 import { Plus, X } from "lucide-react";
 import { Field } from "../../../components/Field.jsx";
+import { SearchSelect } from "../../../components/SearchSelect.jsx";
+
+// "5-10-01 · Rent" as a choice of the searchable dropdown.
+function accountChoice(name) {
+  const [code, ...rest] = name.split(" · ");
+  return { name, code, display: rest.join(" · ") || name };
+}
 
 // Account or bank lines that make up a transaction amount. `onChange` gets an
 // updater function, so two edits in one tick cannot overwrite each other.
@@ -11,6 +18,7 @@ export function LineBreakdown({
   currency,
   lines = [],
   summed,
+  search,
   onChange,
 }) {
   const setLine = (index, patch) =>
@@ -41,12 +49,28 @@ export function LineBreakdown({
       </header>
       {lines.map((line, i) => (
         <div className="flex" key={i}>
-          <Field
-            label={accountLabel}
-            options={accounts}
-            value={line.account}
-            onChange={(account) => setLine(i, { account })}
-          />
+          {summed ? (
+            <SearchSelect
+              label={accountLabel}
+              placeholder="Select account"
+              options={accounts.map(accountChoice)}
+              value={line.account || ""}
+              onChange={(account) => setLine(i, { account })}
+              // `search` asks the server; without it only `accounts` are searched.
+              search={
+                search &&
+                (async (text) => (await search(text)).map(accountChoice))
+              }
+              required
+            />
+          ) : (
+            <Field
+              label={accountLabel}
+              options={accounts}
+              value={line.account}
+              onChange={(account) => setLine(i, { account })}
+            />
+          )}
           <Field
             label={"Amount · " + currency}
             type="amount"

@@ -45,6 +45,17 @@ export function mergeAccounts(accounts = [], loaded = []) {
   return next;
 }
 
+// The accounts with those of `loaded` that are not listed yet.
+export const addAccounts = (accounts = [], loaded) => [
+  ...accounts,
+  ...loaded.filter(
+    (row) =>
+      !accounts.some(
+        (item) => (row.id && item.id === row.id) || item.Code === row.Code,
+      ),
+  ),
+];
+
 // Every company's beneficiaries as one list, each linked to its company.
 export const beneficiariesOf = (companies) =>
   companies.flatMap((company) =>

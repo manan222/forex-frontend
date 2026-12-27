@@ -4,12 +4,13 @@ import {
   journalLinesFrom,
   journalPayload,
   mapJournal,
+  transTypes,
 } from "../mappers/journals.js";
 import { price } from "../../commonFunctions/tt.js";
 import { createdId } from "./shared.js";
 
-export async function listJournals(data) {
-  return (await apiGetAll("Journals/GetAll")).map((row) =>
+export async function listJournals(data, query) {
+  return (await apiGetAll("Journals/GetAll", undefined, query)).map((row) =>
     mapJournal(row, data),
   );
 }
@@ -43,10 +44,18 @@ export async function updateJournalLine(line, data, userId) {
 async function resolveJournalId(record, created, data) {
   const id = record.apiId || createdId(created);
   if (id) return id;
-  const match = (await listJournals(data)).find(
-    (row) => row.note === record.note && row.date === record.date,
-  );
-  return match?.apiId || 0;
+  // Records can share a description and a date. The new one has the highest id.
+  const transType = transTypes[record.type];
+  const query = transType && { transType, status: "all" };
+  const ids = (await listJournals(data, query))
+    .filter(
+      (row) =>
+        row.type === record.type &&
+        row.note === record.note &&
+        row.date === record.date,
+    )
+    .map((row) => row.apiId || 0);
+  return Math.max(0, ...ids);
 }
 
 export async function saveJournal(record, data, userId) {
@@ -56,14 +65,22 @@ export async function saveJournal(record, data, userId) {
       ? journalLinesFrom(record, data)
       : record.lines || [],
   };
-  const created = payload.apiId
-    ? await updateJournal(payload, data, userId)
-    : await createJournal(payload, data, userId);
-  // Lines that already exist are saved through their own endpoint.
+  // Lines that already exist are saved through their own endpoint. They go first:
+  // the header can post the journal, which must then have its final lines.
   if (payload.apiId)
     for (const line of payload.lines)
       if (line.lineId) await updateJournalLine(line, data, userId);
-  const apiId = await resolveJournalId(payload, created, data);
+  const created = payload.apiId
+    ? await updateJournal(payload, data, userId)
+    : await createJournal(payload, data, userId);
+  let apiId = 0;
+  try {
+    apiId = await resolveJournalId(payload, created, data);
+  } catch (err) {
+    // Saved, but its id is unknown until the listing is loaded again. Failing here
+    // would invite a second save.
+    if (err.status === 401) throw err;
+  }
   let remote = mapJournal(
     typeof created === "object" && created
       ? {
@@ -121,6 +138,7 @@ export function postedJournal(record, lines) {
     type: record.type || "Voucher",
     date: record.date,
     note: record.note || record.id,
+    transNum: record.transNum,
     status: record.status || "Posted",
     lines,
   };

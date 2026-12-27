@@ -1,4 +1,15 @@
-import { asApiDateTime, asDate } from "./shared.js";
+import { asApiDateTime, asDate, statusName } from "./shared.js";
+
+// The `transType` of the types the API has its own word for.
+export const transTypes = { Expense: "Expenses", "Loan receipt": "Receipts" };
+
+// The type the screens use for a `transType` of the API.
+export function journalTypeName(transType) {
+  const text = String(transType || "").trim();
+  if (/^expense/i.test(text)) return "Expense";
+  if (/^(loan )?receipt/i.test(text)) return "Loan receipt";
+  return text;
+}
 
 // The id of a ledger account, or 0 when the chart has no such account. Only whole
 // names, codes and ids count: a part of a name, such as the 24 in "Store 24",
@@ -75,10 +86,11 @@ export function mapJournal(raw = {}, data = {}) {
   return {
     apiId: raw.id,
     id: raw.id ? "JV-" + String(raw.id).padStart(5, "0") : "",
-    type: raw.transType || "Voucher",
+    type: journalTypeName(raw.transType) || "Voucher",
     date: asDate(raw.transDate),
     note: raw.narration || "",
-    status: raw.status || "Posted",
+    transNum: raw.transNum ?? undefined,
+    status: statusName(raw.status) || "Posted",
     operatingUnit: raw.operatingUnit || "",
     userId: raw.userId || 0,
     lines,
@@ -88,9 +100,14 @@ export function mapJournal(raw = {}, data = {}) {
 export function journalPayload(record, data = {}, userId) {
   return {
     id: record.apiId || 0,
-    transType: record.type || record.transType || "Voucher",
+    transType:
+      transTypes[record.type] || record.type || record.transType || "Voucher",
     transDate: asApiDateTime(record.date),
     narration: record.note || record.narration || "",
+    // The document number of an expense or loan receipt. Other journals have none.
+    ...(record.transNum === undefined
+      ? {}
+      : { transNum: String(record.transNum).trim() }),
     status: record.status || "Posted",
     operatingUnit: record.operatingUnit || "DF",
     userId: userId || record.userId || 0,

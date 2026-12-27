@@ -1,5 +1,9 @@
 import { CASH_ACCOUNT, fmt } from "../../staticData/data.js";
-import { balances, category, clientName } from "../../commonFunctions/ledger.js";
+import {
+  balances,
+  category,
+  clientName,
+} from "../../commonFunctions/ledger.js";
 import {
   credit,
   dateLabel,
@@ -44,24 +48,28 @@ export const journalRow = (line) => [
 ];
 
 // Lines of journals read from the server, in the shape of local ledger lines.
+// Drafts and cancelled entries are not part of the ledger.
 const serverLines = (journals) =>
-  journals.flatMap((entry) =>
-    (entry.lines || []).map((line) => ({
-      id: entry.id,
-      date: entry.date,
-      type: entry.type,
-      note: entry.note,
-      party: "",
-      account: line.account,
-      currency: line.currency,
-      units: line.units,
-      usd: line.usd,
-      rate: line.rate,
-    })),
-  );
+  journals
+    .filter((entry) => !["Draft", "Cancelled"].includes(entry.status))
+    .flatMap((entry) =>
+      (entry.lines || []).map((line) => ({
+        id: entry.id,
+        date: entry.date,
+        type: entry.type,
+        note: entry.note,
+        party: "",
+        account: line.account,
+        currency: line.currency,
+        units: line.units,
+        usd: line.usd,
+        rate: line.rate,
+      })),
+    );
 
 const isMoneyAccount = (account) =>
-  /^(Desk · |Bank · )/.test(account) || account.startsWith(CASH_ACCOUNT + " · ");
+  /^(Desk · |Bank · )/.test(account) ||
+  account.startsWith(CASH_ACCOUNT + " · ");
 
 // The ledger lines a report covers, before the user's filters.
 export function sourceLines(report, lines, journals) {

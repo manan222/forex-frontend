@@ -5,6 +5,7 @@ export * from "./mappers/beneficiaries.js";
 export * from "./mappers/calendars.js";
 export * from "./mappers/chart.js";
 export * from "./mappers/companies.js";
+export * from "./mappers/entries.js";
 export * from "./mappers/forms.js";
 export * from "./mappers/frontDesks.js";
 export * from "./mappers/journals.js";

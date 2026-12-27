@@ -46,3 +46,11 @@ export async function readList(path, onError) {
     return [];
   }
 }
+
+// The `status` value of a GetAll request, by the status the screens show.
+const statusParams = {
+  Draft: "draft",
+  Posted: "posted",
+  Cancelled: "cancelled",
+};
+export const statusParam = (status) => statusParams[status] || "all";

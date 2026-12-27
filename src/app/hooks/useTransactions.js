@@ -1,11 +1,14 @@
 import { dateKey, kinds } from "../../staticData/data.js";
 import { pendingTT } from "../../commonFunctions/tt.js";
 import { journal } from "../../commonFunctions/ledger.js";
+import { sameText } from "../../commonFunctions/text.js";
 import {
+  getEntry,
   getFrontDesk,
   getTTPayment,
   postedJournal,
   readPaymentJournal,
+  saveEntry,
   saveFrontDesk,
   saveJournal,
   saveTTPayment,
@@ -19,7 +22,7 @@ import {
 } from "../../pages/transactions/transactionConfig.js";
 import { isBreakdown } from "../../pages/transactions/tradeRules.js";
 import { VIEW } from "../views.js";
-import { detailsOr } from "./optional.js";
+import { detailsOr, requireDetails } from "./optional.js";
 
 const isDesk = (type) => type === "Forex buy" || type === "Forex sell";
 // Each kind has its own table on the server, so two records are the same only
@@ -27,7 +30,9 @@ const isDesk = (type) => type === "Forex buy" || type === "Forex sell";
 const kindOf = (row) => (isDesk(row.type) ? "desk" : row.type);
 const sameRecord = (a, b) =>
   kindOf(a) === kindOf(b) &&
-  (a.id === b.id || (!!a.apiId && a.apiId === b.apiId));
+  (a.id === b.id ||
+    (!!a.apiId && a.apiId === b.apiId) ||
+    (!!a.journalId && a.journalId === b.journalId));
 const isWide = (type) => /^TT|transfer$/i.test(type); // Forms in a wide dialog.
 const journalStatuses = ["Posted", "Approved", "Funding"];
 
@@ -68,6 +73,14 @@ export function useTransactions({
     source = lists.payments;
   else if (api && [VIEW.dashboard, VIEW.transactions].includes(view))
     source = [...lists.desks, ...lists.payments];
+  // Records saved before these pages read the server are only in this browser.
+  else if (api && [VIEW.expenses, VIEW.loanReceipts].includes(view))
+    source = [
+      ...lists.entries,
+      ...data.rows.filter(
+        (row) => isBreakdown(row.type) && !row.journalId && !row.sent,
+      ),
+    ];
   const rows = source.filter(
     (r) => can(moduleFor(r.type)) || (pendingTT(r) && can("Approvals")),
   );
@@ -93,11 +106,14 @@ export function useTransactions({
       banks:
         ![VIEW.forexDesk, VIEW.banks].includes(view) || !lists.Banks.length,
       currencies: view !== VIEW.forexDesk,
+      allAccounts: !!row?.id,
     });
 
   async function readDetails(row) {
     if (!api || !row?.type) return row;
     await readLists(row.type, row);
+    if (isBreakdown(row.type) && row.journalId)
+      return detailsOr(getEntry(row, latest.current), row, false);
     if (!row.apiId) return row;
     if (isDesk(row.type))
       return mergeFrontDesk(
@@ -159,7 +175,13 @@ export function useTransactions({
       { title: type, wide: isWide(type) },
     );
     if (!ready) return;
-    const bank = latest.current.Banks.find((b) => b.Status !== "Inactive");
+    const { Banks, baseCurrency } = latest.current;
+    const active = Banks.filter((b) => b.Status !== "Inactive");
+    // An expense starts with a bank in the base currency, where there is one.
+    const bank =
+      (type === "Expense" &&
+        active.find((b) => sameText(b.Currency, baseCurrency))) ||
+      active[0];
     show({
       trade: {
         type,
@@ -185,6 +207,15 @@ export function useTransactions({
       return saveTTPayment(record, latest.current);
     if (isDesk(record.type))
       return saveFrontDesk(record, latest.current, userId);
+    if (isBreakdown(record.type)) {
+      requireDetails(record);
+      // The ledger leaves drafts out, so work out the lines as if it were posted.
+      const lines =
+        record.status === "Cancelled"
+          ? []
+          : ledgerOf({ ...record, status: "Posted" });
+      return saveEntry(record, lines, latest.current, userId);
+    }
     return record;
   }
   const ledgerOf = (record) =>
@@ -193,13 +224,19 @@ export function useTransactions({
     );
 
   // Save a transaction, then post its journal entry. The server writes the entry
-  // of a desk ticket itself, so sending one here would post it twice.
+  // of a desk ticket itself, and an expense or loan receipt is saved as its journal,
+  // so sending one here would post those twice.
   async function commit(record) {
     const draft = { ...record, id: record.id || nextId(latest.current.rows) };
     ledgerOf(draft); // Throws before anything is saved when USD does not balance.
     let saved = await saveRemote(draft);
     let journalError = null;
-    if (api && !isDesk(saved.type) && journalStatuses.includes(saved.status)) {
+    if (
+      api &&
+      !isDesk(saved.type) &&
+      !isBreakdown(saved.type) &&
+      journalStatuses.includes(saved.status)
+    ) {
       try {
         const lines = ledgerOf(saved);
         if (lines.length) {
@@ -221,6 +258,8 @@ export function useTransactions({
       setList("payments", withRow(lists.payments, saved));
     if (api && isDesk(saved.type))
       setList("desks", withRow(lists.desks, saved));
+    if (api && isBreakdown(saved.type) && saved.journalId)
+      setList("entries", withRow(lists.entries, saved));
     const entry = {
       apiId: saved.journalId,
       id: saved.id,
