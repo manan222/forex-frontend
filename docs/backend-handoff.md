@@ -114,7 +114,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 ### Forex desk (`ForexDesk`)
 
 - The listing reads `GetAll` with `status` set to `all`, `draft`, `posted` or `cancelled`, one per tab, and `all` everywhere else. It shows the document number, date, type, currency, `fAmount`, `exRate`, `sAmount`, accounts and status. Add and edit open in a dialog, and edit reads `GetById/${id}`.
-- Saving uses `Create` and `UpdateById/${id}`, then reads `GetById/${id}` to show what the server stored, such as its `docNum`. The client sends `sDefExRate` as UGX per USD, `fDefExRate` as foreign units per USD, both 0 when not entered and always 0 on a USD ticket, the foreign currency account in `fBankID` and the shilling account in `sBankID`. The form fills Foreign account (`fBankID`) from `GenericList/GetForeignBanks` and Settlement account (`sBankID`) from `GenericList/GetSettlementBanks`. The foreign account sets `fCurrency`; `sCurrency` is UGX, so only settlement banks held in UGX are offered and the bank form refuses Settlement account Yes for any other currency. A ticket cannot be saved without a settlement account. Each journal line posts to the ledger account of its own bank.
+- Saving uses `Create` and `UpdateById/${id}`, then reads `GetById/${id}` to show what the server stored, such as its `docNum`. The client sends `sDefExRate` as UGX per USD, `fDefExRate` as foreign units per USD, both 0 when not entered and always 0 on a USD ticket, the foreign currency account in `fBankID` and the shilling account in `sBankID`. The form fills Foreign account (`fBankID`) from `GenericList/GetForeignBanks` and Settlement account (`sBankID`) from `GenericList/GetSettlementBanks`. The foreign account sets `fCurrency`; `sCurrency` is UGX, so only settlement banks held in UGX are offered and the bank form refuses Settlement account Yes for any other currency. A ticket cannot be saved without a settlement account. The server writes the ledger entry when a ticket is posted, each line to the ledger account of its own bank. The app never sends `Journals/Create` for a ticket.
 - There is no delete endpoint. Cancelling sends `UpdateById/${id}` with status `Cancelled` and `isPosted` false.
 - `transType` is sent as `Buy` or `Sell`, the only values the API accepts.
 - For a currency other than USD the form shows both USD rates, starting at 0. A draft can keep 0; posting needs them, because the ledger is in USD. It works out `exRate` as `sDefExRate / fDefExRate`. If the dealer types `exRate` instead, `fDefExRate` follows it.
@@ -136,10 +136,10 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 ### Journals (`Journals`)
 
 - Reports read `GetAll`. `GetById/${id}` returns one journal with its lines.
-- Posting a voucher or a transaction uses `Create` or `UpdateById/${id}`, and `UpdateLineById/${lineId}` for lines that already exist.
+- Posting a voucher or a transaction other than a Forex desk ticket uses `Create` or `UpdateById/${id}`, and `UpdateLineById/${lineId}` for lines that already exist.
 - TT payment lines for the client, TT clearing, fee income and exchange loss are sent with `accountId` 0, because no account in the chart is mapped to them. The mapping has to be agreed.
 - Cancelling a posted Forex desk ticket updates the ticket only. The server must reverse its journal.
-- A transaction and its journal are separate calls. If the journal call fails, the transaction stays saved and the user sees a warning.
+- Except for Forex desk tickets, a transaction and its journal are separate calls. If the journal call fails, the transaction stays saved and the user sees a warning.
 
 ### Opening balances (`GlOpenBalance`)
 

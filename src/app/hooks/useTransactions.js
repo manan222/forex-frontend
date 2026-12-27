@@ -2,7 +2,6 @@ import { dateKey, kinds } from "../../staticData/data.js";
 import { pendingTT } from "../../commonFunctions/tt.js";
 import { journal } from "../../commonFunctions/ledger.js";
 import {
-  getBank,
   getFrontDesk,
   getTTPayment,
   postedJournal,
@@ -193,46 +192,16 @@ export function useTransactions({
       (line) => line.id === record.id,
     );
 
-  // The journal of a desk ticket posts to the ledger accounts of its banks. The
-  // desk's bank lists can leave them out, so read a missing one before saving.
-  // Returns the account ids of the foreign and the shilling line.
-  async function readLedgerAccounts(record) {
-    if (!api || !isDesk(record.type) || record.status !== "Posted") return null;
-    async function accountOf(name, id) {
-      const named = latest.current.Banks.filter((row) => row.Name === name);
-      const bank = named.find((row) => row.id === id) || named[0];
-      if (bank?.accountId) return bank.accountId;
-      const accountId = bank?.id && (await getBank(bank.id)).accountId;
-      if (!accountId)
-        throw Error(
-          (name || "This account") +
-            " has no GL code, so the ticket cannot be posted. Set it in Banks.",
-        );
-      return accountId;
-    }
-    return {
-      foreign: await accountOf(record.bank, record.bankId),
-      local: await accountOf(
-        record.localBank || record.bank,
-        record.localBankId || record.bankId,
-      ),
-    };
-  }
-
-  // Save a transaction, then post its journal entry.
+  // Save a transaction, then post its journal entry. The server writes the entry
+  // of a desk ticket itself, so sending one here would post it twice.
   async function commit(record) {
     const draft = { ...record, id: record.id || nextId(latest.current.rows) };
     ledgerOf(draft); // Throws before anything is saved when USD does not balance.
-    const accounts = await readLedgerAccounts(draft);
     let saved = await saveRemote(draft);
     let journalError = null;
-    if (api && journalStatuses.includes(saved.status)) {
+    if (api && !isDesk(saved.type) && journalStatuses.includes(saved.status)) {
       try {
-        const lines = ledgerOf(saved).map((entry) => {
-          const accountId =
-            accounts?.[entry.currency === "UGX" ? "local" : "foreign"];
-          return accountId ? { ...entry, accountId } : entry;
-        });
+        const lines = ledgerOf(saved);
         if (lines.length) {
           const posted = await saveJournal(
             postedJournal(saved, lines),
