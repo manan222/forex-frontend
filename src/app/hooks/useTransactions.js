@@ -205,11 +205,12 @@ export function useTransactions({
     );
     if (!ready) return;
     const { Banks, baseCurrency } = latest.current;
-    const active = Banks.filter((b) => b.Status !== "Inactive");
-    // An expense starts with a bank in the base currency, where there is one.
+    const active = (Banks || []).filter((b) => b.Status !== "Inactive");
+    // An expense or loan receipt starts with a bank in the stored base currency.
+    const currency = baseCurrency || "USD";
     const bank =
-      (type === "Expense" &&
-        active.find((b) => sameText(b.Currency, baseCurrency))) ||
+      (isBreakdown(type) &&
+        active.find((b) => sameText(b.Currency, currency))) ||
       active[0];
     show({
       trade: {

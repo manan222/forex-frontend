@@ -188,7 +188,7 @@ Rules live in `src/commonFunctions/access.js`. Each role belongs to one applicat
 
 ### Expenses and loan receipts
 
-Expenses and Loan receipts are separate Workspace screens, each with its own registered form and role rights. Their Amount is read-only and is always the sum of the account breakdown lines, so there is no separate expense or receipt account field. Document No. is read-only and filled with the next number of that type. Older records that kept one account in `account` still post through it. Their drafts open with that account as the first line. Roles saved before the split gained Loan receipts with the same rights they had on Expenses.
+Expenses and Loan receipts are separate Workspace screens, each with its own registered form and role rights. Their Amount is read-only and is always the sum of the account breakdown lines, so there is no separate expense or receipt account field. A new expense or loan receipt selects the bank whose currency is the base currency stored in this browser. Document No. is read-only and filled with the next number of that type. Older records that kept one account in `account` still post through it. Their drafts open with that account as the first line. Roles saved before the split gained Loan receipts with the same rights they had on Expenses.
 
 ### Lists of values
 
