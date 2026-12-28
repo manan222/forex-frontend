@@ -6,7 +6,6 @@ import {
   getEntry,
   getFrontDesk,
   getTTPayment,
-  listEntryDocs,
   postedJournal,
   readPaymentJournal,
   saveEntry,
@@ -21,7 +20,7 @@ import {
   nextId,
   types,
 } from "../../pages/transactions/transactionConfig.js";
-import { isBreakdown, nextDocNum } from "../../pages/transactions/tradeRules.js";
+import { isBreakdown } from "../../pages/transactions/tradeRules.js";
 import { VIEW } from "../views.js";
 import { detailsOr, requireDetails } from "./optional.js";
 
@@ -115,20 +114,10 @@ export function useTransactions({
 
   async function readDetails(row) {
     if (!row?.type) return row;
-    if (!api) {
-      if (isBreakdown(row.type) && row.status === "Draft" && !row.transNum)
-        return { ...row, transNum: await nextEntryDoc(row.type) };
-      return row;
-    }
+    if (!api) return row;
     await readLists(row.type, row);
-    if (isBreakdown(row.type) && row.journalId) {
-      const details = await detailsOr(getEntry(row, latest.current), row, false);
-      if (details?.status === "Draft" && !details.transNum)
-        return { ...details, transNum: await nextEntryDoc(details.type) };
-      return details;
-    }
-    if (isBreakdown(row.type) && row.status === "Draft" && !row.transNum)
-      return { ...row, transNum: await nextEntryDoc(row.type) };
+    if (isBreakdown(row.type) && row.journalId)
+      return detailsOr(getEntry(row, latest.current), row, false);
     if (!row.apiId) return row;
     if (isDesk(row.type))
       return mergeFrontDesk(
@@ -175,19 +164,6 @@ export function useTransactions({
       wide: isWide(row.type),
     },
   ) => load(() => readDetails(row), dialog);
-  // The next document number of an expense or loan receipt. Every status is
-  // counted, so a listing tab cannot hide a number already used.
-  async function nextEntryDoc(type) {
-    const local = (api ? lists.entries : latest.current.rows).filter(
-      (row) => row.type === type,
-    );
-    if (!api) return nextDocNum(local, type);
-    try {
-      return nextDocNum([...local, ...(await listEntryDocs(type))], type);
-    } catch {
-      return nextDocNum(local, type);
-    }
-  }
 
   async function open(row) {
     // Nothing to show when the user closed the dialog or the session expired.
@@ -199,7 +175,7 @@ export function useTransactions({
     const ready = await load(
       async () => {
         await readLists(type);
-        return isBreakdown(type) ? await nextEntryDoc(type) : true;
+        return true;
       },
       { title: type, wide: isWide(type) },
     );
@@ -221,7 +197,6 @@ export function useTransactions({
         date: dateKey(),
         fee: 0,
         bank: bank?.Name,
-        ...(isBreakdown(type) ? { transNum: ready } : {}),
       },
     });
   }

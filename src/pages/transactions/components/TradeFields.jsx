@@ -109,6 +109,7 @@ export function TradeFields({
       {kind === 6 &&
         field("destination", "Destination bank", { options: banks })}
       {summed &&
+        record.id &&
         field("transNum", "Document No.", { readOnly: true, optional: true })}
       {field("currency", currencyLabel, {
         // UGX is always the settlement side of a desk trade.
