@@ -41,7 +41,10 @@ export function Trade({ data, record, commit, can, close, searchAccounts }) {
     return attempt(() => commit({ ...r, status }));
   }
   return (
-    <Modal title={r.type + (r.id ? " · " + r.id : "")} close={close}>
+    <Modal
+      title={summed ? r.type : r.type + (r.id ? " · " + r.id : "")}
+      close={close}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();

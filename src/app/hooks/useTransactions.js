@@ -160,7 +160,9 @@ export function useTransactions({
   const readTransaction = (
     row,
     dialog = {
-      title: row.type + (row.id ? " · " + row.id : ""),
+      title: isBreakdown(row.type)
+        ? row.type
+        : row.type + (row.id ? " · " + row.id : ""),
       wide: isWide(row.type),
     },
   ) => load(() => readDetails(row), dialog);
