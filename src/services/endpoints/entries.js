@@ -19,18 +19,36 @@ export async function listEntries(data, type, status) {
       .filter((row) => row.type === type && row.journalId)
       .map((row) => [row.journalId, row]),
   );
-  return rows
+  const listed = rows
     .filter((raw) => isEntryOf(raw, type))
     .map((raw) => mapEntry(raw, data, type))
     .map((row) => mergeEntry(known.get(row.journalId), row));
+  // GetAll can omit lines, amount and transNum. Read the record when the listing
+  // still has no amount or document number to show.
+  return Promise.all(
+    listed.map(async (row) => {
+      const hasAmount = row.amount != null && row.amount !== "";
+      if (!row.journalId || (hasAmount && row.transNum)) return row;
+      try {
+        return mergeEntry(row, await getEntry(row, data));
+      } catch {
+        return row;
+      }
+    }),
+  );
 }
 
 // One record with its lines. Read the banks and the chart first: the journal
 // holds only account ids.
 export async function getEntry(row, data) {
   const raw = await getRecord("Journals/GetById/" + row.journalId);
-  const lines = raw?.lines?.length
+  const listed = Array.isArray(raw?.lines)
     ? raw.lines
+    : Array.isArray(raw?.lines?.$values)
+      ? raw.lines.$values
+      : [];
+  const lines = listed.length
+    ? listed
     : await readList("Journals/GetLines/" + row.journalId);
   if (!lines.length)
     throw Error("The server returned this record without its lines.");

@@ -19,6 +19,12 @@ export function mapEntry(raw, data, type) {
     (row) => row.accountId && row.accountId === bankLine?.accountId,
   );
   const units = accounts.reduce((sum, line) => sum + Math.abs(line.units), 0);
+  const headerAmount = field(raw, "amount", "totalAmount", "totalDebit", "debit");
+  const amount = units
+    ? units / 100
+    : headerAmount === undefined || headerAmount === null || headerAmount === ""
+      ? undefined
+      : Number(headerAmount);
   return {
     journalId: journal.apiId,
     id: journal.id,
@@ -27,8 +33,12 @@ export function mapEntry(raw, data, type) {
     note: journal.note,
     transNum: journal.transNum,
     status: journal.status,
-    amount: units ? units / 100 : field(raw, "amount", "totalDebit"),
-    currency: accounts[0]?.currency || field(raw, "currency"),
+    amount: Number.isFinite(amount) ? amount : undefined,
+    currency:
+      accounts[0]?.currency ||
+      field(raw, "currency") ||
+      bank?.Currency ||
+      bankLine?.currency,
     usdRate: accounts[0]?.rate,
     bank: bank?.Name,
     bankAccount: bankLine?.account,

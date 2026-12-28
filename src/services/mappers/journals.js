@@ -1,4 +1,4 @@
-import { asApiDateTime, asDate, statusName } from "./shared.js";
+import { asApiDateTime, asDate, asList, field, statusName } from "./shared.js";
 
 // The `transType` of the types the API has its own word for.
 export const transTypes = { Expense: "Expenses", "Loan receipt": "Receipts" };
@@ -82,14 +82,17 @@ export function journalLinePayload(line, data = {}) {
 }
 
 export function mapJournal(raw = {}, data = {}) {
-  const lines = (raw.lines || []).map((line) => mapJournalLine(line, data));
+  const lines = (asList(raw.lines) || []).map((line) =>
+    mapJournalLine(line, data),
+  );
+  const transNum = field(raw, "transNum", "docNum");
   return {
     apiId: raw.id,
     id: raw.id ? "JV-" + String(raw.id).padStart(5, "0") : "",
     type: journalTypeName(raw.transType) || "Voucher",
     date: asDate(raw.transDate),
     note: raw.narration || "",
-    transNum: raw.transNum ?? undefined,
+    transNum: transNum == null || transNum === "" ? undefined : String(transNum),
     status: statusName(raw.status) || "Posted",
     operatingUnit: raw.operatingUnit || "",
     userId: raw.userId || 0,

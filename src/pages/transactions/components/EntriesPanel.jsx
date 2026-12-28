@@ -28,7 +28,7 @@ export function EntriesPanel({ type }) {
       rows={rows}
       open={open}
       headings={headings}
-      // Only a draft can be changed. Posted and cancelled records are read-only.
+      // Drafts open the edit form. Posted and cancelled records open the details card.
       editable={(row) => row.status === "Draft" && can(modules[view], "Edit")}
       go={go}
       exportable={can(modules[view], "Print")}

@@ -2,12 +2,14 @@ import React from "react";
 import { MoreHorizontal } from "lucide-react";
 import { day, kinds } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
+import { isBreakdown } from "../tradeRules.js";
 import { money, typeIcons } from "../transactionConfig.js";
 
 // `editable` is undefined on pages without Edit and View buttons.
 export function TransactionRow({ row, showParties, editable, onOpen }) {
   const kind = kinds.indexOf(row.type);
   const Icon = typeIcons[kind];
+  const reference = isBreakdown(row.type) ? row.transNum || "—" : row.id;
   return (
     <tr onClick={() => onOpen(row)}>
       <td>
@@ -24,7 +26,7 @@ export function TransactionRow({ row, showParties, editable, onOpen }) {
           </small>
         )}
       </td>
-      <td>{row.id}</td>
+      <td>{reference}</td>
       <td>{row.date ? day(row.date) : "—"}</td>
       <td>
         <b>{money(row)}</b>
@@ -37,7 +39,7 @@ export function TransactionRow({ row, showParties, editable, onOpen }) {
         ) : (
           <button
             type="button"
-            aria-label={(editable ? "Edit " : "View ") + row.id}
+            aria-label={(editable ? "Edit " : "View ") + reference}
           >
             {editable ? "Edit" : "View"}
           </button>

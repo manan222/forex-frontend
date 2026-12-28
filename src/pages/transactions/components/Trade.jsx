@@ -20,6 +20,8 @@ export function Trade({ data, record, commit, can, close, searchAccounts }) {
   const shape = tradeShape(r, kind);
   const { fx, exchange, needRate, summed, baseCents } = shape;
   const allowed = (right) => can(moduleFor(r.type), right);
+  // A new record or a draft opens the form. Posted and cancelled records open
+  // the details card.
   const edit = !r.id || (r.status === "Draft" && allowed("Edit"));
   const beneficiaries = data.Beneficiaries.filter(
       (b) => b.Company === r.company,
