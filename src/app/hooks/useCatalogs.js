@@ -113,7 +113,8 @@ export function useCatalogs({ api, workspace, setList }) {
     const tt = type === "TT payment";
     // Desk tickets post to the ledger accounts of their banks, not to the chart.
     const desk = type === "Forex buy" || type === "Forex sell";
-    // Expenses and loan receipts have their own list of accounts.
+    // Expenses and loan receipts have their own list of accounts. Their Bank
+    // dropdown reads GenericList/GetBank and Currency reads GetByCode/Currency.
     const entry = isBreakdown(type);
     const [companyRows, Banks, lists, Calendars, accounts] = await Promise.all([
       tt || type === "Transfer"

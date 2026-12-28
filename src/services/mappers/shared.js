@@ -90,6 +90,6 @@ const statusNames = {
   cancelled: "Cancelled",
 };
 export function statusName(status) {
-  const text = String(status || "").trim();
+  const text = String(status ?? "").trim();
   return statusNames[text.toLowerCase()] || text;
 }

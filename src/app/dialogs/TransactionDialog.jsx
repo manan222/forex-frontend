@@ -19,14 +19,16 @@ function formFor(record) {
 export function TransactionDialog() {
   const app = useApp();
   const { modal, close, data, can, user, commit, addBeneficiary } = app;
-  const { api, catalogs } = app;
+  const { api, catalogs, lists } = app;
   const record = modal?.trade;
   if (!record) return null;
   const Form = formFor(record);
+  // The form reads banks from GenericList, kept on the Banks list as well as the workspace.
+  const banks = lists.Banks?.length ? lists.Banks : data.Banks;
   return (
     <Form
       record={record}
-      data={data}
+      data={{ ...data, Banks: banks }}
       can={can}
       actor={user.Username}
       proposedId={record.id || nextId(data.rows)}

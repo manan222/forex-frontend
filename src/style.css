@@ -580,6 +580,23 @@ th {
   padding-right: 5%;
   color: var(--ink);
 }
+.brief.entries td:nth-child(4),
+.brief.entries th:nth-child(4) {
+  text-align: left;
+  padding-right: 12px;
+  color: #555851;
+}
+.brief.entries td:nth-child(5),
+.brief.entries th:nth-child(5) {
+  text-align: right;
+  padding-right: 5%;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.brief.entries td:nth-child(3) {
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}
 /* Amount, rate and shilling amount of the Forex desk. */
 .records:not(.brief)
   :is(td, th):is(:nth-child(5), :nth-child(6), :nth-child(7)) {
@@ -1097,6 +1114,28 @@ section header select {
   }
   .brief tr td:nth-child(4) {
     grid-row: 1;
+  }
+  .brief.entries tr td:nth-child(2),
+  .brief.entries tr td:nth-child(4) {
+    display: none;
+  }
+  .brief.entries tr td:nth-child(3) {
+    grid-column: 1;
+    grid-row: 2;
+    padding-left: 43px;
+    font-size: 11px;
+  }
+  .brief.entries tr td:nth-child(5),
+  .brief.entries tr td:nth-child(6) {
+    grid-column: 2;
+    text-align: right;
+    align-self: center;
+  }
+  .brief.entries tr td:nth-child(5) {
+    grid-row: 1;
+  }
+  .brief.entries tr td:nth-child(6) {
+    grid-row: 2;
   }
   .brief tr td:last-child:has(button) {
     display: block;

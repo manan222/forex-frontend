@@ -30,10 +30,16 @@ export async function getLookup(id) {
 }
 
 export async function getLookupByCode(code) {
+  const lookup = mapLookup(
+    await getRecord("GenericList/GetByCode/" + encodeURIComponent(code)),
+  );
+  // GetByCode can return the lines without the list name. Keep the code asked for,
+  // so the Currency dropdown can find its values.
+  const list = lookup.code || code;
   return {
-    ...mapLookup(
-      await getRecord("GenericList/GetByCode/" + encodeURIComponent(code)),
-    ),
+    ...lookup,
+    code: list,
+    lines: lookup.lines.map((line) => ({ ...line, List: list })),
     detailed: true,
   };
 }

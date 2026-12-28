@@ -21,31 +21,67 @@ const completed = (choice, ...known) => {
   const full = Object.assign({}, ...known);
   return { ...full, ...choice, Name: full.Name || choice.Name };
 };
-// The banks of a transaction form, from GenericList/GetBank only. `known` are the
-// banks read before. With `posting` the form posts to one of them: what GetBank
-// leaves out is then read for that bank alone, and a bank that is still without an
-// id or currency is not offered, as it could be saved wrongly.
+// One GenericList/GetBank row, including a bare id or name.
+function bankChoiceOf(raw) {
+  if (raw == null || raw === "") return {};
+  if (typeof raw === "string" || typeof raw === "number") {
+    const id = Number(raw);
+    return Number.isInteger(id) && String(raw).trim() === String(id)
+      ? { id }
+      : { Name: String(raw) };
+  }
+  return mapBankChoice(raw);
+}
+
+// Bank details from GenericList. BankMaster is read only when that list fails.
+async function bankDetails(id) {
+  try {
+    const raw = await getRecord("GenericList/GetBankMasterById", { bankId: id });
+    return { ...mapBankChoice({ ...raw, id: raw?.id || raw?.bankId || id }), id };
+  } catch (err) {
+    if (err.status === 401) throw err;
+    return getBank(id);
+  }
+}
+
+const filledBank = (bank, detail) => ({
+  ...detail,
+  ...bank,
+  id: bank.id || detail.id,
+  Name: bank.Name || detail.Name,
+  Currency: bank.Currency || detail.Currency,
+  accountId: bank.accountId || detail.accountId,
+});
+
+// The banks of a transaction form, from GenericList/GetBank. `known` are the
+// banks read before. A row that has only an id, or no currency, is completed
+// from GenericList/GetBankMasterById. A bank that still has a name stays in the
+// dropdown, so a missing currency cannot empty the list.
 export async function listBankChoices(known, { posting = false, onError }) {
   const banks = (await readList("GenericList/GetBank"))
-    .map(mapBankChoice)
-    .map((choice) => completed(choice, sameBank(known, choice)))
-    .filter((bank) => bank.Name);
-  if (!posting) return banks;
-  const needed = ["Currency", "accountId", "Use", "Bank type"];
+    .map(bankChoiceOf)
+    .map((choice) => completed(choice, sameBank(known || [], choice)));
   const full = await Promise.all(
     banks.map(async (bank) => {
-      if (!bank.id || needed.every((key) => bank[key] !== undefined))
-        return bank;
+      const ready =
+        bank.Name &&
+        (!posting ||
+          (bank.id &&
+            bank.Currency &&
+            bank.accountId !== undefined &&
+            bank.Use !== undefined &&
+            bank["Bank type"] !== undefined));
+      if (ready || !bank.id) return bank;
       try {
-        return completed(bank, await getBank(bank.id));
+        return filledBank(bank, await bankDetails(bank.id));
       } catch (err) {
         if (err.status === 401) throw err;
-        onError(err);
+        onError?.(err);
         return bank;
       }
     }),
   );
-  return full.filter((bank) => bank.id && bank.Currency);
+  return full.filter((bank) => bank.Name);
 }
 
 // Banks for the Forex desk, from GenericList only. GetForeignBanks and

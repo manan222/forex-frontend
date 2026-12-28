@@ -24,13 +24,26 @@ export function createdId(created) {
   return idKeys.map((key) => record?.[key]).find(Boolean) || 0;
 }
 
+const rowsIn = (value) =>
+  Array.isArray(value)
+    ? value
+    : Array.isArray(value?.$values)
+      ? value.$values
+      : null;
+
 export function listRows(payload) {
   const body = unwrap(payload);
-  if (Array.isArray(body)) return body;
-  if (Array.isArray(body?.data)) return body.data;
-  if (Array.isArray(body?.items)) return body.items;
-  if (Array.isArray(payload?.data)) return payload.data;
-  return [];
+  return (
+    rowsIn(body) ||
+    rowsIn(body?.data) ||
+    rowsIn(body?.items) ||
+    rowsIn(body?.result) ||
+    rowsIn(body?.banks) ||
+    rowsIn(body?.value) ||
+    rowsIn(payload?.data) ||
+    rowsIn(payload?.$values) ||
+    []
+  );
 }
 
 // Read a child list such as a company's currencies. A 404 means it has none.

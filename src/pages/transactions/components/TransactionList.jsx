@@ -14,6 +14,7 @@ import {
   approvalStatuses,
   transactionStatuses,
 } from "./StatusFilter.jsx";
+import { EntryRow } from "./EntryRow.jsx";
 import { TransactionRow } from "./TransactionRow.jsx";
 
 const columns = ["Transaction", "Reference", "Date", "Amount", "Status", ""];
@@ -71,7 +72,13 @@ export function TransactionList({
   );
   const { rows: page, pager, reset } = usePages(filtered);
   return (
-    <section className={"records" + (Row === TransactionRow ? " brief" : "")}>
+    <section
+      className={
+        "records" +
+        (Row === TransactionRow || Row === EntryRow ? " brief" : "") +
+        (Row === EntryRow ? " entries" : "")
+      }
+    >
       <header>
         {home ? (
           <h2>Recent transactions</h2>

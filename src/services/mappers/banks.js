@@ -46,21 +46,45 @@ export function mapBank(raw = {}) {
 // A bank from GenericList. Swagger does not describe the answer, so likely names
 // are tried and what is absent is left out, to be read elsewhere.
 export function mapBankChoice(raw = {}) {
-  const status = field(raw, "status");
+  const status = field(raw, "status", "isActive");
   const settlement = field(raw, "settlement");
   const account = field(raw, "accountId", "glAccountId");
   const accountId = account == null ? undefined : Number(account) || 0;
+  const currency = String(
+    field(raw, "currencyCode", "currency", "currencyName", "ccy", "curr") ||
+      "",
+  )
+    .trim()
+    .toUpperCase();
   const values = {
-    id: Number(field(raw, "bankId", "id", "value")) || undefined,
-    Name: field(raw, "bankName", "name", "text", "accountTitle"),
-    Currency: field(raw, "currency", "currencyName", "currencyCode"),
+    id: Number(field(raw, "bankId", "id", "bankMasterId", "value")) || undefined,
+    Name: field(
+      raw,
+      "bankName",
+      "name",
+      "text",
+      "label",
+      "accountTitle",
+      "bankAccountName",
+      "bank",
+      "bankDesc",
+      "codeDesc",
+      "description",
+      "title",
+    ),
+    Currency: /^[A-Z]{3}$/.test(currency) ? currency : undefined,
     accountId,
     "GL code": accountId ? String(accountId) : undefined,
     "Account title": field(raw, "accountTitle"),
     "Account number": field(raw, "accountNumber"),
     "Bank type": field(raw, "bankType"),
     Use: field(raw, "bankUse"),
-    Status: status === undefined ? undefined : active(status),
+    Status:
+      status === undefined
+        ? undefined
+        : status === true || status === "true"
+          ? "Active"
+          : active(status),
     "Settlement account":
       settlement === undefined ? undefined : isOn(settlement) ? "Yes" : "No",
   };

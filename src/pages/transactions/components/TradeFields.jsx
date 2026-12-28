@@ -6,6 +6,7 @@ import {
 } from "../../../commonFunctions/chart.js";
 import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { deskBalance } from "../../../commonFunctions/ledger.js";
+import { sameText } from "../../../commonFunctions/text.js";
 import { Field, fieldsOf } from "../../../components/Field.jsx";
 import { lineTotal } from "../tradeRules.js";
 import { LineBreakdown } from "./LineBreakdown.jsx";
@@ -23,12 +24,20 @@ export function TradeFields({
 }) {
   const { fx, exchange, bankAllocations, needRate, rateCurrency, summed } =
     shape;
-  const banks = data.Banks.filter((b) => b.Status !== "Inactive").map(
-    (b) => b.Name,
-  );
+  const banks = [
+    ...new Set(
+      [
+        ...(data.Banks || [])
+          .filter((b) => b.Status !== "Inactive")
+          .map((b) => b.Name),
+        record.bank,
+      ].filter(Boolean),
+    ),
+  ];
+  const bankOf = (name) =>
+    (data.Banks || []).find((b) => sameText(b.Name, name));
   // An expense or loan receipt is in the currency of its bank, so it cannot be chosen.
-  const bankSetsCurrency =
-    summed && data.Banks.some((b) => b.Name === record.bank && b.Currency);
+  const bankSetsCurrency = summed && !!bankOf(record.bank)?.Currency;
   // The account of a saved line stays selectable, even when no longer offered.
   const accounts = () => [
     ...new Set([
@@ -42,8 +51,7 @@ export function TradeFields({
   function change(key, value) {
     setRecord((prev) => {
       const next = { ...prev, [key]: value };
-      const bank =
-        key === "bank" && summed && data.Banks.find((b) => b.Name === value);
+      const bank = key === "bank" && summed && bankOf(value);
       if (bank && bank.Currency !== prev.currency) {
         next.currency = bank.Currency;
         next.usdRate = "";
@@ -100,7 +108,8 @@ export function TradeFields({
       )}
       {kind === 6 &&
         field("destination", "Destination bank", { options: banks })}
-      {summed && field("transNum", "Document No.", { optional: true })}
+      {summed &&
+        field("transNum", "Document No.", { readOnly: true, optional: true })}
       {field("currency", currencyLabel, {
         // UGX is always the settlement side of a desk trade.
         options: currencyCodes(data, record.currency).filter(

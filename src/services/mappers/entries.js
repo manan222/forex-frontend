@@ -1,12 +1,19 @@
-import { accountIdOf, journalTypeName, mapJournal } from "./journals.js";
+import {
+  accountIdOf,
+  journalStatus,
+  journalTypeName,
+  mapJournal,
+} from "./journals.js";
 import { field } from "./shared.js";
 
 // Expenses and loan receipts are journals on the server. An expense debits its
 // account lines and credits the bank; a loan receipt does the opposite.
 const directionOf = (type) => (type === "Expense" ? 1 : -1);
 
-export const isEntryOf = (raw, type) =>
-  !raw.transType || journalTypeName(raw.transType) === type;
+export const isEntryOf = (raw, type) => {
+  const transType = field(raw, "transType");
+  return !transType || journalTypeName(transType) === type;
+};
 
 // A journal as the transaction the screens show. What the answer leaves out is
 // undefined, so mergeEntry can keep the value this browser knows.
@@ -16,7 +23,9 @@ export function mapEntry(raw, data, type) {
   const accounts = journal.lines.filter((line) => line.units * direction > 0);
   const bankLine = journal.lines.find((line) => line.units * direction < 0);
   const bank = (data.Banks || []).find(
-    (row) => row.accountId && row.accountId === bankLine?.accountId,
+    (row) =>
+      Number(row.accountId) > 0 &&
+      Number(row.accountId) === Number(bankLine?.accountId),
   );
   const units = accounts.reduce((sum, line) => sum + Math.abs(line.units), 0);
   const headerAmount = field(raw, "amount", "totalAmount", "totalDebit", "debit");
@@ -32,7 +41,8 @@ export function mapEntry(raw, data, type) {
     date: journal.date,
     note: journal.note,
     transNum: journal.transNum,
-    status: journal.status,
+    // Keep a missing status empty. mapJournal would otherwise call it Posted.
+    status: journalStatus(raw) || undefined,
     amount: Number.isFinite(amount) ? amount : undefined,
     currency:
       accounts[0]?.currency ||
@@ -76,7 +86,7 @@ export function withLineIds(lines, saved, data) {
     const accountId = line.accountId || accountIdOf(line.account, data);
     const index = left.findIndex(
       (old) =>
-        old.accountId === accountId &&
+        Number(old.accountId) === Number(accountId) &&
         Math.sign(old.units) === Math.sign(line.units),
     );
     return { ...line, accountId, lineId: take(index) };

@@ -11,6 +11,23 @@ export function journalTypeName(transType) {
   return text;
 }
 
+// Draft, Posted or Cancelled from the journal answer. Empty when the answer
+// left the status out, so a listing can keep looking instead of calling it Posted.
+export function journalStatus(raw = {}) {
+  const value = field(raw, "status", "journalStatus", "transStatus");
+  if (value === 0 || value === "0") return "Draft";
+  if (value === 1 || value === "1") return "Posted";
+  if (value === 2 || value === "2") return "Cancelled";
+  const named = statusName(value);
+  if (named) return named;
+  const posted = field(raw, "isPosted", "posted");
+  if (posted === true || posted === "true" || posted === 1 || posted === "1")
+    return "Posted";
+  if (posted === false || posted === "false" || posted === 0 || posted === "0")
+    return "Draft";
+  return "";
+}
+
 // The id of a ledger account, or 0 when the chart has no such account. Only whole
 // names, codes and ids count: a part of a name, such as the 24 in "Store 24",
 // would post a client's line to another account.
@@ -23,7 +40,9 @@ export function accountIdOf(account, data = {}) {
   // "Bank · Name" and "Desk · Name" are the accounts of a bank.
   const [, bankName] = /^(?:Bank|Desk) · (.+)$/.exec(text) || [];
   if (bankName) {
-    const bank = (data.Banks || []).find((row) => row.Name === bankName);
+    const bank = (data.Banks || []).find(
+      (row) => String(row.Name || "").toLowerCase() === bankName.toLowerCase(),
+    );
     return (
       bank?.accountId || chart.find((row) => row.Name === bankName)?.id || 0
     );
@@ -32,33 +51,36 @@ export function accountIdOf(account, data = {}) {
   return Number(/^(?:Account )?(\d+)$/.exec(code)?.[1]) || 0;
 }
 
+const sameId = (a, b) => Number(a) > 0 && Number(a) === Number(b);
+
 function accountNameOf(accountId, data = {}) {
-  const chart = (data["Chart of accounts"] || []).find(
-    (row) => row.id === accountId,
+  const chart = (data["Chart of accounts"] || []).find((row) =>
+    sameId(row.id, accountId),
   );
   if (chart) return chart.Code + " · " + chart.Name;
-  const bank = (data.Banks || []).find((row) => row.accountId === accountId);
+  const bank = (data.Banks || []).find((row) => sameId(row.accountId, accountId));
   if (bank) return (bank.Use === "Desk" ? "Desk · " : "Bank · ") + bank.Name;
   return accountId ? "Account " + accountId : "";
 }
 
 export function mapJournalLine(raw = {}, data = {}) {
-  const debit = Number(raw.debit) || 0;
-  const credit = Number(raw.credit) || 0;
+  const debit = Number(field(raw, "debit")) || 0;
+  const credit = Number(field(raw, "credit")) || 0;
   const units = Math.round((debit - credit) * 100);
-  const rate = Number(raw.exchangeRate) || 1;
-  const currency = raw.currency || "USD";
+  const rate = Number(field(raw, "exchangeRate")) || 1;
+  const currency = field(raw, "currency") || "USD";
+  const accountId = Number(field(raw, "accountId", "glAccountId")) || 0;
   return {
-    lineId: raw.lineId || raw.id || 0,
-    accountId: raw.accountId || 0,
-    account: accountNameOf(raw.accountId, data),
+    lineId: field(raw, "lineId", "id") || 0,
+    accountId,
+    account: accountNameOf(accountId, data),
     currency,
     rate: currency === "USD" ? 1 : rate,
     debit,
     credit,
     units,
     usd: Math.round(units / (currency === "USD" ? 1 : rate || 1)),
-    operatingUnit: raw.operatingUnit || "",
+    operatingUnit: field(raw, "operatingUnit") || "",
   };
 }
 
@@ -86,14 +108,15 @@ export function mapJournal(raw = {}, data = {}) {
     mapJournalLine(line, data),
   );
   const transNum = field(raw, "transNum", "docNum");
+  const apiId = field(raw, "id");
   return {
-    apiId: raw.id,
-    id: raw.id ? "JV-" + String(raw.id).padStart(5, "0") : "",
-    type: journalTypeName(raw.transType) || "Voucher",
-    date: asDate(raw.transDate),
-    note: raw.narration || "",
+    apiId,
+    id: apiId ? "JV-" + String(apiId).padStart(5, "0") : "",
+    type: journalTypeName(field(raw, "transType")) || "Voucher",
+    date: asDate(field(raw, "transDate")),
+    note: field(raw, "narration") || "",
     transNum: transNum == null || transNum === "" ? undefined : String(transNum),
-    status: statusName(raw.status) || "Posted",
+    status: journalStatus(raw) || "Posted",
     operatingUnit: raw.operatingUnit || "",
     userId: raw.userId || 0,
     lines,

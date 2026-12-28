@@ -4,6 +4,24 @@ import { cents, fxValue, usdCents } from "../../commonFunctions/usd.js";
 export const isBreakdown = (type) =>
   type === "Expense" || type === "Loan receipt";
 
+const docPrefixes = { Expense: "DF-EX-", "Loan receipt": "DF-LR-" };
+
+// Next document number of an expense or loan receipt, from the ones already used.
+export function nextDocNum(rows, type) {
+  const found = rows
+    .map((row) =>
+      /^(DF-[A-Z]+-)(\d+)$/i.exec(String(row.transNum || "").trim()),
+    )
+    .filter(Boolean);
+  const wanted = (docPrefixes[type] || "DF-").toUpperCase();
+  const preferred = found.filter((match) => match[1].toUpperCase() === wanted);
+  const same = preferred.length ? preferred : found;
+  const prefix = same[0]?.[1].toUpperCase() || wanted;
+  const width = Math.max(8, ...same.map((match) => match[2].length));
+  const max = Math.max(0, ...same.map((match) => Number(match[2])));
+  return prefix + String(max + 1).padStart(width, "0");
+}
+
 export const lineTotal = (lines = []) => {
   const total = lines.reduce((n, l) => n + cents(Number(l.amount) || 0), 0);
   return total ? (total / 100).toFixed(2) : "";
