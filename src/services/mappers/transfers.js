@@ -172,7 +172,11 @@ export function mapTransfer(raw = {}, data = {}) {
   const credits = lines.filter((line) => line.side === "credit").map(formLine);
   const apiId = Number(field(raw, "id")) || 0;
   const usd = debits.reduce((sum, line) => sum + (line.usd || 0), 0);
-  const headerAmount = field(raw, "amount", "totalAmount", "totalDebit");
+  // Each Transfers/GetAll row has its total, in USD, in `credit`.
+  const total =
+    Number(field(raw, "credit")) ||
+    usd / 100 ||
+    field(raw, "amount", "totalAmount", "totalDebit");
   return {
     apiId,
     id: transferRef(apiId),
@@ -180,11 +184,7 @@ export function mapTransfer(raw = {}, data = {}) {
     date: asDate(field(raw, "transDate", "date")),
     note: field(raw, "narration", "note") || "",
     status: journalStatus(raw) || undefined,
-    amount: usd
-      ? usd / 100
-      : headerAmount === undefined || headerAmount === null || headerAmount === ""
-        ? undefined
-        : Number(headerAmount),
+    amount: (total ?? "") === "" ? undefined : Number(total),
     currency: "USD",
     target: "USD",
     rate: 1,
