@@ -130,7 +130,10 @@ const money = (value) => {
 export function mapTransferLine(raw = {}, data = {}) {
   const debit = Number(field(raw, "debit")) || 0;
   const credit = Number(field(raw, "credit")) || 0;
-  const currency = String(field(raw, "currency") || "USD").toUpperCase();
+  const foreignDebit = Number(field(raw, "foreignDebit")) || 0;
+  const foreignCredit = Number(field(raw, "foreignCredit")) || 0;
+  const currency =
+    currencyOf(raw) || String(data.baseCurrency || "USD").toUpperCase();
   const rate =
     currency === "USD" ? 1 : Number(field(raw, "exchangeRate", "rate")) || "";
   const accountId = Number(field(raw, "accountId", "glAccountId")) || 0;
@@ -139,9 +142,16 @@ export function mapTransferLine(raw = {}, data = {}) {
     accountId,
     account: transferAccountName(accountId, data),
     currency,
-    amount: money(debit || credit),
+    // The form edits the original currency. Debit and credit on the server are
+    // the USD amounts when foreignDebit or foreignCredit holds the original.
+    amount: money(foreignDebit || foreignCredit || debit || credit),
     rate: rate === "" ? "" : String(rate),
-    side: debit > 0 ? "debit" : "credit",
+    debit,
+    credit,
+    foreignDebit,
+    foreignCredit,
+    exchangeRate: Number(rate) || 0,
+    side: debit > 0 || foreignDebit > 0 ? "debit" : "credit",
   };
   const converted = conversion(line);
   return {

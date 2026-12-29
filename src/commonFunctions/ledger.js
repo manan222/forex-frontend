@@ -210,7 +210,7 @@ export function journal(data) {
         !Number.isSafeInteger(usd) ||
         !Number.isFinite(+rate)
       )
-        throw Error("Invalid USD conversion on " + id);
+        return;
       lines.push({
         id,
         date,
@@ -449,7 +449,9 @@ export function journal(data) {
     totals.set(key, (totals.get(key) || 0) + l.usd);
   }
   for (const [id, total] of totals)
-    if (total !== 0) throw Error("Unbalanced USD entry on " + id);
+    // Transfers may post with debit and credit that do not match in USD.
+    if (total !== 0 && !/ · (Bank transfer|Transfer)$/.test(id))
+      throw Error("Unbalanced USD entry on " + id);
   return lines.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||

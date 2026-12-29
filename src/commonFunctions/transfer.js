@@ -86,10 +86,10 @@ export function voucherLines(v) {
 export function totalUsd(lines) {
   return lines.reduce((sum, line) => sum + (conversion(line)?.usd ?? 0), 0);
 }
-function balancedTotal(debits, credits) {
+function debitTotal(debits) {
   const total = totalUsd(debits);
-  if (!Number.isSafeInteger(total) || !total || total !== totalUsd(credits))
-    throw Error("Debit and credit must match in USD.");
+  if (!Number.isSafeInteger(total) || !total)
+    throw Error("Enter a positive amount and rate on every line.");
   return total;
 }
 export function buildTransfer(v, accounts) {
@@ -133,7 +133,7 @@ export function buildTransfer(v, accounts) {
     )
   )
     throw Error("Choose a different account or currency on opposite sides.");
-  const total = balancedTotal(debits, credits);
+  const total = debitTotal(debits);
 
   return {
     type: "Transfer",
@@ -181,26 +181,25 @@ export function bankExpense(v) {
 export function transferEntries(r) {
   const { debits, credits } = voucherLines(r);
   const all = [...debits, ...credits];
-  for (const line of all) {
-    const value = conversion(line);
-    if (!value || value.units !== line.units || value.usd !== line.usd)
-      throw Error("Invalid USD conversion on " + r.id);
-  }
-  balancedTotal(debits, credits);
   const lines = all.map((l, i) => {
     const sign = i < debits.length ? 1 : -1;
+    const value = conversion(l);
+    const units = Number.isSafeInteger(l.units) ? l.units : value?.units || 0;
+    const usd = Number.isSafeInteger(l.usd) ? l.usd : value?.usd || 0;
     return {
       date: r.date,
       id: r.id,
       type: r.type,
       note: r.note,
       actor: r.actor,
-      party: l.account.startsWith("Client · ") ? l.account.slice(9) : "",
+      party: String(l.account || "").startsWith("Client · ")
+        ? l.account.slice(9)
+        : "",
       account: l.account,
       accountId: l.accountId,
       currency: l.currency,
-      units: sign * l.units,
-      usd: sign * l.usd,
+      units: sign * units,
+      usd: sign * usd,
       rate: +l.rate,
     };
   });

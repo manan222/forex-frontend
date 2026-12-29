@@ -61,23 +61,8 @@ async function namedData(data) {
   }
 }
 
-async function withDetails(rows, data) {
-  return Promise.all(
-    rows.map(async ({ queried, ...row }) => {
-      let next = row;
-      if (row.apiId && (row.amount == null || row.amount === "" || !row.status)) {
-        try {
-          next = mergeTransfer(row, await getTransfer(row, data));
-        } catch {
-          next = row;
-        }
-      }
-      return next.status ? next : { ...next, status: queried || "Posted" };
-    }),
-  );
-}
-
-// Transfers of one status, or of every status without one.
+// Transfers of one status, or of every status without one. Opening Edit or
+// View then reads GetById and GetLines.
 export async function listTransfers(data, status) {
   const named = await namedData(data);
   const groups = await transfersFor(status);
@@ -88,14 +73,14 @@ export async function listTransfers(data, status) {
       const id = field(raw, "id");
       if (id != null && seen.has(id)) continue;
       if (id != null) seen.add(id);
+      const row = mapTransfer(raw, named);
       listed.push({
-        ...mapTransfer(raw, named),
-        status: mapTransfer(raw, named).status,
-        queried: group.status,
+        ...row,
+        status: row.status || group.status,
       });
     }
   }
-  return withDetails(listed, named);
+  return listed;
 }
 
 const transferStatus = (raw) =>

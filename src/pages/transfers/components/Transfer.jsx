@@ -30,6 +30,7 @@ import {
 } from "../voucher.js";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { BankPostings } from "./BankPostings.jsx";
+import { viewSideUsd } from "../viewAmounts.js";
 import { TransferDetails } from "./TransferDetails.jsx";
 import { TransferHeader } from "./TransferHeader.jsx";
 import { TransferLine } from "./TransferLine.jsx";
@@ -64,17 +65,20 @@ export function Transfer({
     const initial = record.id
       ? record
       : { date: dateKey(), debit: blankLine, credit: blankLine, note: "" };
+    const ready = (line = {}) => withUsdAmount(line);
     if (bank)
       return {
         ...initial,
-        debit: withUsdAmount(initial.debit),
-        credit: withUsdAmount(initial.credit),
+        debit: ready(initial.debit),
+        credit: ready(initial.credit),
       };
     const lines = voucherLines(initial);
+    const filled = (list) =>
+      (list?.length ? list : [blankLine]).filter(Boolean).map(ready);
     return {
       ...initial,
-      debits: lines.debits.map(withUsdAmount),
-      credits: lines.credits.map(withUsdAmount),
+      debits: filled(lines.debits),
+      credits: filled(lines.credits),
     };
   });
   const lines = voucherLines(v); // { debits, credits }
@@ -273,7 +277,7 @@ export function Transfer({
         onSubmit={submit}
       >
         {posted ? (
-          <TransferDetails record={v} />
+          <TransferDetails record={v} baseCurrency={baseCurrency} />
         ) : (
           <>
             <TransferHeader
@@ -298,7 +302,14 @@ export function Transfer({
                       side={side}
                       label={index ? label + " " + (index + 1) : label}
                       line={line}
-                      account={accounts.find((a) => a.name === line.account)}
+                      account={
+                        accounts.find((a) => a.name === line.account) ||
+                        accounts.find(
+                          (a) =>
+                            line.accountId &&
+                            Number(a.id) === Number(line.accountId),
+                        )
+                      }
                       choices={optionsFor(side)}
                       opening={openingUnits(sums, list, index, sign)}
                       posted={false}
@@ -341,8 +352,15 @@ export function Transfer({
         )}
         {preview && !posted && <BankPostings transfer={preview} />}
         <UsdTotals
-          debit={totalUsd(lines.debits)}
-          credit={totalUsd(lines.credits)}
+          debit={
+            posted ? viewSideUsd(lines.debits, "debit") : totalUsd(lines.debits)
+          }
+          credit={
+            posted
+              ? viewSideUsd(lines.credits, "credit")
+              : totalUsd(lines.credits)
+          }
+          currency={baseCurrency}
         />
         <footer>
           {posted ? (
@@ -360,7 +378,7 @@ export function Transfer({
           ) : (
             <>
               <small>
-                {saveError || message || "Balanced in USD · Ready to post"}
+                {saveError || message || "Ready to post"}
               </small>
               <button
                 className="outline"

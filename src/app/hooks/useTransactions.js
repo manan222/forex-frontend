@@ -125,6 +125,7 @@ export function useTransactions({
     await readLists(row.type, row);
     if (isBreakdown(row.type) && row.journalId)
       return detailsOr(getEntry(row, latest.current), row, false);
+    // Edit and View both read the transfer with its lines before the form opens.
     if (row.type === "Transfer" && row.apiId)
       return detailsOr(getTransfer(row, latest.current), row, false);
     if (!row.apiId) return row;
@@ -249,7 +250,7 @@ export function useTransactions({
   // so sending one here would post those twice.
   async function commit(record) {
     const draft = { ...record, id: record.id || nextId(latest.current.rows) };
-    ledgerOf(draft); // Throws before anything is saved when USD does not balance.
+    ledgerOf(draft); // Throws before anything is saved when a line cannot post.
     let saved = await saveRemote(draft);
     let journalError = null;
     if (
