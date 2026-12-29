@@ -9,9 +9,16 @@ import { useApp } from "../AppContext.js";
 // own. Older one-rate transfers, saved without debit lines, still use Trade.
 function formFor(record) {
   if (record.type === "TT payment") return TTPayment;
-  const transfer = ["Transfer", "Bank transfer"].includes(record.type);
-  const doubleEntry = !record.id || record.debit || record.debits;
-  return transfer && doubleEntry ? Transfer : Trade;
+  if (record.type === "Bank transfer") {
+    const doubleEntry = !record.id || record.debit || record.debits;
+    return doubleEntry ? Transfer : Trade;
+  }
+  // Server transfers always use the double-entry form, including View.
+  if (record.type === "Transfer")
+    return !record.id || record.apiId || record.debit || record.debits
+      ? Transfer
+      : Trade;
+  return Trade;
 }
 
 // Transactions open from many pages, so their dialog lives in the shell. It must

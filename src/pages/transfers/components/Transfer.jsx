@@ -31,6 +31,7 @@ import {
 } from "../voucher.js";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { BankPostings } from "./BankPostings.jsx";
+import { TransferDetails } from "./TransferDetails.jsx";
 import { TransferHeader } from "./TransferHeader.jsx";
 import { TransferLine } from "./TransferLine.jsx";
 import { UsdTotals } from "./UsdTotals.jsx";
@@ -53,8 +54,9 @@ export function Transfer({
   searchTransGlCodes,
 }) {
   const bank = record.type === "Bank transfer";
-  const posted =
-    !!(record.id || record.apiId) && record.status !== "Draft";
+  const isDraft = String(record.status || "").toLowerCase() === "draft";
+  // A new transfer and a draft open the edit form. Posted and cancelled open details.
+  const posted = !!(record.id || record.apiId) && !isDraft;
   const { error: saveError, warn, busy, attempt } = useAttempt();
   const baseCurrency = data.baseCurrency || "USD";
   const [extraAccounts, setExtraAccounts] = useState([]);
@@ -269,91 +271,88 @@ export function Transfer({
         onKeyDown={onKeyDown}
         onSubmit={submit}
       >
-        <TransferHeader
-          number={proposedId}
-          date={v.date}
-          baseCurrency={baseCurrency}
-          readOnly={posted}
-          onDate={(date) => change({ date })}
-        />
-        {!posted && (
-          <small>
-            {bank
-              ? "Debit the receiving bank and credit the sending bank. Search by name or GL code."
-              : "Search by account name or code."}{" "}
-            Press Enter to select and move to the next field.
-          </small>
-        )}
-        {sides.map(({ side, label, sign }) => {
-          const list = lines[side + "s"];
-          return (
-            <React.Fragment key={side}>
-              {list.map((line, index) => (
-                <TransferLine
-                  key={line.uiKey ?? index}
-                  side={side}
-                  label={index ? label + " " + (index + 1) : label}
-                  line={line}
-                  account={accounts.find((a) => a.name === line.account)}
-                  choices={optionsFor(side)}
-                  opening={
-                    posted
-                      ? line.opening
-                      : openingUnits(sums, list, index, sign)
-                  }
-                  expense={side === "credit" ? expense : null}
-                  posted={posted}
-                  fixedCurrency={bank}
-                  linked={side === "credit" && isMirrored(v, bank)}
-                  currencyOptions={currencyCodes(data, line.currency)}
-                  baseCurrency={baseCurrency}
-                  search={!bank && searchTransGlCodes ? searchAccounts : undefined}
-                  onChange={(patch) => changeLine(side, index, patch)}
-                  removeLabel={"Remove " + side + " line " + (index + 1)}
-                  onRemove={
-                    !posted && list.length > 1
-                      ? () => removeLine(side, index)
-                      : null
-                  }
-                />
-              ))}
-              {!bank && !posted && (
-                <button
-                  type="button"
-                  className="outline add-transfer-line"
-                  onClick={() => addLine(side)}
-                >
-                  <Plus /> Add {side} line
-                </button>
-              )}
-            </React.Fragment>
-          );
-        })}
-        <div className={bank ? "fields" : ""}>
-          <Field
-            label={bank ? "Description" : "Narration (optional)"}
-            optional
-            readOnly={posted}
-            placeholder="Reference or reason for transfer"
-            value={v.note}
-            onChange={(note) => change({ note })}
-          />
-          {bank && (
-            <Field
-              label={
-                "Bank expense (optional) · " +
-                (v.credit.currency || "sending currency")
-              }
-              optional
-              readOnly={posted}
-              disabled={!v.credit.account}
-              type="amount"
-              value={v.expense?.amount || ""}
-              onChange={(amount) => change({ expense: { amount } })}
+        {posted ? (
+          <TransferDetails record={v} />
+        ) : (
+          <>
+            <TransferHeader
+              number={proposedId}
+              date={v.date}
+              baseCurrency={baseCurrency}
+              onDate={(date) => change({ date })}
             />
-          )}
-        </div>
-        {preview && <BankPostings transfer={preview} />}
+            <small>
+              {bank
+                ? "Debit the receiving bank and credit the sending bank. Search by name or GL code."
+                : "Search by account name or code."}{" "}
+              Press Enter to select and move to the next field.
+            </small>
+            {sides.map(({ side, label, sign }) => {
+              const list = lines[side + "s"];
+              return (
+                <React.Fragment key={side}>
+                  {list.map((line, index) => (
+                    <TransferLine
+                      key={line.uiKey ?? index}
+                      side={side}
+                      label={index ? label + " " + (index + 1) : label}
+                      line={line}
+                      account={accounts.find((a) => a.name === line.account)}
+                      choices={optionsFor(side)}
+                      opening={openingUnits(sums, list, index, sign)}
+                      expense={side === "credit" ? expense : null}
+                      posted={false}
+                      fixedCurrency={bank}
+                      linked={side === "credit" && isMirrored(v, bank)}
+                      currencyOptions={currencyCodes(data, line.currency)}
+                      baseCurrency={baseCurrency}
+                      search={
+                        !bank && searchTransGlCodes ? searchAccounts : undefined
+                      }
+                      onChange={(patch) => changeLine(side, index, patch)}
+                      removeLabel={"Remove " + side + " line " + (index + 1)}
+                      onRemove={
+                        list.length > 1 ? () => removeLine(side, index) : null
+                      }
+                    />
+                  ))}
+                  {!bank && (
+                    <button
+                      type="button"
+                      className="outline add-transfer-line"
+                      onClick={() => addLine(side)}
+                    >
+                      <Plus /> Add {side} line
+                    </button>
+                  )}
+                </React.Fragment>
+              );
+            })}
+            <div className={bank ? "fields" : ""}>
+              <Field
+                label={bank ? "Description" : "Narration (optional)"}
+                optional
+                placeholder="Reference or reason for transfer"
+                value={v.note}
+                onChange={(note) => change({ note })}
+              />
+              {bank && (
+                <Field
+                  label={
+                    "Bank expense (optional) · " +
+                    (v.credit.currency || "sending currency")
+                  }
+                  optional
+                  disabled={!v.credit.account}
+                  type="amount"
+                  value={v.expense?.amount || ""}
+                  onChange={(amount) => change({ expense: { amount } })}
+                />
+              )}
+            </div>
+          </>
+        )}
+        {preview && !posted && <BankPostings transfer={preview} />}
         <UsdTotals
           debit={totalUsd(lines.debits) + (expense?.usd || 0)}
           credit={totalUsd(lines.credits) + (expense?.usd || 0)}

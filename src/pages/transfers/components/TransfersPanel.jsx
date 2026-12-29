@@ -6,6 +6,16 @@ import { modules } from "../../../staticData/data.js";
 import { TransactionList } from "../../transactions/components/TransactionList.jsx";
 
 const statuses = ["", "Posted", "Draft", "Cancelled"];
+const columns = [
+  "Transaction",
+  "Reference",
+  "Date",
+  "Amount",
+  "Status",
+  "Action",
+];
+
+const isDraft = (row) => String(row.status || "").toLowerCase() === "draft";
 
 // The Transfers listing. Server rows come from Transfers/GetAll. Bank transfers
 // stay in this browser and remain on the list.
@@ -19,11 +29,9 @@ export function TransfersPanel() {
       view={view}
       rows={rows}
       open={open}
-      editable={(row) =>
-        row.type === "Transfer" &&
-        row.status === "Draft" &&
-        can(modules[view], "Edit")
-      }
+      headings={columns}
+      // Drafts show Edit and open the form. Posted and cancelled rows show View.
+      editable={(row) => isDraft(row)}
       go={go}
       exportable={can(modules[view], "Print")}
       busy={loading || filtering}
