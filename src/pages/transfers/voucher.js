@@ -47,6 +47,18 @@ export function usdFromRate(line) {
   return result ? money(result.usd) : "";
 }
 
+// Original currency amount from units per USD and the USD amount.
+export function amountFromUsd(rate, usdAmount) {
+  const units = Number(rate);
+  const usd = Number(usdAmount);
+  if (!(units > 0 && usd > 0)) return "";
+  const amount = usd * units;
+  if (!Number.isFinite(amount) || amount <= 0) return "";
+  return amount.toFixed(2);
+}
+
+const filled = (value) => Number(value) > 0;
+
 // Fill a saved line that has no USD amount yet.
 export function withUsdAmount(line = blankLine) {
   if (line.usdAmount) return line;
@@ -89,18 +101,29 @@ export function withEnteredAmount(line, amount) {
   return next;
 }
 
-// Rate typed: refresh the USD amount.
+// Rate typed: with a USD amount, fill the original amount. Otherwise refresh USD
+// from the original amount.
 export function withEnteredRate(line, rate) {
   const next = { ...line, rate };
+  if (filled(line.usdAmount)) {
+    const amount = amountFromUsd(rate, line.usdAmount);
+    return amount ? { ...next, amount } : next;
+  }
+  if (!filled(line.amount)) return next;
   const usdAmount = usdFromRate(next);
   return usdAmount ? { ...next, usdAmount } : next;
 }
 
-// USD typed: refresh units per USD. A USD line keeps amount and USD the same.
+// USD typed: with units per USD, fill the original amount. Otherwise refresh the
+// rate from the original amount. A USD line keeps amount and USD the same.
 export function withEnteredUsd(line, usdAmount) {
   if (line.currency === "USD")
     return { ...line, amount: usdAmount, rate: "1", usdAmount };
-  const rate = line.amount ? rateFromUsd(line.amount, usdAmount) : "";
+  if (filled(line.rate)) {
+    const amount = amountFromUsd(line.rate, usdAmount);
+    return { ...line, usdAmount, amount: amount || line.amount };
+  }
+  const rate = filled(line.amount) ? rateFromUsd(line.amount, usdAmount) : "";
   return { ...line, usdAmount, rate: rate || line.rate };
 }
 
@@ -123,8 +146,6 @@ export function patchLine(voucher, { bank, side, index, patch }) {
     };
   }
   const next = { ...voucher, [side]: { ...voucher[side], ...patch } };
-  // The expense is in the sending bank's currency, so a new bank clears it.
-  if (side === "credit" && "account" in patch) next.expense = undefined;
   if (sameCurrency(next))
     next.credit = {
       ...next.credit,

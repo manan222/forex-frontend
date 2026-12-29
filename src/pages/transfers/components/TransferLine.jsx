@@ -18,8 +18,7 @@ import { AccountPicker } from "./AccountPicker.jsx";
 const balanceText = (units) =>
   fmt(Math.abs(units) / 100) + (units < 0 ? " Cr" : units > 0 ? " Dr" : "");
 
-// One debit or credit line: account, currency, amount, rate and USD. `expense`
-// is the bank charge added to a credit line.
+// One debit or credit line: account, currency, amount, rate and USD.
 export function TransferLine({
   side,
   label,
@@ -27,7 +26,6 @@ export function TransferLine({
   account,
   choices,
   opening,
-  expense,
   posted,
   fixedCurrency,
   linked,
@@ -41,12 +39,15 @@ export function TransferLine({
   const result = conversion(line);
   const sign = side === "debit" ? 1 : -1;
   const closing = result
-    ? (opening || 0) + sign * result.units - (expense?.units || 0)
+    ? (opening || 0) + sign * result.units
     : null;
   const lockedCurrency = posted || fixedCurrency || !!account?.lockedCurrency;
   const currencies = lockedCurrency
     ? [line.currency].filter(Boolean)
     : currencyOptions || account?.currencies || [];
+  const amountLabel = line.currency
+    ? label + " amount (" + line.currency + ")"
+    : label + " amount";
   return (
     <div className={"transfer-line " + side}>
       <div className="transfer-grid">
@@ -83,7 +84,7 @@ export function TransferLine({
           }
         />
         <Field
-          label={label + " amount"}
+          label={amountLabel}
           type="amount"
           readOnly={posted || linked}
           value={line.amount}

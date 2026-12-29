@@ -9,7 +9,6 @@ import { Plus } from "lucide-react";
 import { dateKey } from "../../../staticData/data.js";
 import { unitBalances } from "../../../commonFunctions/ledger.js";
 import {
-  bankExpense,
   buildBankTransfer,
   buildTransfer,
   totalUsd,
@@ -42,7 +41,7 @@ const sides = [
 ];
 
 // Double-entry voucher. A "Transfer" has any number of debit and credit lines.
-// A "Bank transfer" has exactly one bank on each side, plus an optional expense.
+// A "Bank transfer" has exactly one bank on each side.
 export function Transfer({
   record,
   data,
@@ -168,13 +167,14 @@ export function Transfer({
     [bank, searchTransGlCodes, data, baseCurrency],
   );
   const sums = useMemo(() => unitBalances(data, v.date), [data, v.date]);
-  const expense = bank ? bankExpense(v) : null;
 
   // Build the posting on every change. Its error is the hint in the footer.
   function prepare() {
     if (!can("Transfers", record.id ? "Edit" : "Create"))
       throw Error("Editing permission required.");
-    return bank ? buildBankTransfer(v, data) : buildTransfer(v, accounts);
+    return bank
+      ? buildBankTransfer({ ...v, expense: undefined }, data)
+      : buildTransfer(v, accounts);
   }
   let draft,
     message = "";
@@ -301,7 +301,6 @@ export function Transfer({
                       account={accounts.find((a) => a.name === line.account)}
                       choices={optionsFor(side)}
                       opening={openingUnits(sums, list, index, sign)}
-                      expense={side === "credit" ? expense : null}
                       posted={false}
                       fixedCurrency={bank}
                       linked={side === "credit" && isMirrored(v, bank)}
@@ -329,7 +328,7 @@ export function Transfer({
                 </React.Fragment>
               );
             })}
-            <div className={bank ? "fields" : ""}>
+            <div className={bank ? "fields" : undefined}>
               <Field
                 label={bank ? "Description" : "Narration (optional)"}
                 optional
@@ -337,26 +336,13 @@ export function Transfer({
                 value={v.note}
                 onChange={(note) => change({ note })}
               />
-              {bank && (
-                <Field
-                  label={
-                    "Bank expense (optional) · " +
-                    (v.credit.currency || "sending currency")
-                  }
-                  optional
-                  disabled={!v.credit.account}
-                  type="amount"
-                  value={v.expense?.amount || ""}
-                  onChange={(amount) => change({ expense: { amount } })}
-                />
-              )}
             </div>
           </>
         )}
         {preview && !posted && <BankPostings transfer={preview} />}
         <UsdTotals
-          debit={totalUsd(lines.debits) + (expense?.usd || 0)}
-          credit={totalUsd(lines.credits) + (expense?.usd || 0)}
+          debit={totalUsd(lines.debits)}
+          credit={totalUsd(lines.credits)}
         />
         <footer>
           {posted ? (
