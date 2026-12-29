@@ -238,6 +238,7 @@ export function Transfer({
         ...transfer,
         id: record.id,
         apiId: record.apiId,
+        transNum: record.transNum,
         transferLines: record.transferLines,
         actor,
       }),
