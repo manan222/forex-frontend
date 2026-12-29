@@ -54,9 +54,10 @@ export function Transfer({
   searchTransGlCodes,
 }) {
   const bank = record.type === "Bank transfer";
-  const isDraft = String(record.status || "").toLowerCase() === "draft";
-  // A new transfer and a draft open the edit form. Posted and cancelled open details.
-  const posted = !!(record.id || record.apiId) && !isDraft;
+  const status = String(record.status || "").toLowerCase();
+  // Posted and cancelled open the details card. A draft, and a new transfer,
+  // open the edit form.
+  const posted = status === "posted" || status === "cancelled";
   const { error: saveError, warn, busy, attempt } = useAttempt();
   const baseCurrency = data.baseCurrency || "USD";
   const [extraAccounts, setExtraAccounts] = useState([]);

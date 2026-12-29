@@ -192,6 +192,24 @@ export function mapTransfer(raw = {}, data = {}) {
   };
 }
 
+// The server's values over the listing. A missing status or line list keeps
+// the values this browser already has, so a draft still opens as a draft.
+export function mergeTransfer(known, remote) {
+  if (!known) return remote;
+  const filled = Object.fromEntries(
+    Object.entries(remote).filter(
+      ([, value]) => value !== "" && value !== null && value !== undefined,
+    ),
+  );
+  return {
+    ...known,
+    ...filled,
+    id: known.id || remote.id,
+    apiId: remote.apiId || known.apiId,
+    status: remote.status || known.status,
+  };
+}
+
 export function transferLinePayload(line, side) {
   const amount = Number(line.amount) || 0;
   return {

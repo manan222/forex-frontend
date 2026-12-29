@@ -1,7 +1,6 @@
 import {
   apiGet,
   apiGetAll,
-  getRecord,
   postRecord,
   putRecord,
   unwrap,
@@ -9,12 +8,13 @@ import {
 import {
   mapTransfer,
   mapTransGlCode,
+  mergeTransfer,
   transferPayload,
   transferRef,
   withTransferLineIds,
 } from "../mappers/transfers.js";
 import { voucherLines } from "../../commonFunctions/transfer.js";
-import { field } from "../mappers/shared.js";
+import { asList, field } from "../mappers/shared.js";
 import { createdId, listRows, readList, statusParam } from "./shared.js";
 
 const transferStatuses = ["Posted", "Draft", "Cancelled"];
@@ -67,7 +67,7 @@ async function withDetails(rows, data) {
       let next = row;
       if (row.apiId && (row.amount == null || row.amount === "" || !row.status)) {
         try {
-          next = { ...row, ...(await getTransfer(row, data)) };
+          next = mergeTransfer(row, await getTransfer(row, data));
         } catch {
           next = row;
         }
@@ -98,21 +98,50 @@ export async function listTransfers(data, status) {
   return withDetails(listed, named);
 }
 
+const transferStatus = (raw) =>
+  ["draft", "posted", "cancelled", "canceled"].includes(
+    String(field(raw, "status") || "").toLowerCase(),
+  );
+
+function looksLikeTransfer(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  return !!(
+    asList(raw.lines) ||
+    asList(raw.Lines) ||
+    field(raw, "transDate", "narration") != null ||
+    transferStatus(raw) ||
+    (field(raw, "id") != null && field(raw, "operatingUnit", "userId") != null)
+  );
+}
+
+// GetById can wrap the transfer, or keep a nested `data` object beside it.
+function transferRecord(payload) {
+  if (looksLikeTransfer(payload)) return payload;
+  const body = unwrap(payload);
+  if (looksLikeTransfer(body)) return body;
+  const nested = field(body, "transfer", "header", "record");
+  if (looksLikeTransfer(nested))
+    return {
+      ...nested,
+      lines: asList(body.lines) || asList(nested.lines) || nested.lines,
+    };
+  return body && typeof body === "object" && !Array.isArray(body) ? body : {};
+}
+
 // One transfer with its lines. GetById is read first, then GetLines when needed.
 export async function getTransfer(row, data) {
   const named = await namedData(data);
-  const raw = await getRecord("Transfers/GetById/" + row.apiId);
-  const listed = Array.isArray(raw?.lines)
-    ? raw.lines
-    : Array.isArray(raw?.lines?.$values)
-      ? raw.lines.$values
-      : [];
+  const raw = transferRecord(await apiGet("Transfers/GetById/" + row.apiId));
+  const listed = asList(raw.lines) || asList(raw.Lines) || [];
   const lines = listed.length
     ? listed
     : await readList("Transfers/GetLines/" + row.apiId);
   if (!lines.length)
     throw Error("The server returned this transfer without its lines.");
-  return mapTransfer({ ...raw, id: row.apiId, lines }, named);
+  return mergeTransfer(
+    row,
+    mapTransfer({ ...raw, id: row.apiId, lines }, named),
+  );
 }
 
 async function updateTransferLine(line, userId) {
