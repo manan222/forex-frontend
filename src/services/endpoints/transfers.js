@@ -11,8 +11,6 @@ import { voucherLines } from "../../commonFunctions/transfer.js";
 import { asList, field, filled } from "../mappers/shared.js";
 import { createdId, listRows, readList, statusParam } from "./shared.js";
 
-const transferStatuses = ["Posted", "Draft", "Cancelled"];
-
 const rowsOf = (payload) => {
   const rows = listRows(payload);
   if (rows.length) return rows;
@@ -33,18 +31,6 @@ async function transfersOf(status) {
   return apiGetAll("Transfers/GetAll", undefined, { status });
 }
 
-// `status=all` can answer with posted transfers only. Read each status and keep
-// the first copy of a transfer.
-async function transfersFor(status) {
-  if (status) return [{ status, rows: await transfersOf(statusParam(status)) }];
-  return Promise.all(
-    transferStatuses.map(async (name) => ({
-      status: name,
-      rows: await transfersOf(statusParam(name)),
-    })),
-  );
-}
-
 async function namedData(data) {
   if (data.TransGlCodes?.length) return data;
   try {
@@ -58,22 +44,11 @@ async function namedData(data) {
 // View then reads GetById and GetLines.
 export async function listTransfers(data, status) {
   const named = await namedData(data);
-  const groups = await transfersFor(status);
-  const seen = new Set();
-  const listed = [];
-  for (const group of groups) {
-    for (const raw of group.rows) {
-      const id = field(raw, "id");
-      if (id != null && seen.has(id)) continue;
-      if (id != null) seen.add(id);
-      const row = mapTransfer(raw, named);
-      listed.push({
-        ...row,
-        status: row.status || group.status,
-      });
-    }
-  }
-  return listed;
+  const rows = await transfersOf(statusParam(status));
+  return rows.map((raw) => {
+    const row = mapTransfer(raw, named);
+    return { ...row, status: row.status || status };
+  });
 }
 
 const transferStatus = (raw) =>
@@ -136,18 +111,8 @@ async function updateTransferLine(line, userId) {
   return putRecord("Transfers/UpdateLineById/" + line.lineId, line, { userId });
 }
 
-async function resolveTransferId(record, created) {
-  const id = record.apiId || createdId(created);
-  if (id) return id;
-  const match = (await apiGetAll("Transfers/GetAll")).find(
-    (row) =>
-      String(field(row, "narration") || "") === String(record.note || "") &&
-      String(field(row, "transDate") || "").slice(0, 10) === record.date,
-  );
-  return Number(field(match || {}, "id")) || 0;
-}
-
-// Save with its status: Draft, Posted or Cancelled.
+// Save with its status: Draft, Posted or Cancelled. The answer to Create can lack
+// the id and transaction number: the listing, read again after a save, has them.
 export async function saveTransfer(record, data, userId) {
   const savedLines = record.transferLines || [];
   if (record.status === "Cancelled") {
@@ -188,25 +153,22 @@ export async function saveTransfer(record, data, userId) {
   const created = record.apiId
     ? await putRecord("Transfers/UpdateById/" + record.apiId, payload)
     : await postRecord("Transfers/Create", { ...payload, id: 0 });
-  let apiId = 0;
-  try {
-    apiId = await resolveTransferId(record, created);
-  } catch (err) {
-    if (err.status === 401) throw err;
-  }
+  const apiId = record.apiId || createdId(created);
+  const transNum = transNumOf(created) || record.transNum;
   let remote = mapTransfer(
     typeof created === "object" && created
       ? {
           ...created,
+          transNum,
           id: apiId || created.id,
           lines: created.lines || payload.lines,
         }
-      : { id: apiId, lines: payload.lines },
+      : { id: apiId, transNum, lines: payload.lines },
     data,
   );
   if (apiId && !remote.debits?.length) {
     try {
-      remote = await getTransfer({ apiId }, data);
+      remote = await getTransfer({ apiId, transNum }, data);
     } catch {
       remote = { ...remote, apiId };
     }

@@ -7,6 +7,7 @@ import {
   getFrontDesk,
   getTTPayment,
   getTransfer,
+  listTransfers,
   postedJournal,
   readPaymentJournal,
   saveEntry,
@@ -245,6 +246,24 @@ export function useTransactions({
       (line) => line.id === record.id,
     );
 
+  // Read the transfers again after a save, with the status of the open tab. Pages
+  // without tabs read every status. The transfer is already saved, so when the
+  // listing fails it is added to the rows on screen instead.
+  async function refreshTransfers(saved) {
+    try {
+      setList(
+        "transfers",
+        await listTransfers(latest.current, lists.transfersStatus),
+      );
+    } catch (err) {
+      if (err.status === 401) throw err;
+      // Without its server id, editing the row would create the transfer again.
+      if (saved.apiId)
+        setList("transfers", withRow(lists.transfers || [], saved));
+      notifyError("The transfers list was not refreshed. " + err.message);
+    }
+  }
+
   // Save a transaction, then post its journal entry. The server writes the entry
   // of a desk ticket or a transfer itself, and an expense or loan receipt is saved
   // as its journal, so sending one here would post those twice.
@@ -283,8 +302,7 @@ export function useTransactions({
       setList("desks", withRow(lists.desks, saved));
     if (api && isBreakdown(saved.type) && saved.journalId)
       setList("entries", withRow(lists.entries, saved));
-    if (api && saved.type === "Transfer" && saved.apiId)
-      setList("transfers", withRow(lists.transfers || [], saved));
+    if (api && saved.type === "Transfer") await refreshTransfers(saved);
     const entry = {
       apiId: saved.journalId,
       id: saved.id,
