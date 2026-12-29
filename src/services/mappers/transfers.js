@@ -1,6 +1,6 @@
 import { conversion, voucherLines } from "../../commonFunctions/transfer.js";
 import { journalStatus } from "./journals.js";
-import { asApiDateTime, asDate, asList, field } from "./shared.js";
+import { asApiDateTime, asDate, asList, field, filled } from "./shared.js";
 
 const textOf = (raw, ...names) => {
   const value = field(raw, ...names);
@@ -49,14 +49,7 @@ const lockedKind = (kind) =>
 // One row of Transfers/GetTransGlCodes, as an account the transfer form can pick.
 export function mapTransGlCode(raw = {}) {
   const id = Number(field(raw, "accountId", "glAccountId", "id", "value")) || 0;
-  const code = textOf(
-    raw,
-    "accountCode",
-    "glCode",
-    "code",
-    "Code",
-    "accCode",
-  );
+  const code = textOf(raw, "accountCode", "glCode", "code", "Code", "accCode");
   const title = textOf(
     raw,
     "accountDesc",
@@ -180,6 +173,7 @@ export function mapTransfer(raw = {}, data = {}) {
   return {
     apiId,
     id: transferRef(apiId),
+    transNum: textOf(raw, "transNum", "docNum"),
     type: "Transfer",
     date: asDate(field(raw, "transDate", "date")),
     note: field(raw, "narration", "note") || "",
@@ -206,14 +200,9 @@ export function mapTransfer(raw = {}, data = {}) {
 // the values this browser already has, so a draft still opens as a draft.
 export function mergeTransfer(known, remote) {
   if (!known) return remote;
-  const filled = Object.fromEntries(
-    Object.entries(remote).filter(
-      ([, value]) => value !== "" && value !== null && value !== undefined,
-    ),
-  );
   return {
     ...known,
-    ...filled,
+    ...filled(remote),
     id: known.id || remote.id,
     apiId: remote.apiId || known.apiId,
     status: remote.status || known.status,

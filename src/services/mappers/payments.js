@@ -1,4 +1,4 @@
-import { asApiDate, asApiDateTime, asDate, named } from "./shared.js";
+import { asApiDate, asApiDateTime, asDate, field, named } from "./shared.js";
 
 export function mapTTPayment(raw = {}, data = {}) {
   const company = named(data.Companies, raw.companyId);
@@ -8,7 +8,7 @@ export function mapTTPayment(raw = {}, data = {}) {
     type: "TT payment",
     apiId: raw.id,
     id: raw.docNum || raw.transNum || (raw.id ? "TT-" + raw.id : ""),
-    date: asDate(raw.transDate),
+    date: asDate(field(raw, "transDate")),
     mode: raw.paymentMode || "",
     companyId: raw.companyId || 0,
     company: company?.Name || raw.company || "",

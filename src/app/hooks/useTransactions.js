@@ -246,8 +246,8 @@ export function useTransactions({
     );
 
   // Save a transaction, then post its journal entry. The server writes the entry
-  // of a desk ticket itself, and an expense or loan receipt is saved as its journal,
-  // so sending one here would post those twice.
+  // of a desk ticket or a transfer itself, and an expense or loan receipt is saved
+  // as its journal, so sending one here would post those twice.
   async function commit(record) {
     const draft = { ...record, id: record.id || nextId(latest.current.rows) };
     ledgerOf(draft); // Throws before anything is saved when a line cannot post.
@@ -257,6 +257,7 @@ export function useTransactions({
       api &&
       !isDesk(saved.type) &&
       !isBreakdown(saved.type) &&
+      saved.type !== "Transfer" &&
       journalStatuses.includes(saved.status)
     ) {
       try {

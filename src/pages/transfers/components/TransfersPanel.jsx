@@ -8,11 +8,22 @@ import { TransactionList } from "../../transactions/components/TransactionList.j
 const statuses = ["", "Posted", "Draft", "Cancelled"];
 const columns = [
   "Transaction",
-  "Reference",
+  "Doc. #",
   "Date",
   "Amount",
   "Status",
   "Action",
+];
+
+// The same columns in the exported file.
+const exported = [
+  "transNum",
+  "type",
+  "date",
+  "currency",
+  "amount",
+  "accounts",
+  "status",
 ];
 
 const isDraft = (row) => String(row.status || "").toLowerCase() === "draft";
@@ -30,6 +41,7 @@ export function TransfersPanel() {
       rows={rows}
       open={open}
       headings={columns}
+      fields={exported}
       // Drafts show Edit and open the form. Posted and cancelled rows show View.
       editable={(row) => isDraft(row)}
       go={go}

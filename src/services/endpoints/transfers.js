@@ -1,10 +1,4 @@
-import {
-  apiGet,
-  apiGetAll,
-  postRecord,
-  putRecord,
-  unwrap,
-} from "../api.js";
+import { apiGet, apiGetAll, postRecord, putRecord, unwrap } from "../api.js";
 import {
   mapTransfer,
   mapTransGlCode,
@@ -14,7 +8,7 @@ import {
   withTransferLineIds,
 } from "../mappers/transfers.js";
 import { voucherLines } from "../../commonFunctions/transfer.js";
-import { asList, field } from "../mappers/shared.js";
+import { asList, field, filled } from "../mappers/shared.js";
 import { createdId, listRows, readList, statusParam } from "./shared.js";
 
 const transferStatuses = ["Posted", "Draft", "Cancelled"];
@@ -42,8 +36,7 @@ async function transfersOf(status) {
 // `status=all` can answer with posted transfers only. Read each status and keep
 // the first copy of a transfer.
 async function transfersFor(status) {
-  if (status)
-    return [{ status, rows: await transfersOf(statusParam(status)) }];
+  if (status) return [{ status, rows: await transfersOf(statusParam(status)) }];
   return Promise.all(
     transferStatuses.map(async (name) => ({
       status: name,
@@ -163,7 +156,9 @@ export async function saveTransfer(record, data, userId) {
     ],
     savedLines,
   );
-  const unknown = numbered.find((line) => Number(line.amount) && !line.accountId);
+  const unknown = numbered.find(
+    (line) => Number(line.amount) && !line.accountId,
+  );
   if (unknown)
     throw Error(
       (unknown.account || "A line") +
@@ -191,7 +186,11 @@ export async function saveTransfer(record, data, userId) {
   }
   let remote = mapTransfer(
     typeof created === "object" && created
-      ? { ...created, id: apiId || created.id, lines: created.lines || payload.lines }
+      ? {
+          ...created,
+          id: apiId || created.id,
+          lines: created.lines || payload.lines,
+        }
       : { id: apiId, lines: payload.lines },
     data,
   );
@@ -204,7 +203,7 @@ export async function saveTransfer(record, data, userId) {
   }
   return {
     ...record,
-    ...remote,
+    ...filled(remote),
     type: "Transfer",
     id: remote.id || record.id || transferRef(apiId),
     apiId: apiId || remote.apiId,

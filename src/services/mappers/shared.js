@@ -66,6 +66,15 @@ export function field(raw, ...names) {
   return undefined;
 }
 
+// A mapped answer without its blank values, so spreading it over a record keeps
+// what was entered wherever the server left a field out.
+export const filled = (remote) =>
+  Object.fromEntries(
+    Object.entries(remote).filter(
+      ([, value]) => value !== "" && value !== null && value !== undefined,
+    ),
+  );
+
 export function firstList(...values) {
   for (const value of values) {
     const list = asList(value);
