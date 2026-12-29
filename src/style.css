@@ -2688,8 +2688,9 @@ dialog:has(.transfer-form) {
     display: grid;
     gap: 7px;
   }
-  .transfer-grid > label:last-child strong {
+  .transfer-grid > label:last-child :is(strong, input) {
     justify-content: start;
+    text-align: left;
   }
   .transfer-grid > b {
     grid-row: 1;

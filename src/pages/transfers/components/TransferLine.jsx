@@ -3,15 +3,23 @@ import { Trash2 } from "lucide-react";
 import { fmt } from "../../../staticData/data.js";
 import { conversion } from "../../../commonFunctions/transfer.js";
 import { Field } from "../../../components/Field.jsx";
-import { accountTitle, blankLine, withCurrency } from "../voucher.js";
+import {
+  accountTitle,
+  blankLine,
+  currencyOnPick,
+  withCurrency,
+  withEnteredAmount,
+  withEnteredRate,
+  withEnteredUsd,
+} from "../voucher.js";
 import { AccountPicker } from "./AccountPicker.jsx";
 
 // Ledger balances are signed: positive is debit, negative is credit.
 const balanceText = (units) =>
   fmt(Math.abs(units) / 100) + (units < 0 ? " Cr" : units > 0 ? " Dr" : "");
 
-// One debit or credit line: account, currency, amount, rate and its effect on
-// the account balance. `expense` is the bank charge added to a credit line.
+// One debit or credit line: account, currency, amount, rate and USD. `expense`
+// is the bank charge added to a credit line.
 export function TransferLine({
   side,
   label,
@@ -23,6 +31,9 @@ export function TransferLine({
   posted,
   fixedCurrency,
   linked,
+  currencyOptions,
+  baseCurrency,
+  search,
   onChange,
   onRemove,
   removeLabel,
@@ -32,6 +43,10 @@ export function TransferLine({
   const closing = result
     ? (opening || 0) + sign * result.units - (expense?.units || 0)
     : null;
+  const lockedCurrency = posted || fixedCurrency || !!account?.lockedCurrency;
+  const currencies = lockedCurrency
+    ? [line.currency].filter(Boolean)
+    : currencyOptions || account?.currencies || [];
   return (
     <div className={"transfer-line " + side}>
       <div className="transfer-grid">
@@ -47,44 +62,51 @@ export function TransferLine({
             label={label}
             accounts={choices}
             value={accountTitle(line)}
+            search={search}
             choose={(item) =>
               onChange({
                 ...blankLine,
                 account: item?.name || "",
-                ...withCurrency(item?.selected || item?.currencies[0] || ""),
+                accountId: item?.id,
+                ...withCurrency(currencyOnPick(item, baseCurrency)),
               })
             }
           />
         )}
         <Field
           label={label + " currency"}
-          options={posted ? [line.currency] : account?.currencies || []}
-          disabled={!account || posted || fixedCurrency}
+          options={posted ? [line.currency] : currencies}
+          disabled={!account || posted || lockedCurrency}
           value={line.currency}
-          onChange={(currency) => onChange(withCurrency(currency))}
+          onChange={(currency) =>
+            onChange(withCurrency(currency, line.amount))
+          }
         />
         <Field
           label={label + " amount"}
           type="amount"
           readOnly={posted || linked}
           value={line.amount}
-          onChange={(amount) => onChange({ amount })}
+          onChange={(amount) => onChange(withEnteredAmount(line, amount))}
         />
         <Field
-          label={(line.currency || "Units") + " per USD"}
+          label="Units per USD"
           aria-label={label + " rate"}
           type="text"
           inputMode="decimal"
           readOnly={posted || linked || line.currency === "USD"}
           value={line.rate}
-          onChange={(rate) => onChange({ rate })}
+          onChange={(rate) => onChange(withEnteredRate(line, rate))}
         />
-        <label>
-          USD amount
-          <strong>
-            {result ? fmt((result.usd + (expense?.usd || 0)) / 100) : "—"}
-          </strong>
-        </label>
+        <Field
+          label="USD amount"
+          type="amount"
+          readOnly={posted || linked}
+          value={
+            line.usdAmount || (result ? (result.usd / 100).toFixed(2) : "")
+          }
+          onChange={(usdAmount) => onChange(withEnteredUsd(line, usdAmount))}
+        />
       </div>
       <div className="transfer-balance">
         <span>{account?.code || line.code || "Account code"}</span>

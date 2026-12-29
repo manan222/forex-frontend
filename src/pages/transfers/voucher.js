@@ -1,7 +1,13 @@
 import { accountLabel } from "../../staticData/data.js";
 import { conversion } from "../../commonFunctions/transfer.js";
 
-export const blankLine = { account: "", currency: "", amount: "", rate: "" };
+export const blankLine = {
+  account: "",
+  currency: "",
+  amount: "",
+  rate: "",
+  usdAmount: "",
+};
 const clientPrefix = "Client · ";
 const isClient = (account) => account.startsWith(clientPrefix);
 
@@ -23,11 +29,80 @@ export const pickerChoices = (accounts) =>
       : account,
   );
 
+const money = (cents) => (cents / 100).toFixed(2);
+
+// Units per USD from an original amount and a USD amount.
+export function rateFromUsd(amount, usdAmount) {
+  const units = Number(amount);
+  const usd = Number(usdAmount);
+  if (!(units > 0 && usd > 0)) return "";
+  const rate = units / usd;
+  if (!Number.isFinite(rate) || rate <= 0) return "";
+  return rate.toFixed(12).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+// USD from amount and units per USD. Empty when either value is incomplete.
+export function usdFromRate(line) {
+  const result = conversion({ ...line, usdAmount: "" });
+  return result ? money(result.usd) : "";
+}
+
+// Fill a saved line that has no USD amount yet.
+export function withUsdAmount(line = blankLine) {
+  if (line.usdAmount) return line;
+  const usdAmount = usdFromRate(line);
+  return usdAmount ? { ...line, usdAmount } : { ...blankLine, ...line };
+}
+
+// Currency chosen on a line. Company and bank accounts keep their own currency.
+// Other accounts start in the workspace base currency.
+export function currencyOnPick(item, baseCurrency) {
+  if (!item) return "";
+  if (item.selected) return item.selected;
+  if (item.lockedCurrency) {
+    const code = item.currency || item.currencies?.[0] || "";
+    if (code) return code;
+  }
+  return baseCurrency || "USD";
+}
+
 // USD is the base, so its rate is always 1. Other rates are never pre-filled.
-export const withCurrency = (currency) => ({
+export const withCurrency = (currency, amount = "") => ({
   currency,
   rate: currency === "USD" ? "1" : "",
+  usdAmount: currency === "USD" ? amount || "" : "",
 });
+
+// Amount typed: keep the rate and refresh USD, or keep USD and refresh the rate.
+export function withEnteredAmount(line, amount) {
+  const next = { ...line, amount };
+  if (line.currency === "USD")
+    return { ...next, rate: "1", usdAmount: amount };
+  if (line.rate) {
+    const usdAmount = usdFromRate(next);
+    return usdAmount ? { ...next, usdAmount } : next;
+  }
+  if (line.usdAmount) {
+    const rate = rateFromUsd(amount, line.usdAmount);
+    return rate ? { ...next, rate } : next;
+  }
+  return next;
+}
+
+// Rate typed: refresh the USD amount.
+export function withEnteredRate(line, rate) {
+  const next = { ...line, rate };
+  const usdAmount = usdFromRate(next);
+  return usdAmount ? { ...next, usdAmount } : next;
+}
+
+// USD typed: refresh units per USD. A USD line keeps amount and USD the same.
+export function withEnteredUsd(line, usdAmount) {
+  if (line.currency === "USD")
+    return { ...line, amount: usdAmount, rate: "1", usdAmount };
+  const rate = line.amount ? rateFromUsd(line.amount, usdAmount) : "";
+  return { ...line, usdAmount, rate: rate || line.rate };
+}
 
 const sameCurrency = (v) =>
   !!v.debit.currency && v.debit.currency === v.credit.currency;
@@ -55,6 +130,7 @@ export function patchLine(voucher, { bank, side, index, patch }) {
       ...next.credit,
       amount: next.debit.amount,
       rate: next.debit.rate,
+      usdAmount: next.debit.usdAmount,
     };
   else if (sameCurrency(voucher) && side === "debit")
     next.credit = { ...next.credit, amount: "" };

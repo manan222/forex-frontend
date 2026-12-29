@@ -13,5 +13,6 @@ export * from "./endpoints/openingBalances.js";
 export * from "./endpoints/payments.js";
 export * from "./endpoints/roles.js";
 export * from "./endpoints/session.js";
+export * from "./endpoints/transfers.js";
 export * from "./endpoints/shared.js";
 export * from "./endpoints/users.js";

@@ -14,6 +14,8 @@ export function transferAccounts(data, bankOnly = false) {
     ...(bankOnly ? [] : data.Companies).map((c) => ({
       name: "Client · " + c.Name,
       code: c.Code,
+      kind: "Company",
+      lockedCurrency: true,
       currencies: c.Currencies?.map((x) => x.currency) || [],
       opened: c["Opening date"],
     })),
@@ -23,6 +25,9 @@ export function transferAccounts(data, bankOnly = false) {
     ).map((b) => ({
       name: (b.Use === "Desk" ? "Desk" : "Bank") + " · " + b.Name,
       code: bankOnly ? glCode(b, data) : b["Bank code"],
+      kind: b.Use === "Desk" ? "Desk" : "Bank",
+      lockedCurrency: bankOnly || b.Use !== "Desk",
+      currency: b.Currency,
       currencies:
         !bankOnly && b.Use === "Desk"
           ? [...new Set([b.Currency, "UGX"])]
@@ -30,8 +35,11 @@ export function transferAccounts(data, bankOnly = false) {
       opened: openedOn(b, data),
     })),
     ...(bankOnly ? [] : postingAccounts(data)).map((a) => ({
+      id: a.id,
       name: a.Code + " · " + a.Name,
       code: a.Code,
+      kind: a.Nature || "Income",
+      lockedCurrency: false,
       currencies: currencyCodes(data),
     })),
   ].filter((a) => a.currencies.length);
@@ -51,12 +59,22 @@ export function conversion(line) {
   const units = BigInt(whole + frac.padEnd(2, "0"));
   const scale = 10n ** BigInt(rate.split(".")[1]?.length || 0);
   const divisor = BigInt(rate.replace(".", ""));
-  const usd = Number((units * scale + divisor / 2n) / divisor);
+  const computed = Number((units * scale + divisor / 2n) / divisor);
+  const entered = usdCents(line.usdAmount);
+  const usd = entered || computed;
   return Number.isSafeInteger(Number(units)) &&
     Number.isSafeInteger(usd) &&
     usd > 0
     ? { units: Number(units), usd }
     : null;
+}
+// USD amount typed on a line, in cents, or 0 when it is empty or not an amount.
+function usdCents(value) {
+  const text = String(value ?? "");
+  if (!text || !/^\d{1,14}(\.\d{1,2})?$/.test(text) || !+text) return 0;
+  const [whole, frac = ""] = text.split(".");
+  const cents = Number(BigInt(whole + frac.padEnd(2, "0")));
+  return Number.isSafeInteger(cents) ? cents : 0;
 }
 // Legacy transfers and two-bank vouchers store a single pair.
 export function voucherLines(v) {
@@ -79,15 +97,33 @@ export function buildTransfer(v, accounts) {
     throw Error("Choose a valid posting date.");
   const sides = voucherLines(v);
   const validate = (line) => {
-    const a = accounts.find((a) => a.name === line.account);
-    if (!a || !a.currencies.includes(line.currency) || a.opened > v.date)
+    const a =
+      accounts.find((row) => row.name === line.account) ||
+      accounts.find(
+        (row) => line.accountId && Number(row.id) === Number(line.accountId),
+      ) ||
+      accounts.find((row) => line.code && row.code === line.code);
+    const allowed =
+      a &&
+      (a.currencies.includes(line.currency) || a.currency === line.currency);
+    if (!a || !allowed || a.opened > v.date)
       throw Error(
         "Select accounts and currencies available on the transaction date.",
       );
     const result = conversion(line);
     if (!result) throw Error("Enter a positive amount and rate on every line.");
-    const { account, currency, amount, rate } = line;
-    return { account, currency, amount, rate, ...result, code: a.code };
+    const { account, currency, amount, rate, usdAmount } = line;
+    return {
+      account,
+      currency,
+      amount,
+      rate,
+      usdAmount:
+        usdAmount || (result.usd / 100).toFixed(2),
+      accountId: a.id || line.accountId,
+      ...result,
+      code: a.code,
+    };
   };
   const debits = sides.debits.map(validate);
   const credits = sides.credits.map(validate);
@@ -139,7 +175,7 @@ export function bankExpense(v) {
   const amount = v.expense?.amount || "";
   if (!amount || /^0+(\.0{1,2})?$/.test(amount))
     return { amount, usd: 0, units: 0 };
-  const result = conversion({ ...v.credit, amount });
+  const result = conversion({ ...v.credit, amount, usdAmount: "" });
   return result ? { amount, ...result } : null;
 }
 export function transferEntries(r) {
@@ -161,6 +197,7 @@ export function transferEntries(r) {
       actor: r.actor,
       party: l.account.startsWith("Client · ") ? l.account.slice(9) : "",
       account: l.account,
+      accountId: l.accountId,
       currency: l.currency,
       units: sign * l.units,
       usd: sign * l.usd,

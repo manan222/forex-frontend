@@ -35,6 +35,7 @@ export function TransactionDialog() {
       close={close}
       commit={commit}
       searchAccounts={api ? catalogs.searchAccounts : undefined}
+      searchTransGlCodes={api ? catalogs.searchTransGlCodes : undefined}
       // Keep the payment open after adding a beneficiary from inside it.
       add={(beneficiary) => addBeneficiary(beneficiary, true)}
     />

@@ -1,4 +1,10 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Plus } from "lucide-react";
 import { dateKey } from "../../../staticData/data.js";
 import { unitBalances } from "../../../commonFunctions/ledger.js";
@@ -10,6 +16,8 @@ import {
   transferAccounts,
   voucherLines,
 } from "../../../commonFunctions/transfer.js";
+import { currencyCodes } from "../../../commonFunctions/currencies.js";
+import { CancelButton } from "../../../components/CancelButton.jsx";
 import { Field } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
 import {
@@ -19,6 +27,7 @@ import {
   openingUnits,
   patchLine,
   pickerChoices,
+  withUsdAmount,
 } from "../voucher.js";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { BankPostings } from "./BankPostings.jsx";
@@ -41,15 +50,30 @@ export function Transfer({
   commit,
   can,
   actor,
+  searchTransGlCodes,
 }) {
   const bank = record.type === "Bank transfer";
-  const posted = !!record.id && record.status !== "Draft";
+  const posted =
+    !!(record.id || record.apiId) && record.status !== "Draft";
   const { error: saveError, warn, busy, attempt } = useAttempt();
+  const baseCurrency = data.baseCurrency || "USD";
+  const [extraAccounts, setExtraAccounts] = useState([]);
   const [v, set] = useState(() => {
     const initial = record.id
       ? record
       : { date: dateKey(), debit: blankLine, credit: blankLine, note: "" };
-    return bank ? initial : { ...initial, ...voucherLines(initial) };
+    if (bank)
+      return {
+        ...initial,
+        debit: withUsdAmount(initial.debit),
+        credit: withUsdAmount(initial.credit),
+      };
+    const lines = voucherLines(initial);
+    return {
+      ...initial,
+      debits: lines.debits.map(withUsdAmount),
+      credits: lines.credits.map(withUsdAmount),
+    };
   });
   const lines = voucherLines(v); // { debits, credits }
   const form = useRef(),
@@ -61,8 +85,85 @@ export function Transfer({
       );
   }, []);
 
-  const accounts = useMemo(() => transferAccounts(data, bank), [data, bank]);
+  const accounts = useMemo(() => {
+    const listed = !bank && data.TransGlCodes?.length
+      ? [...data.TransGlCodes, ...extraAccounts]
+      : transferAccounts(data, bank);
+    const saved = voucherLines(v).debits.concat(voucherLines(v).credits);
+    const seen = new Set();
+    const lov = currencyCodes(data, baseCurrency);
+    return [...listed, ...saved]
+      .map((account) =>
+        account.account
+          ? {
+              name: account.account,
+              code: account.code,
+              id: account.accountId,
+              currency: account.currency,
+              currencies: [account.currency].filter(Boolean),
+              lockedCurrency: true,
+            }
+          : account,
+      )
+      .filter((account) => {
+        const key = account.name;
+        if (!account.name || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map((account) => {
+        const locked =
+          account.lockedCurrency &&
+          (account.currencies?.length || account.currency);
+        return {
+          ...account,
+          lockedCurrency: !!locked,
+          currencies: locked
+            ? account.currencies?.length
+              ? account.currencies
+              : [account.currency]
+            : account.kind === "Desk" && account.currencies?.length
+              ? account.currencies
+              : lov.length
+                ? lov
+                : [baseCurrency],
+        };
+      })
+      .filter((account) => account.currencies.length);
+  }, [data, bank, extraAccounts, v, baseCurrency]);
   const choices = useMemo(() => pickerChoices(accounts), [accounts]);
+  const searchAccounts = useCallback(
+    async (text) => {
+      if (bank || !searchTransGlCodes) return [];
+      const rows = await searchTransGlCodes(text);
+      const lov = currencyCodes(data, baseCurrency);
+      const ready = rows.map((account) => ({
+        ...account,
+        currencies: account.lockedCurrency
+          ? account.currencies?.length
+            ? account.currencies
+            : [account.currency].filter(Boolean)
+          : lov.length
+            ? lov
+            : [baseCurrency],
+      }));
+      setExtraAccounts((prev) => {
+        const next = [...prev];
+        for (const row of rows) {
+          if (
+            !next.some(
+              (item) =>
+                (row.id && item.id === row.id) || item.name === row.name,
+            )
+          )
+            next.push(row);
+        }
+        return next;
+      });
+      return pickerChoices(ready);
+    },
+    [bank, searchTransGlCodes, data, baseCurrency],
+  );
   const sums = useMemo(() => unitBalances(data, v.date), [data, v.date]);
   const expense = bank ? bankExpense(v) : null;
 
@@ -123,7 +224,15 @@ export function Transfer({
       : choices;
 
   const save = (transfer) =>
-    attempt(() => commit({ ...transfer, id: record.id, actor }));
+    attempt(() =>
+      commit({
+        ...transfer,
+        id: record.id,
+        apiId: record.apiId,
+        transferLines: record.transferLines,
+        actor,
+      }),
+    );
   function submit(e) {
     e.preventDefault();
     if (posted || message) return;
@@ -163,6 +272,7 @@ export function Transfer({
         <TransferHeader
           number={proposedId}
           date={v.date}
+          baseCurrency={baseCurrency}
           readOnly={posted}
           onDate={(date) => change({ date })}
         />
@@ -195,6 +305,9 @@ export function Transfer({
                   posted={posted}
                   fixedCurrency={bank}
                   linked={side === "credit" && isMirrored(v, bank)}
+                  currencyOptions={currencyCodes(data, line.currency)}
+                  baseCurrency={baseCurrency}
+                  search={!bank && searchTransGlCodes ? searchAccounts : undefined}
                   onChange={(patch) => changeLine(side, index, patch)}
                   removeLabel={"Remove " + side + " line " + (index + 1)}
                   onRemove={
@@ -247,7 +360,17 @@ export function Transfer({
         />
         <footer>
           {posted ? (
-            <small>Posted by {record.actor}</small>
+            <>
+              <small>Posted by {record.actor}</small>
+              {can("Transfers", "Cancel") && (
+                <CancelButton
+                  busy={busy}
+                  onCancel={() =>
+                    save({ ...record, ...v, status: "Cancelled" })
+                  }
+                />
+              )}
+            </>
           ) : (
             <>
               <small>
@@ -261,16 +384,22 @@ export function Transfer({
               >
                 Cancel
               </button>
-              {bank && (
-                <button
-                  type="button"
-                  className="outline"
-                  disabled={!draft || busy}
-                  onClick={() => save({ ...draft, status: "Draft" })}
-                >
-                  Save draft
-                </button>
+              {(record.id || record.apiId) && can("Transfers", "Cancel") && (
+                <CancelButton
+                  busy={busy}
+                  onCancel={() =>
+                    save({ ...record, ...v, status: "Cancelled" })
+                  }
+                />
               )}
+              <button
+                type="button"
+                className="outline"
+                disabled={!draft || busy}
+                onClick={() => save({ ...draft, status: "Draft" })}
+              >
+                Save draft
+              </button>
               <button
                 className="primary"
                 type="submit"

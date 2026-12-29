@@ -6,11 +6,13 @@ import {
   getEntry,
   getFrontDesk,
   getTTPayment,
+  getTransfer,
   postedJournal,
   readPaymentJournal,
   saveEntry,
   saveFrontDesk,
   saveJournal,
+  saveTransfer,
   saveTTPayment,
 } from "../../services/deltaApi.js";
 import { mergeFrontDesk } from "../../services/mappers.js";
@@ -72,7 +74,7 @@ export function useTransactions({
   if (api && [VIEW.payments, VIEW.approvals].includes(view))
     source = lists.payments;
   else if (api && [VIEW.dashboard, VIEW.transactions].includes(view))
-    source = [...lists.desks, ...lists.payments];
+    source = [...lists.desks, ...lists.payments, ...(lists.transfers || [])];
   // Records saved before these pages read the server are only in this browser.
   else if (api && [VIEW.expenses, VIEW.loanReceipts].includes(view))
     source = [
@@ -80,6 +82,11 @@ export function useTransactions({
       ...data.rows.filter(
         (row) => isBreakdown(row.type) && !row.journalId && !row.sent,
       ),
+    ];
+  else if (api && view === VIEW.transfers)
+    source = [
+      ...(lists.transfers || []),
+      ...data.rows.filter((row) => row.type === "Bank transfer"),
     ];
   const rows = source.filter(
     (r) => can(moduleFor(r.type)) || (pendingTT(r) && can("Approvals")),
@@ -118,6 +125,8 @@ export function useTransactions({
     await readLists(row.type, row);
     if (isBreakdown(row.type) && row.journalId)
       return detailsOr(getEntry(row, latest.current), row, false);
+    if (row.type === "Transfer" && row.apiId)
+      return detailsOr(getTransfer(row, latest.current), row, false);
     if (!row.apiId) return row;
     if (isDesk(row.type))
       return mergeFrontDesk(
@@ -224,6 +233,10 @@ export function useTransactions({
           : ledgerOf({ ...record, status: "Posted" });
       return saveEntry(record, lines, latest.current, userId);
     }
+    if (record.type === "Transfer") {
+      requireDetails(record);
+      return saveTransfer(record, latest.current, userId);
+    }
     return record;
   }
   const ledgerOf = (record) =>
@@ -268,6 +281,8 @@ export function useTransactions({
       setList("desks", withRow(lists.desks, saved));
     if (api && isBreakdown(saved.type) && saved.journalId)
       setList("entries", withRow(lists.entries, saved));
+    if (api && saved.type === "Transfer" && saved.apiId)
+      setList("transfers", withRow(lists.transfers || [], saved));
     const entry = {
       apiId: saved.journalId,
       id: saved.id,

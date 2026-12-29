@@ -2,8 +2,8 @@ import React from "react";
 import { useApp } from "../../app/AppContext.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { NewTransactionButton } from "../transactions/components/NewTransactionButton.jsx";
-import { TransactionsPanel } from "../transactions/components/TransactionsPanel.jsx";
 import { NewTransferButton } from "./components/NewTransferButton.jsx";
+import { TransfersPanel } from "./components/TransfersPanel.jsx";
 
 export function TransfersContainer() {
   const { title } = useApp();
@@ -13,7 +13,7 @@ export function TransfersContainer() {
         <NewTransferButton />
         <NewTransactionButton className="outline" />
       </PageHeading>
-      <TransactionsPanel local />
+      <TransfersPanel />
     </>
   );
 }

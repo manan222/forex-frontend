@@ -1,0 +1,35 @@
+import React from "react";
+import { useApp } from "../../../app/AppContext.js";
+import { useStatusList } from "../../../app/hooks/useStatusList.js";
+import { listTransfers } from "../../../services/deltaApi.js";
+import { modules } from "../../../staticData/data.js";
+import { TransactionList } from "../../transactions/components/TransactionList.jsx";
+
+const statuses = ["", "Posted", "Draft", "Cancelled"];
+
+// The Transfers listing. Server rows come from Transfers/GetAll. Bank transfers
+// stay in this browser and remain on the list.
+export function TransfersPanel() {
+  const { api, view, rows, open, go, can, loading, latest } = useApp();
+  const [filtering, readStatus] = useStatusList("transfers", (status) =>
+    listTransfers(latest.current, status),
+  );
+  return (
+    <TransactionList
+      view={view}
+      rows={rows}
+      open={open}
+      editable={(row) =>
+        row.type === "Transfer" &&
+        row.status === "Draft" &&
+        can(modules[view], "Edit")
+      }
+      go={go}
+      exportable={can(modules[view], "Print")}
+      busy={loading || filtering}
+      local={!api}
+      statuses={api ? statuses : undefined}
+      onStatus={readStatus}
+    />
+  );
+}

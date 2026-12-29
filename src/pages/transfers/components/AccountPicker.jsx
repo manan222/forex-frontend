@@ -1,4 +1,5 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
+import { useRemoteSearch } from "../../../components/useRemoteSearch.js";
 import { focusNext } from "../voucher.js";
 
 const searchText = (account) =>
@@ -6,13 +7,20 @@ const searchText = (account) =>
 
 // Searchable account list. `query` is null while the list is closed; the input
 // then shows the chosen account.
-export function AccountPicker({ label, accounts, value, choose }) {
+export function AccountPicker({ label, accounts, value, choose, search }) {
   const id = useId();
   const list = useRef();
   const [query, setQuery] = useState(null),
     [index, highlight] = useState(0);
   const open = query !== null;
-  const matches = accounts.filter((account) =>
+  const text = (query || "").trim();
+  const { rows: found } = useRemoteSearch(open ? text : "", search);
+  const listed = new Set(accounts.map((account) => account.name));
+  const source = [
+    ...accounts,
+    ...found.filter((account) => !listed.has(account.name)),
+  ];
+  const matches = source.filter((account) =>
     searchText(account).includes((query || "").toLowerCase()),
   );
   useLayoutEffect(() => {

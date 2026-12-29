@@ -14,6 +14,7 @@ import {
   listOpeningBalances,
   listRoles,
   listTTPayments,
+  listTransfers,
   listUsers,
 } from "../../services/deltaApi.js";
 import {
@@ -44,6 +45,7 @@ const empty = {
   "Opening balances": [],
   desks: [],
   payments: [],
+  transfers: [],
   entries: [],
 };
 const isTT = (row) => row.type === "TT payment";
@@ -196,6 +198,17 @@ export function useServerData({ enabled, view, username, workspace }) {
         "entries",
         () => listEntries(latest.current, needs.entryType),
         () => ({}),
+      ),
+      load(
+        needs.transfers,
+        "transfers",
+        () => listTransfers(latest.current),
+        (rows) => (current) => ({
+          rows: [
+            ...rows,
+            ...current.rows.filter((row) => row.type !== "Transfer"),
+          ],
+        }),
       ),
       load(
         needs.journals,

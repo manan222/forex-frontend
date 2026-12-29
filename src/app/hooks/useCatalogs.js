@@ -9,11 +9,13 @@ import {
   listCompanyChoices,
   listDeskBanks,
   listEntryAccounts,
+  listTransGlCodes,
 } from "../../services/deltaApi.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { periodMap } from "../../commonFunctions/calendar.js";
 import { notifyError } from "../../components/notify.js";
-import { addAccounts, beneficiariesOf } from "../records.js";
+import { addAccounts, beneficiariesOf, mergeAccounts } from "../records.js";
+import { transGlChartRow } from "../../services/mappers/transfers.js";
 import { isBreakdown } from "../../pages/transactions/tradeRules.js";
 import { lookupChanges, readLookups } from "./loaders.js";
 import { orElse } from "./optional.js";
@@ -93,6 +95,23 @@ export function useCatalogs({ api, workspace, setList }) {
     return accounts.map((row) => row.Code + " · " + row.Name);
   }
 
+  const keepTransGlCodes = (accounts) => {
+    if (!accounts.length) return accounts;
+    patch((current) => ({
+      TransGlCodes: mergeTransGl(current.TransGlCodes, accounts),
+      "Chart of accounts": mergeAccounts(
+        current["Chart of accounts"],
+        accounts.filter((row) => row.code).map(transGlChartRow),
+      ),
+    }));
+    return accounts;
+  };
+
+  // Transfer accounts from Transfers/GetTransGlCodes, kept for posting as well.
+  async function searchTransGlCodes(search) {
+    return keepTransGlCodes(await orElse(listTransGlCodes(search), []));
+  }
+
   // Everything a transaction form offers, each list only where it is used. Pass
   // `banks: false` on a page that has already loaded them, and `currencies:
   // false` for a form without a currency dropdown. `companyId` is for a TT payment
@@ -116,7 +135,9 @@ export function useCatalogs({ api, workspace, setList }) {
     // Expenses and loan receipts have their own list of accounts. Their Bank
     // dropdown reads GenericList/GetBank and Currency reads GetByCode/Currency.
     const entry = isBreakdown(type);
-    const [companyRows, Banks, lists, Calendars, accounts] = await Promise.all([
+    const transfer = type === "Transfer";
+    const [companyRows, Banks, lists, Calendars, accounts, glCodes] =
+      await Promise.all([
       tt || type === "Transfer"
         ? orElse(companiesFor(tt, companyId), null)
         : null,
@@ -142,39 +163,70 @@ export function useCatalogs({ api, workspace, setList }) {
               : listChartChoices(),
             null,
           ),
+      transfer ? orElse(listTransGlCodes(), null) : null,
     ]);
     if (companyRows) setList("Companies", companyRows);
     if (Banks) setList("Banks", Banks);
     if (Calendars) setList("Calendars", Calendars);
-    patch((current) => ({
-      ...(companyRows
-        ? {
-            Companies: companyRows,
-            // Only a TT payment reads them.
-            ...(tt ? { Beneficiaries: beneficiariesOf(companyRows) } : {}),
-          }
-        : {}),
-      ...(Banks ? { Banks } : {}),
-      ...(Calendars
-        ? {
-            Calendars,
-            Calendar: { ...current.Calendar, ...periodMap(Calendars) },
-          }
-        : {}),
-      ...(accounts && !entry ? { "Chart of accounts": accounts } : {}),
-      // The chart gives a saved line its account name, so it needs them too.
-      ...(accounts && entry
-        ? {
-            "Entry accounts": accounts,
-            "Chart of accounts": addAccounts(
-              current["Chart of accounts"],
-              accounts,
-            ),
-          }
-        : {}),
-      ...lookupChanges(current, lists),
-    }));
+    patch((current) => {
+      const chart =
+        accounts && !entry
+          ? accounts
+          : accounts && entry
+            ? addAccounts(current["Chart of accounts"], accounts)
+            : current["Chart of accounts"];
+      return {
+        ...(companyRows
+          ? {
+              Companies: companyRows,
+              // Only a TT payment reads them.
+              ...(tt ? { Beneficiaries: beneficiariesOf(companyRows) } : {}),
+            }
+          : {}),
+        ...(Banks ? { Banks } : {}),
+        ...(Calendars
+          ? {
+              Calendars,
+              Calendar: { ...current.Calendar, ...periodMap(Calendars) },
+            }
+          : {}),
+        ...(accounts && !entry ? { "Chart of accounts": chart } : {}),
+        // The chart gives a saved line its account name, so it needs them too.
+        ...(accounts && entry
+          ? { "Entry accounts": accounts, "Chart of accounts": chart }
+          : {}),
+        ...(glCodes
+          ? {
+              TransGlCodes: glCodes,
+              "Chart of accounts": mergeAccounts(
+                chart,
+                glCodes.filter((row) => row.code).map(transGlChartRow),
+              ),
+            }
+          : {}),
+        ...lookupChanges(current, lists),
+      };
+    });
   }
 
-  return { lookups, openLookup, companies, trade, searchAccounts };
+  return {
+    lookups,
+    openLookup,
+    companies,
+    trade,
+    searchAccounts,
+    searchTransGlCodes,
+  };
 }
+
+const mergeTransGl = (known = [], loaded = []) => {
+  const next = [...known];
+  for (const row of loaded) {
+    const index = next.findIndex(
+      (item) => (row.id && item.id === row.id) || item.name === row.name,
+    );
+    if (index >= 0) next[index] = { ...next[index], ...row };
+    else next.push(row);
+  }
+  return next;
+};
