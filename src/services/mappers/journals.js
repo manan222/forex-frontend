@@ -1,13 +1,19 @@
 import { asApiDateTime, asDate, asList, field, statusName } from "./shared.js";
 
 // The `transType` of the types the API has its own word for.
-export const transTypes = { Expense: "Expenses", "Loan receipt": "Receipts" };
+export const transTypes = {
+  Expense: "Expenses",
+  "Loan receipt": "Receipts",
+  Transfer: "Transfer",
+  "Bank transfer": "Transfer",
+};
 
 // The type the screens use for a `transType` of the API.
 export function journalTypeName(transType) {
   const text = String(transType || "").trim();
   if (/^expense/i.test(text)) return "Expense";
   if (/^(loan )?receipt/i.test(text)) return "Loan receipt";
+  if (/^transfer$/i.test(text)) return "Transfer";
   return text;
 }
 
@@ -127,7 +133,11 @@ export function journalPayload(record, data = {}, userId) {
   return {
     id: record.apiId || 0,
     transType:
-      transTypes[record.type] || record.type || record.transType || "Voucher",
+      transTypes[record.type] ||
+      transTypes[record.transType] ||
+      (/^(bank )?transfer$/i.test(String(record.type || record.transType || ""))
+        ? "Transfer"
+        : record.type || record.transType || "Voucher"),
     transDate: asApiDateTime(record.date),
     narration: record.note || record.narration || "",
     // The document number of an expense or loan receipt. Other journals have none.

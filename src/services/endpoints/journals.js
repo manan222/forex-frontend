@@ -135,7 +135,10 @@ export function postedJournal(record, lines) {
   return {
     apiId: record.journalId,
     id: record.id,
-    type: record.type || "Voucher",
+    type:
+      record.type === "Transfer" || record.type === "Bank transfer"
+        ? "Transfer"
+        : record.type || "Voucher",
     date: record.date,
     note: record.note || record.id,
     transNum: record.transNum,

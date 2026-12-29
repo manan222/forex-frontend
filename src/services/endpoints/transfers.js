@@ -220,6 +220,7 @@ export async function saveTransfer(record, data, userId) {
   return {
     ...record,
     ...remote,
+    type: "Transfer",
     id: remote.id || record.id || transferRef(apiId),
     apiId: apiId || remote.apiId,
     actor: record.actor,
