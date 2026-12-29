@@ -172,7 +172,7 @@ export function useTransactions({
     dialog = {
       title: isBreakdown(row.type)
         ? row.type
-        : row.type + (row.id ? " · " + row.id : ""),
+        : row.type + (row.id ? " · " + (row.transNum || row.id) : ""),
       wide: isWide(row.type),
     },
   ) => load(() => readDetails(row), dialog);

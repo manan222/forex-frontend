@@ -3,6 +3,7 @@ import { day, fmt } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
 import { voucherLines } from "../../../commonFunctions/transfer.js";
 import { viewLineAmounts, viewSideUsd } from "../viewAmounts.js";
+import { transferNumber } from "../voucher.js";
 
 const lineText = (line) =>
   [line.account || "—", line.currency].filter(Boolean).join(" · ");
@@ -14,13 +15,7 @@ const amountText = (line, side, baseCurrency) => {
     baseCurrency,
   );
   return (
-    original +
-    " " +
-    fmt(inCurrency) +
-    " · " +
-    baseCurrency +
-    " " +
-    fmt(inUsd)
+    original + " " + fmt(inCurrency) + " · " + baseCurrency + " " + fmt(inUsd)
   );
 };
 
@@ -35,7 +30,7 @@ export function TransferDetails({ record, baseCurrency = "USD" }) {
   const credit = creditCents / 100;
   const difference = Math.abs(debitCents - creditCents) / 100;
   const facts = [
-    ["Transaction #", record.id],
+    ["Transaction #", transferNumber(record)],
     ["Transaction date", record.date && day(record.date)],
     ["Narration", record.note],
     ["Currency", baseCurrency],

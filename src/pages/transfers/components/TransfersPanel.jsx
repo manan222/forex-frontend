@@ -8,7 +8,7 @@ import { TransactionList } from "../../transactions/components/TransactionList.j
 const statuses = ["", "Posted", "Draft", "Cancelled"];
 const columns = [
   "Transaction",
-  "Doc. #",
+  "Transaction#",
   "Date",
   "Amount",
   "Status",

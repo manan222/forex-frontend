@@ -106,10 +106,20 @@ function transferRecord(payload) {
   return body && typeof body === "object" && !Array.isArray(body) ? body : {};
 }
 
+// The transaction number, on the transfer itself or on the part that wraps it.
+function transNumOf(payload) {
+  const body = unwrap(payload);
+  return [payload, body, field(body, "transfer", "header", "record")]
+    .map((part) => field(part, "transNum", "docNum"))
+    .find((value) => value != null && value !== "");
+}
+
 // One transfer with its lines. GetById is read first, then GetLines when needed.
 export async function getTransfer(row, data) {
   const named = await namedData(data);
-  const raw = transferRecord(await apiGet("Transfers/GetById/" + row.apiId));
+  const answer = await apiGet("Transfers/GetById/" + row.apiId);
+  const raw = transferRecord(answer);
+  const transNum = transNumOf(answer);
   const listed = asList(raw.lines) || asList(raw.Lines) || [];
   const lines = listed.length
     ? listed
@@ -118,7 +128,7 @@ export async function getTransfer(row, data) {
     throw Error("The server returned this transfer without its lines.");
   return mergeTransfer(
     row,
-    mapTransfer({ ...raw, id: row.apiId, lines }, named),
+    mapTransfer({ ...raw, transNum, id: row.apiId, lines }, named),
   );
 }
 

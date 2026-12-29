@@ -26,6 +26,7 @@ import {
   openingUnits,
   patchLine,
   pickerChoices,
+  transferNumber,
   withUsdAmount,
 } from "../voucher.js";
 import { useAttempt } from "../../../components/useAttempt.js";
@@ -92,9 +93,10 @@ export function Transfer({
   }, []);
 
   const accounts = useMemo(() => {
-    const listed = !bank && data.TransGlCodes?.length
-      ? [...data.TransGlCodes, ...extraAccounts]
-      : transferAccounts(data, bank);
+    const listed =
+      !bank && data.TransGlCodes?.length
+        ? [...data.TransGlCodes, ...extraAccounts]
+        : transferAccounts(data, bank);
     const saved = voucherLines(v).debits.concat(voucherLines(v).credits);
     const seen = new Set();
     const lov = currencyCodes(data, baseCurrency);
@@ -281,7 +283,7 @@ export function Transfer({
         ) : (
           <>
             <TransferHeader
-              number={proposedId}
+              number={record.apiId ? transferNumber(record) : proposedId}
               date={v.date}
               baseCurrency={baseCurrency}
               onDate={(date) => change({ date })}
@@ -377,9 +379,7 @@ export function Transfer({
             </>
           ) : (
             <>
-              <small>
-                {saveError || message || "Ready to post"}
-              </small>
+              <small>{saveError || message || "Ready to post"}</small>
               <button
                 className="outline"
                 type="button"

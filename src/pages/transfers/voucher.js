@@ -88,8 +88,7 @@ export const withCurrency = (currency, amount = "") => ({
 // Amount typed: keep the rate and refresh USD, or keep USD and refresh the rate.
 export function withEnteredAmount(line, amount) {
   const next = { ...line, amount };
-  if (line.currency === "USD")
-    return { ...next, rate: "1", usdAmount: amount };
+  if (line.currency === "USD") return { ...next, rate: "1", usdAmount: amount };
   if (line.rate) {
     const usdAmount = usdFromRate(next);
     return usdAmount ? { ...next, usdAmount } : next;
@@ -182,3 +181,8 @@ export function focusNext(el) {
   next?.focus();
   if (next?.type === "text") next.select();
 }
+
+// The number a transfer shows: `transNum` from the server. Only a transfer kept
+// in this browser shows the number made here.
+export const transferNumber = (record) =>
+  record.apiId ? record.transNum || "—" : record.id;
