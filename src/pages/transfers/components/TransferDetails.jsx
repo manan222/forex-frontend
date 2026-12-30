@@ -1,10 +1,14 @@
 import React from "react";
-import { day, fmt } from "../../../staticData/data.js";
+import { day, fmt as format } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
-import { voucherLines } from "../../../commonFunctions/transfer.js";
+import {
+  AMOUNT_DECIMALS,
+  voucherLines,
+} from "../../../commonFunctions/transfer.js";
 import { viewLineAmounts, viewSideUsd } from "../viewAmounts.js";
 import { transferNumber } from "../voucher.js";
 
+const fmt = (value) => format(value, AMOUNT_DECIMALS);
 const lineText = (line) =>
   [line.account || "—", line.currency].filter(Boolean).join(" · ");
 
@@ -24,11 +28,11 @@ const amountText = (line, side, baseCurrency) => {
 // use that base currency.
 export function TransferDetails({ record, baseCurrency = "USD" }) {
   const { debits, credits } = voucherLines(record);
-  const debitCents = viewSideUsd(debits, "debit");
-  const creditCents = viewSideUsd(credits, "credit");
-  const debit = debitCents / 100;
-  const credit = creditCents / 100;
-  const difference = Math.abs(debitCents - creditCents) / 100;
+  const debitTotal = viewSideUsd(debits, "debit");
+  const creditTotal = viewSideUsd(credits, "credit");
+  const debit = debitTotal / 1000;
+  const credit = creditTotal / 1000;
+  const difference = Math.abs(debitTotal - creditTotal) / 1000;
   const facts = [
     ["Transaction #", transferNumber(record)],
     ["Transaction date", record.date && day(record.date)],

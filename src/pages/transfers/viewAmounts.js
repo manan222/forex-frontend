@@ -16,9 +16,7 @@ export function viewLineAmounts(line = {}, side, baseCurrency = "USD") {
     side === "debit" ? num(line.foreignDebit) : num(line.foreignCredit);
   const original = String(line.currency || baseCurrency).toUpperCase();
   const inCurrency =
-    baseUnits > 0 && rate > 0
-      ? baseUnits * rate
-      : foreign || num(line.amount);
+    baseUnits > 0 && rate > 0 ? baseUnits * rate : foreign || num(line.amount);
   const inUsd =
     foreign > 0 && rate > 0
       ? foreign / rate
@@ -27,10 +25,14 @@ export function viewLineAmounts(line = {}, side, baseCurrency = "USD") {
   return { original, inCurrency, inUsd, rate };
 }
 
-export const usdCents = (amount) => Math.round(num(amount) * 100);
+const thousandths = (amount) => Math.round(num(amount) * 1000);
 
+// USD total of one side, in thousandths.
 export function viewSideUsd(list, side) {
   return (list || [])
     .filter(Boolean)
-    .reduce((sum, line) => sum + usdCents(viewLineAmounts(line, side).inUsd), 0);
+    .reduce(
+      (sum, line) => sum + thousandths(viewLineAmounts(line, side).inUsd),
+      0,
+    );
 }

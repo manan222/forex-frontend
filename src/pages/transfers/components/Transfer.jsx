@@ -10,8 +10,9 @@ import { dateKey } from "../../../staticData/data.js";
 import { unitBalances } from "../../../commonFunctions/ledger.js";
 import {
   buildBankTransfer,
+  balanceProblem,
   buildTransfer,
-  totalUsd,
+  exactUsdTotal,
   transferAccounts,
   voucherLines,
 } from "../../../commonFunctions/transfer.js";
@@ -190,6 +191,7 @@ export function Transfer({
       if (!can("Transfers", "Post")) message = "Posting permission required.";
       else if ((data.Calendar[v.date.slice(0, 7)] || "Open") !== "Open")
         message = "This accounting period is not open.";
+      else message = balanceProblem(draft);
     } catch (err) {
       message = err.message;
     }
@@ -243,6 +245,8 @@ export function Transfer({
         actor,
       }),
     );
+  // Cancel what was saved, never figures half typed in the form.
+  const cancel = () => save({ ...record, status: "Cancelled" });
   function submit(e) {
     e.preventDefault();
     if (posted || message) return;
@@ -356,12 +360,14 @@ export function Transfer({
         {preview && !posted && <BankPostings transfer={preview} />}
         <UsdTotals
           debit={
-            posted ? viewSideUsd(lines.debits, "debit") : totalUsd(lines.debits)
+            posted
+              ? viewSideUsd(lines.debits, "debit")
+              : exactUsdTotal(lines.debits)
           }
           credit={
             posted
               ? viewSideUsd(lines.credits, "credit")
-              : totalUsd(lines.credits)
+              : exactUsdTotal(lines.credits)
           }
           currency={baseCurrency}
         />
@@ -370,12 +376,7 @@ export function Transfer({
             <>
               <small>Posted by {record.actor}</small>
               {can("Transfers", "Cancel") && (
-                <CancelButton
-                  busy={busy}
-                  onCancel={() =>
-                    save({ ...record, ...v, status: "Cancelled" })
-                  }
-                />
+                <CancelButton busy={busy} onCancel={() => cancel()} />
               )}
             </>
           ) : (
@@ -390,12 +391,7 @@ export function Transfer({
                 Cancel
               </button>
               {(record.id || record.apiId) && can("Transfers", "Cancel") && (
-                <CancelButton
-                  busy={busy}
-                  onCancel={() =>
-                    save({ ...record, ...v, status: "Cancelled" })
-                  }
-                />
+                <CancelButton busy={busy} onCancel={() => cancel()} />
               )}
               <button
                 type="button"

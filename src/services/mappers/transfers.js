@@ -1,4 +1,9 @@
-import { conversion, voucherLines } from "../../commonFunctions/transfer.js";
+import {
+  AMOUNT_DECIMALS,
+  amountText,
+  conversion,
+  voucherLines,
+} from "../../commonFunctions/transfer.js";
 import { journalStatus } from "./journals.js";
 import { asApiDateTime, asDate, asList, field, filled } from "./shared.js";
 
@@ -116,7 +121,9 @@ export function transferAccountName(accountId, data = {}) {
 
 const money = (value) => {
   const amount = Number(value);
-  return Number.isFinite(amount) && amount > 0 ? String(amount) : "";
+  return Number.isFinite(amount) && amount > 0
+    ? amount.toFixed(AMOUNT_DECIMALS)
+    : "";
 };
 
 // One Transfers line as a debit or credit line of the form.
@@ -149,7 +156,7 @@ export function mapTransferLine(raw = {}, data = {}) {
   const converted = conversion(line);
   return {
     ...line,
-    usdAmount: converted ? (converted.usd / 100).toFixed(2) : "",
+    usdAmount: converted ? amountText(converted.exactUsd) : "",
     ...(converted || {}),
   };
 }
