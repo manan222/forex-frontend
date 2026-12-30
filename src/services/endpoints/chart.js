@@ -25,10 +25,9 @@ export async function listChartChoices() {
     .filter((account) => account.Code);
 }
 
-// The accounts an expense or loan receipt can use, as the server chooses them: the
-// first 25 whose code or description matches `search`, or every one with `all`.
-export async function listEntryAccounts({ search = "", all = false } = {}) {
-  const path = "GenericList/GetExpenseReceiptAccounts";
+// Active accounts of one GenericList endpoint: the first 25 whose code or description
+// matches `search`, or every one with `all`.
+async function accountsOf(path, { search = "", all = false } = {}) {
   const query = { pageNumber: 1, pageSize: 25, ...(search ? { search } : {}) };
   const rows = all
     ? await apiGetAll(path, 100)
@@ -41,6 +40,14 @@ export async function listEntryAccounts({ search = "", all = false } = {}) {
     }))
     .filter((account) => account.Code && account.Status !== "Inactive");
 }
+
+// The accounts an expense or loan receipt can use, as the server chooses them.
+export const listEntryAccounts = (options) =>
+  accountsOf("GenericList/GetExpenseReceiptAccounts", options);
+
+// The accounts of the Others tab of Opening balances.
+export const listOtherAccounts = (options) =>
+  accountsOf("GenericList/GetOtherAccounts", options);
 
 export async function getChartAccount(id) {
   return mapChartAccount(await getRecord("ChartOfAccounts/GetById/" + id));

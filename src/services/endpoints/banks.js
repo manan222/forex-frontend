@@ -34,10 +34,15 @@ function bankChoiceOf(raw) {
 }
 
 // Bank details from GenericList. BankMaster is read only when that list fails.
-async function bankDetails(id) {
+export async function bankDetails(id) {
   try {
-    const raw = await getRecord("GenericList/GetBankMasterById", { bankId: id });
-    return { ...mapBankChoice({ ...raw, id: raw?.id || raw?.bankId || id }), id };
+    const raw = await getRecord("GenericList/GetBankMasterById", {
+      bankId: id,
+    });
+    return {
+      ...mapBankChoice({ ...raw, id: raw?.id || raw?.bankId || id }),
+      id,
+    };
   } catch (err) {
     if (err.status === 401) throw err;
     return getBank(id);

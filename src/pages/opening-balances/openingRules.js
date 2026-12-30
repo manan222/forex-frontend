@@ -1,12 +1,10 @@
 import { postingAccounts } from "../../commonFunctions/chart.js";
-
-// A record belongs to a company or, without one, to a chart account.
-export const isCompanyBalance = (record) => record.Company !== undefined;
+import { OPENING_TYPES } from "../../services/mappers.js";
 
 // Dropdown choices of a demo session, and the accounts offered when the server
 // lists no bank. Companies have one choice per currency.
-export const listedChoices = (company, data) =>
-  company
+export const listedChoices = (type, data) =>
+  type === OPENING_TYPES.company
     ? data.Companies.flatMap(({ Name, Currencies = [] }) =>
         Currencies.map(({ currency }) => ({ name: Name, currency })),
       )
