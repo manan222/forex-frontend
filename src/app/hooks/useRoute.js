@@ -10,8 +10,9 @@ import { VIEW } from "../views.js";
 
 function currentRoute() {
   openOldLink();
-  if (isUnknown()) return { view: VIEW.notFound };
-  return { view: dashboardRoute()?.view ?? VIEW.dashboard };
+  const path = location.pathname;
+  if (isUnknown()) return { view: VIEW.notFound, path };
+  return { view: dashboardRoute()?.view ?? VIEW.dashboard, path };
 }
 
 // The open screen, kept in step with the address bar. `onLeave` closes dialogs.
@@ -29,9 +30,15 @@ export function useRoute(onLeave) {
   }, []);
   function go(view, { replace = false } = {}) {
     goTo(routeOf(view).path, replace);
-    setRoute({ view });
+    setRoute({ view, path: location.pathname });
     onLeave();
     window.scrollTo(0, 0);
   }
-  return { route, view: route.view, go };
+  // Another address of the open screen, such as a report. Back skips it.
+  function swap(path) {
+    goTo(path, true);
+    setRoute(currentRoute());
+    window.scrollTo(0, 0);
+  }
+  return { route, view: route.view, path: route.path, go, swap };
 }

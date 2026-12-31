@@ -13,11 +13,12 @@ import { RoleReports } from "./RoleReports.jsx";
 
 // The tab a validation message is about, or null for the header fields.
 function tabOf(problem) {
-  if (/report/i.test(problem) && !/Forms tab/.test(problem)) return "reports";
+  if (/report/i.test(problem)) return "reports";
   return /form/i.test(problem) ? "forms" : null;
 }
 
-export function RoleForm({ row, data, save, close, readOnly }) {
+// `reports` are the reports the server lists, or null to offer the registered ones.
+export function RoleForm({ row, data, reports, save, close, readOnly }) {
   const editing = !!row.Name;
   const [v, set] = useState(() => initialRole(row)),
     [tab, setTab] = useState("forms"),
@@ -29,7 +30,12 @@ export function RoleForm({ row, data, save, close, readOnly }) {
     set((role) => ({ ...role, [key]: value }));
   }
   function chooseApplication(application) {
-    const { role, dropped } = changeApplication(data, v, application);
+    const { role, dropped } = changeApplication(
+      data,
+      v,
+      application,
+      !!reports,
+    );
     warn("");
     set(role);
     tell(
@@ -110,7 +116,7 @@ export function RoleForm({ row, data, save, close, readOnly }) {
           <TabPanel id="reports" value={tab}>
             <RoleReports
               role={v}
-              free={unusedNames(data, v, "Report")}
+              free={unusedNames(data, v, "Report", reports)}
               readOnly={readOnly}
               onChange={(rows) => change("Reports", rows)}
             />

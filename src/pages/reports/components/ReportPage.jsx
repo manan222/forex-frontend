@@ -49,6 +49,14 @@ export function ReportPage({
   const { header, rows, footer, summary, difference } = report;
   const { rows: pageRows, pager, reset } = usePages(rows);
   const period = periodText(name, filters);
+  const start = noFilters();
+  const filtered = Object.keys(start).some(
+    (key) => filters[key] !== start[key],
+  );
+  function change(next) {
+    setFilters(next);
+    reset();
+  }
   const invalid = !!filters.from && !!filters.to && filters.from > filters.to;
 
   const exportCsv = () =>
@@ -126,16 +134,14 @@ export function ReportPage({
           data={data}
           source={source}
           filters={filters}
-          onChange={(next) => {
-            setFilters(next);
-            reset();
-          }}
+          onChange={change}
+          onClear={filtered ? () => change(noFilters()) : null}
         />
         {invalid ? (
           <p role="alert">Choose an end date on or after the start date.</p>
         ) : (
           <>
-            {summary && <p>{summary}</p>}
+            {summary && <p className="report-note">{summary}</p>}
             <ReportTable
               title={title}
               source={bookName}

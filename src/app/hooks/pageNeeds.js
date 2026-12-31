@@ -1,3 +1,8 @@
+import {
+  REPORT,
+  bookFromPath,
+  reportFromPath,
+} from "../../pages/reports/reportTypes.js";
 import { VIEW as V } from "../views.js";
 
 // Which server lists each screen needs before it can show its records. What only
@@ -14,7 +19,6 @@ const screens = {
   desks: [V.dashboard, V.transactions, V.forexDesk, V.reports],
   payments: [V.dashboard, V.transactions, V.payments, V.approvals, V.reports],
   transfers: [V.dashboard, V.transactions, V.transfers],
-  journals: [V.reports],
   userReports: [V.reports],
   // The ledger behind company balances and reports counts these too.
   openings: [V.openingBalances, V.companies, V.reports],
@@ -22,18 +26,30 @@ const screens = {
   roles: [V.roles],
   forms: [V.registeredForms],
   lookups: [V.listsOfValues],
-  // The Calendar page lists calendars. Vouchers in Reports also need the periods.
   calendars: [V.calendar],
-  reportCalendars: [V.reports],
-  periods: [V.reports],
   chart: [V.chartOfAccounts, V.openingBalances],
   reportChart: [V.reports],
 };
 
-export function needsOf(view) {
+// Which lists an address of the Reports page needs. The example books are part
+// of the app, and only the Journal report shows the journals of the server.
+const EXAMPLE = "example",
+  JOURNAL = "journal",
+  LEDGER = "ledger";
+export function partOf(view, path) {
+  if (view !== V.reports) return "";
+  if (bookFromPath(path)) return EXAMPLE;
+  return reportFromPath(path) === REPORT.journal ? JOURNAL : LEDGER;
+}
+
+export function needsOf(view, part) {
   const needs = Object.fromEntries(
-    Object.entries(screens).map(([key, views]) => [key, views.includes(view)]),
+    Object.entries(screens).map(([key, views]) => [
+      key,
+      views.includes(view) && (part !== EXAMPLE || key === "userReports"),
+    ]),
   );
+  needs.journals = part === JOURNAL;
   // Currencies, files and beneficiaries cost one request per company each, so
   // ask only for the parts this screen shows.
   needs.companyParts = {
@@ -44,9 +60,7 @@ export function needsOf(view) {
   // Lists for dropdowns on the page itself, or in forms that open without a
   // request of their own. Other forms read their lists when they open.
   needs.dropdowns = [
-    ...([V.companies, V.beneficiaries, V.reports].includes(view)
-      ? ["Currency"]
-      : []),
+    ...([V.companies, V.beneficiaries].includes(view) ? ["Currency"] : []),
     ...(view === V.beneficiaries ? ["Country"] : []),
   ];
   // Expenses and loan receipts are journals of one type.

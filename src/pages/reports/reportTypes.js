@@ -18,44 +18,56 @@ export const REPORT = {
   tt: "TT ledger · USD",
 };
 
+// Headings of the overview, in order.
+const LEDGERS = "Ledgers and journals";
+const BALANCES = "Balances and ageing";
+export const reportGroups = [LEDGERS, BALANCES];
+
 export const reportCards = [
   {
     name: REPORT.ledger,
+    group: LEDGERS,
     Icon: BookOpen,
     about:
       "Trace account movements and running balances by reference, date and currency.",
   },
   {
     name: REPORT.trial,
+    group: BALANCES,
     Icon: Scale,
     about:
       "Compare debit and credit balances by account group, with foreign amounts and effective rates.",
   },
   {
     name: REPORT.receivables,
+    group: BALANCES,
     Icon: ArrowDownLeft,
     about:
       "Filter unpaid debits by age and download individual or bulk client statements.",
   },
   {
     name: REPORT.payables,
+    group: BALANCES,
     Icon: ArrowUpRight,
     about:
       "Review client advances, pending TT settlements and outstanding loans.",
   },
   {
     name: REPORT.journal,
+    group: LEDGERS,
     Icon: NotebookTabs,
     about:
       "Inspect both sides of each transaction, including opening entries and vouchers.",
   },
   {
     name: REPORT.banks,
+    group: LEDGERS,
     Icon: Landmark,
     about: "Reconcile bank, cash and dealer accounts across currencies.",
   },
   {
     name: REPORT.tt,
+    group: LEDGERS,
     Icon: Landmark,
     about:
       "Review client debits, clearing, bank costs and exchange differences across both authorisations.",
@@ -79,6 +91,8 @@ const paths = {
   [REPORT.banks]: "/bank-dealer-ledgers",
   [REPORT.tt]: "/tt",
 };
+// False for a report the server lists but this app does not have.
+export const hasReport = (name) => !!paths[name];
 export const reportPath = (book, report) =>
   books[book].path + (paths[report] || "");
 

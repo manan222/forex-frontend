@@ -26,6 +26,7 @@ export const messages = {
   cors: "The browser blocked the server's response (CORS error). Ask the backend team to allow this site's address in the API CORS settings.",
   sessionExpired: "Your session has expired. Please sign in again.",
   badLogin: "Email, username or password is incorrect.",
+  badPassword: "The current password is incorrect.",
   badRequest:
     "The request could not be completed. Check the details and try again.",
   forbidden:
@@ -69,8 +70,9 @@ export function isExpiredBody(body) {
   return text.includes("expired") && /token|session|jwt|login/.test(text);
 }
 
-// The server answered with an error status.
-export function responseError(status, body, { signingIn = false } = {}) {
+// The server answered with an error status. `refusal` is the message for a 401
+// that means a wrong password, not an expired session.
+export function responseError(status, body, { refusal = "" } = {}) {
   // ASP.NET fills `title` with bare text such as "Not Found". Ignore it where
   // our own sentence says more.
   const specific = () =>
@@ -79,9 +81,7 @@ export function responseError(status, body, { signingIn = false } = {}) {
     );
   let text;
   if (status === 401)
-    text = signingIn
-      ? specific() || messages.badLogin
-      : messages.sessionExpired;
+    text = refusal ? specific() || refusal : messages.sessionExpired;
   else if (status === 403) text = specific() || messages.forbidden;
   else if (status === 404) text = specific() || messages.notFound;
   else if (status === 408) text = messages.timeout;

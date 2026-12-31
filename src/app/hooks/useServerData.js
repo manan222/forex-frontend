@@ -4,7 +4,6 @@ import {
   addCompanies,
   listAllBanks,
   listBankChoices,
-  listCalendarPeriods,
   listCalendars,
   listChartChoices,
   listCompanies,
@@ -26,12 +25,11 @@ import {
   mergeJournals,
   mergeTTPayments,
 } from "../../services/mappers.js";
-import { periodMap } from "../../commonFunctions/calendar.js";
 import { markLookupRows } from "../../commonFunctions/lists.js";
 import { notifyError } from "../../components/notify.js";
 import { messages } from "../../services/apiErrors.js";
 import { beneficiariesOf } from "../records.js";
-import { needsOf } from "./pageNeeds.js";
+import { needsOf, partOf } from "./pageNeeds.js";
 import { VIEW } from "../views.js";
 import {
   loadChart,
@@ -59,7 +57,14 @@ const isDesk = (row) => row.type === "Forex buy" || row.type === "Forex sell";
 
 // In a server session, load the lists the open screen needs each time it opens,
 // and again when the connection returns after some could not be read.
-export function useServerData({ enabled, session, view, username, workspace }) {
+export function useServerData({
+  enabled,
+  session,
+  view,
+  path,
+  username,
+  workspace,
+}) {
   const [lists, setLists] = useState(empty),
     [loaded, setLoaded] = useState(""), // Screen whose lists have arrived.
     [attempt, setAttempt] = useState(0),
@@ -69,7 +74,8 @@ export function useServerData({ enabled, session, view, username, workspace }) {
   const unread = useRef(false); // The lost connection stopped a request.
   // Compared while rendering, so a page is "loading" from its first render and
   // does not request the same records itself.
-  const screen = view + "|" + username;
+  const part = partOf(view, path);
+  const screen = [view, part, username].join("|");
   const pageEnabled = enabled;
   const loading = pageEnabled && loaded !== screen;
   const setList = (key, rows) => setLists((all) => ({ ...all, [key]: rows }));
@@ -86,7 +92,7 @@ export function useServerData({ enabled, session, view, username, workspace }) {
     // Leaving the page makes this run stale: its late answers are ignored.
     let live = true;
     const { patch, latest } = workspace;
-    const needs = needsOf(view);
+    const needs = needsOf(view, part);
     unread.current = false;
     const onError = (err) => {
       if (!live) return;
@@ -147,8 +153,7 @@ export function useServerData({ enabled, session, view, username, workspace }) {
       load(
         needs.reportBanks,
         "Banks",
-        () =>
-          listBankChoices(latest.current.Banks, { posting: true, onError }),
+        () => listBankChoices(latest.current.Banks, { posting: true, onError }),
         (Banks) => ({ Banks }),
       ),
       load(needs.users, "Users", listUsers, (Users) => ({ Users })),
@@ -166,36 +171,18 @@ export function useServerData({ enabled, session, view, username, workspace }) {
         () => readLookups(needs.dropdowns, onError),
         (loaded) => (current) => lookupChanges(current, loaded),
       ),
-      load(
-        needs.calendars,
-        "Calendars",
-        () => listCalendars({ lines: needs.periods, onError }),
-        (rows) => ({
-          Calendars: rows,
-          ...(needs.periods ? { Calendar: periodMap(rows) } : {}),
-        }),
-      ),
-      load(
-        needs.reportCalendars,
-        "Calendars",
-        () => listCalendarPeriods(onError),
-        (rows) => ({
-          Calendars: rows,
-          Calendar: periodMap(rows),
-        }),
-      ),
+      load(needs.calendars, "Calendars", listCalendars, (Calendars) => ({
+        Calendars,
+      })),
       load(
         needs.chart,
         null,
         () => loadChart(needs.chartRoots, onError),
         (rows) => ({ "Chart of accounts": rows }),
       ),
-      load(
-        needs.reportChart,
-        null,
-        listChartChoices,
-        (rows) => ({ "Chart of accounts": rows }),
-      ),
+      load(needs.reportChart, null, listChartChoices, (rows) => ({
+        "Chart of accounts": rows,
+      })),
       load(
         needs.userReports,
         "userReports",
@@ -220,7 +207,13 @@ export function useServerData({ enabled, session, view, username, workspace }) {
       load(
         needs.openings,
         "Opening balances",
-        () => listOpeningBalances(latest.current, onError),
+        () =>
+          listOpeningBalances(
+            latest.current,
+            onError,
+            // GetCompanies was just read for the names on this screen.
+            needs.companyChoices ? latest.current.Companies : null,
+          ),
         (rows) => ({ "Opening balances": rows }),
       ),
       load(
@@ -296,7 +289,7 @@ export function useServerData({ enabled, session, view, username, workspace }) {
       live = false;
       setLoaded("");
     };
-  }, [pageEnabled, view, username, attempt]);
+  }, [pageEnabled, view, part, username, attempt]);
 
   // Wait for `loading`: the failed run must end before the next one starts.
   useEffect(() => {

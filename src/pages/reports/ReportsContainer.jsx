@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { useApp } from "../../app/AppContext.js";
 import { reportLabel } from "../../commonFunctions/access.js";
 import { ageingBook } from "../../commonFunctions/ageing.js";
@@ -10,6 +10,7 @@ import {
 } from "../../commonFunctions/ledger.js";
 import { saveJournal } from "../../services/deltaApi.js";
 import { journalLinesFrom } from "../../services/mappers.js";
+import { CardSkeleton } from "../../components/Loaders.jsx";
 import { useHidden } from "../../components/useListed.js";
 import { ReportPage } from "./components/ReportPage.jsx";
 import { ReportsHome } from "./components/ReportsHome.jsx";
@@ -25,22 +26,13 @@ import {
 } from "./reportTypes.js";
 import { nextVoucherId } from "./voucher.js";
 
-const fromAddress = () => ({
-  book: bookFromPath(location.pathname),
-  report: reportFromPath(location.pathname),
-});
-
 export function ReportsContainer() {
   const app = useApp();
   const { api, data, user, can, load, catalogs, modal, show, close, lists } =
     app;
   // `book` is the position in `books`, `report` a REPORT name or null.
-  const [{ book, report }, setPage] = useState(fromAddress);
-  useEffect(() => {
-    const onBack = () => setPage(fromAddress());
-    window.addEventListener("popstate", onBack);
-    return () => window.removeEventListener("popstate", onBack);
-  }, []);
+  const book = bookFromPath(app.path);
+  const report = reportFromPath(app.path);
   function open(nextBook, nextReport) {
     const path = reportPath(nextBook, nextReport);
     // View opens the report in a new tab and leaves the overview where it is.
@@ -48,9 +40,7 @@ export function ReportsContainer() {
       window.open(path, "_blank", "noopener,noreferrer");
       return;
     }
-    history.replaceState(null, "", path);
-    setPage({ book: nextBook, report: nextReport });
-    window.scrollTo(0, 0);
+    app.swap(path);
   }
 
   const bookData = [data, scenario, ageingBook][book];
@@ -60,24 +50,18 @@ export function ReportsContainer() {
       names={[...unvaluedOpenings(bookData), ...unvaluedRows(bookData)]}
     />
   );
-  const assigned = api
-    ? app.userReportsOk
-      ? lists.userReports
-      : []
-    : null;
-  const labelOf = (name) =>
-    reportLabel(data, user, name, undefined, assigned);
+  const assigned = api ? (app.userReportsOk ? lists.userReports : []) : null;
+  const labelOf = (name) => reportLabel(data, user, name, undefined, assigned);
   // The examples are part of the app. An empty report must not be downloaded.
   const hidden = useHidden() && book === 0;
   const reportLines = hidden ? [] : lines;
   const canPrint = can("Reports", "Print") && !hidden;
   const back = () => open(book, null);
 
-  // The form lists client accounts with their currencies.
   async function newVoucher() {
     const ready = await load(
       async () => {
-        await catalogs.companyChoices();
+        await catalogs.voucher();
         return true;
       },
       { title: "Double-entry voucher" },
@@ -113,10 +97,11 @@ export function ReportsContainer() {
   }
 
   // A new tab waits for GetUserReports before it decides the report is missing.
-  if (report && api && !app.userReportsOk && app.loading)
+  const waiting = api && !app.userReportsOk && app.loading;
+  if (report && waiting)
     return (
       <div className="reports">
-        {missingRates}
+        <CardSkeleton />
       </div>
     );
   // A link to a report the user is not assigned shows the overview.
@@ -167,6 +152,8 @@ export function ReportsContainer() {
         canPrint={canPrint}
         labelOf={labelOf}
         reports={assigned}
+        busy={waiting}
+        loading={book === 0 && app.loading}
         onBook={(next) => open(next, null)}
         onOpen={(name) => open(book, name)}
         onVoucher={canPost ? newVoucher : null}

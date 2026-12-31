@@ -66,7 +66,7 @@ function ReportRow({ row, number, free, readOnly, onChange, onRemove }) {
 }
 
 function summary(role, free) {
-  if (!role.Application)
+  if (!role.Application && !free.length && !role.Reports.length)
     return "Select an application to list its registered reports";
   if (!free.length && !role.Reports.length)
     return "No reports are registered under " + role.Application;

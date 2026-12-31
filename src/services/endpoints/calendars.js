@@ -61,10 +61,8 @@ async function withCalendarLines(calendar, onError) {
   }
 }
 
-export async function listCalendars({ lines = false, onError } = {}) {
-  const rows = (await apiGetAll("Calendar/GetAll")).map(mapCalendar);
-  if (!lines) return rows;
-  return Promise.all(rows.map((row) => withCalendarLines(row, onError)));
+export async function listCalendars() {
+  return (await apiGetAll("Calendar/GetAll")).map(mapCalendar);
 }
 
 // The calendars with their periods, for the date check of a transaction form.

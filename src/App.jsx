@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { formApplication, modules } from "./staticData/data.js";
-import { assignedReportCount, permits, prompt } from "./commonFunctions/access.js";
+import {
+  assignedReportCount,
+  permits,
+  prompt,
+} from "./commonFunctions/access.js";
 import {
   authRoute,
   goTo,
@@ -41,7 +45,7 @@ export function App() {
   const { opening, load, stopOpening } = useOpening();
   const close = () => show(null);
 
-  const { route, view, go } = useRoute(() => {
+  const { route, view, path, go, swap } = useRoute(() => {
     close();
     stopOpening();
     setMobileMenu(false);
@@ -59,8 +63,7 @@ export function App() {
 
   const missing = view === VIEW.notFound;
   const name = modules[view];
-  const permitted = (form, right = "View") =>
-    permits(data, user, form, right);
+  const permitted = (form, right = "View") => permits(data, user, form, right);
   const sessionOn = ready && api && !!user;
   const reportsPage = view === VIEW.reports;
 
@@ -73,6 +76,7 @@ export function App() {
     enabled: sessionOn && (permitted(name) || (reportsPage && canOpenReports)),
     session: sessionOn,
     view,
+    path,
     username: session.username,
     workspace,
   });
@@ -174,7 +178,9 @@ export function App() {
     show,
     close,
     view,
+    path,
     go,
+    swap,
     can,
     user,
     userId,

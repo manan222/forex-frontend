@@ -9,10 +9,12 @@ import {
   listCompanyChoices,
   listDeskBanks,
   listEntryAccounts,
+  listJournals,
   listTransGlCodes,
 } from "../../services/deltaApi.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { periodMap } from "../../commonFunctions/calendar.js";
+import { mergeJournals } from "../../services/mappers.js";
 import { notifyError } from "../../components/notify.js";
 import { addAccounts, beneficiariesOf, mergeAccounts } from "../records.js";
 import { transGlChartRow } from "../../services/mappers/transfers.js";
@@ -64,16 +66,27 @@ export function useCatalogs({ api, workspace, setList }) {
     patch({ Companies: rows });
   }
 
-  // Companies of the Reports voucher, from GenericList/GetCompanies.
-  async function companyChoices() {
+  // What the Reports voucher needs besides the accounts on the page: currencies,
+  // open periods, and the journals its number is counted from.
+  async function voucher() {
     if (!api) return;
-    const rows = await orElse(
-      listCompanyChoices(latest.current.Companies, { all: true, onError }),
-      null,
-    );
-    if (!rows) return;
-    setList("Companies", rows);
-    patch({ Companies: rows });
+    const [lists, Calendars, journals] = await Promise.all([
+      readLookups(["Currency"], onError, true),
+      orElse(
+        listCalendarPeriods(onError),
+        null,
+        " Closed accounting periods could not be checked.",
+      ),
+      orElse(listJournals(latest.current), null),
+    ]);
+    if (Calendars) setList("Calendars", Calendars);
+    patch((current) => ({
+      ...(Calendars ? { Calendars, Calendar: periodMap(Calendars) } : {}),
+      ...(journals
+        ? { journals: mergeJournals(current.journals, journals) }
+        : {}),
+      ...lookupChanges(current, lists),
+    }));
   }
 
   // Transaction forms take their banks from GenericList. Every form but the first
@@ -150,33 +163,33 @@ export function useCatalogs({ api, workspace, setList }) {
     const transfer = type === "Transfer" || type === "Bank transfer";
     const [companyRows, Banks, lists, Calendars, accounts, glCodes] =
       await Promise.all([
-      tt || type === "Transfer"
-        ? orElse(companiesFor(tt, companyId), null)
-        : null,
-      banks ? orElse(banksFor(tt, desk, funding), null) : null,
-      readLookups(
-        [
-          ...(currencies ? ["Currency"] : []),
-          ...(tt ? ["Country", "CountryCurrency"] : []),
-        ],
-        onError,
-        true,
-      ),
-      orElse(
-        listCalendarPeriods(onError),
-        null,
-        " Closed accounting periods could not be checked.",
-      ),
-      desk
-        ? null
-        : orElse(
-            entry
-              ? listEntryAccounts({ all: allAccounts })
-              : listChartChoices(),
-            null,
-          ),
-      transfer ? orElse(listTransGlCodes(), null) : null,
-    ]);
+        tt || type === "Transfer"
+          ? orElse(companiesFor(tt, companyId), null)
+          : null,
+        banks ? orElse(banksFor(tt, desk, funding), null) : null,
+        readLookups(
+          [
+            ...(currencies ? ["Currency"] : []),
+            ...(tt ? ["Country", "CountryCurrency"] : []),
+          ],
+          onError,
+          true,
+        ),
+        orElse(
+          listCalendarPeriods(onError),
+          null,
+          " Closed accounting periods could not be checked.",
+        ),
+        desk
+          ? null
+          : orElse(
+              entry
+                ? listEntryAccounts({ all: allAccounts })
+                : listChartChoices(),
+              null,
+            ),
+        transfer ? orElse(listTransGlCodes(), null) : null,
+      ]);
     if (companyRows) setList("Companies", companyRows);
     if (Banks) setList("Banks", Banks);
     if (Calendars) setList("Calendars", Calendars);
@@ -225,7 +238,7 @@ export function useCatalogs({ api, workspace, setList }) {
     lookups,
     openLookup,
     companies,
-    companyChoices,
+    voucher,
     trade,
     searchAccounts,
     searchTransGlCodes,

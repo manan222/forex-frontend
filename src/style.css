@@ -1395,88 +1395,163 @@ dialog:has(.dealer) article header {
     font-size: 12px;
   }
 }
-.reports {
-  max-width: 1240px;
-  margin: auto;
-}
 .reports .heading small {
   margin-top: 7px;
   font-size: 13px;
 }
 .report-mode,
 .reports h2,
-.voucher,
-.integrity > div,
+.integrity-grid > div,
 .report-filters {
   display: flex;
   gap: 10px;
   align-items: center;
 }
-.report-mode,
-.voucher {
+.report-mode {
   justify-content: space-between;
   flex-wrap: wrap;
+  margin-bottom: 20px;
 }
-.report-mode {
-  margin-bottom: 18px;
+.report-mode .seg {
+  background: white;
+  border: 1px solid var(--border);
 }
 .report-mode .seg button {
   font-size: 13px;
   padding: 7px 13px;
 }
+.report-mode .seg .on {
+  background: var(--solar);
+  box-shadow: none;
+}
+.report-group {
+  margin-bottom: 24px;
+}
+.report-group h2 {
+  margin-bottom: 12px;
+  font-size: 15px;
+}
 .report-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 14px;
 }
-.report-grid section,
-.voucher,
-.example,
-.integrity {
-  padding: 21px 23px;
-}
+/* The button of a card covers it, so a click anywhere opens the report. */
 .report-grid section {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: start;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px;
+}
+.report-grid section > div {
+  flex: 1;
+  min-width: 0;
+}
+.report-grid h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 610;
+  letter-spacing: -0.03em;
+}
+.report-grid button {
+  padding: 4px;
+  color: var(--muted);
+}
+.report-grid button:hover {
+  background: none;
+}
+.report-grid button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+.report-grid button:focus-visible {
+  outline: none;
+}
+.report-grid button:focus-visible::after {
+  outline: 2px solid #819006;
+  outline-offset: -3px;
+}
+.report-grid section:not(.unavailable):hover {
+  border-color: #c9ccc4;
+}
+.report-grid .unavailable {
+  background: var(--soft);
+}
+.report-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--soft);
 }
 .reports h2 svg {
   height: 20px;
   width: 20px;
-}
-.report-grid .outline {
-  margin-top: auto;
 }
 .reports p {
   margin: 9px 0 17px;
   color: #62665e;
   max-width: 80ch;
 }
-.report-grid p {
-  max-width: 55ch;
+.reports .report-grid p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.report-empty {
+  display: grid;
+  justify-items: center;
+  margin-bottom: 24px;
+  padding: 48px 24px;
+  text-align: center;
+}
+.report-empty h2 {
+  margin-top: 14px;
+}
+.reports .report-empty p {
+  margin: 8px 0 0;
+  max-width: 52ch;
+}
+.reports .boot-cards {
+  margin-bottom: 24px;
+}
+.example {
+  padding: 21px 23px;
 }
 .reports .integrity header {
-  padding: 0 0 15px;
   flex-wrap: wrap;
 }
-.integrity,
-.voucher,
+.integrity .issues {
+  color: var(--red);
+  background: #fdf0ef;
+}
 .rules {
   margin-top: 16px;
 }
-.integrity > div {
+.integrity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  /* The gap shows the background as a line between the checks. */
+  gap: 1px;
   border-top: 1px solid var(--border);
-  padding: 11px 0;
+  background: var(--border);
+}
+.integrity-grid > div {
+  padding: 14px 24px;
+  background: white;
   font-size: 13px;
   flex-wrap: wrap;
 }
-.integrity > div:last-child {
-  padding-bottom: 0;
-}
-.integrity b {
+.integrity-grid b {
   margin-left: auto;
 }
-.integrity > div small {
+.integrity-grid > div small {
   width: 100%;
   margin-left: 28px;
   overflow-wrap: anywhere;
@@ -1504,9 +1579,10 @@ dialog:has(.dealer) article header {
   color: #50534d;
 }
 .report-filters {
-  padding: 18px;
+  padding: 16px 18px;
   align-items: end;
   flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
 }
 .report-filters label {
   flex: 1 1 140px;
@@ -1514,7 +1590,7 @@ dialog:has(.dealer) article header {
   font-size: 12px;
 }
 .report-sheet p {
-  margin: 0 18px 16px;
+  margin: 14px 18px;
 }
 .report-sheet .scroll {
   max-height: 65vh;
@@ -1527,8 +1603,15 @@ dialog:has(.dealer) article header {
 .report-sheet th {
   padding: 12px 14px;
 }
-.report-sheet td.num {
+.report-sheet :is(td, th).num {
   text-align: right;
+}
+/* Totals stay in view while the rows scroll. */
+.report-sheet tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: var(--soft);
+  border-top: 1px solid var(--border);
 }
 .report-sheet .subtotal,
 .report-sheet tfoot {
@@ -1540,14 +1623,14 @@ dialog:has(.dealer) article header {
 }
 @media (max-width: 720px) {
   .report-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
+    gap: 10px;
   }
   .report-grid section,
-  .voucher,
-  .example,
-  .integrity {
-    padding: 17px;
+  .example {
+    padding: 16px;
+  }
+  .integrity-grid > div {
+    padding: 13px 16px;
   }
   .report-mode .seg {
     width: 100%;
@@ -3996,7 +4079,7 @@ dialog .level > .scroll {
   button:hover .lucide-arrow-left {
     transform: translateX(-3px);
   }
-  .report-grid section:hover {
+  .report-grid section:not(.unavailable):hover {
     transform: translateY(-2px);
     box-shadow: 0 10px 28px #15181012;
   }

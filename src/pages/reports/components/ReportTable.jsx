@@ -46,7 +46,9 @@ export function ReportTable({
           </tr>
           <tr>
             {header.map((heading) => (
-              <th key={heading}>{heading}</th>
+              <th key={heading} className={numeric.test(heading) ? "num" : ""}>
+                {heading}
+              </th>
             ))}
           </tr>
         </thead>

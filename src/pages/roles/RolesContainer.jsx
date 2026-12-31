@@ -1,9 +1,14 @@
-import React from "react";
+import React, { useState } from "react";
 import { useApp, usePageData } from "../../app/AppContext.js";
 import { detailsOr, orElse, requireDetails } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { roleNames } from "../../commonFunctions/access.js";
-import { getRole, listForms, saveRole } from "../../services/deltaApi.js";
+import {
+  getRole,
+  listForms,
+  listUserReports,
+  saveRole,
+} from "../../services/deltaApi.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { RoleForm } from "./components/RoleForm.jsx";
@@ -16,6 +21,8 @@ export function RolesContainer() {
   const data = usePageData("Roles");
   const form = useRecordForm("Roles");
   const opened = modal?.row;
+  // Reports of GenericList/GetUserReports, or null to offer the registered ones.
+  const [reports, setReports] = useState(null);
   const roles = api
     ? data.Roles
     : data.Roles.map((role) =>
@@ -26,12 +33,24 @@ export function RolesContainer() {
         ),
       );
 
-  // The form offers the registered forms and reports.
+  // The form offers the registered forms and the reports of the server's list.
+  // Without a report in that list the first one could never be given to a role.
   async function loadForms() {
     if (!api) return;
-    const forms = await orElse(listForms(), null);
+    const [forms, listed] = await Promise.all([
+      orElse(listForms(), null),
+      orElse(listUserReports(), []),
+    ]);
     if (forms) app.patch({ "Registered forms": forms });
+    setReports(listed.length ? listed : null);
   }
+  const withFormId = (row) => ({
+    ...row,
+    formId:
+      row.formId ||
+      reports?.find(({ Report }) => Report === row.Report)?.formId ||
+      0,
+  });
   const create = () =>
     form.open("Add role", async () => {
       await loadForms();
@@ -58,7 +77,9 @@ export function RolesContainer() {
           {
             ...record,
             Forms: withRemoved(role.Forms, opened.Forms, "Form"),
-            Reports: withRemoved(role.Reports, opened.Reports, "Report"),
+            Reports: withRemoved(role.Reports, opened.Reports, "Report").map(
+              withFormId,
+            ),
           },
           data,
           app.userId,
@@ -87,6 +108,7 @@ export function RolesContainer() {
         <RoleForm
           row={opened}
           data={data}
+          reports={reports}
           // A user who may create but not edit still fills in a new role.
           readOnly={
             !!opened.locked ||

@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { fieldsOf } from "../../components/Field.jsx";
 import { RecordForm } from "../../components/RecordForm.jsx";
+import { notifySuccess } from "../../components/notify.js";
 import { changedPassword, passwordRule } from "../../services/auth.js";
+import { changePassword } from "../../services/deltaApi.js";
 import { useApp } from "../AppContext.js";
 
 // Returns a message, or "" when the new password can be used.
@@ -14,17 +16,17 @@ function passwordProblem({ current, next, confirm }) {
 
 // Opened from the profile, for the signed-in user's own password.
 export function ChangePassword() {
-  const { api, user, update, close } = useApp();
+  const { api, user, userId, update, close } = useApp();
   const [v, set] = useState({ current: "", next: "", confirm: "" });
   const field = fieldsOf(v, (key, value) =>
     set((old) => ({ ...old, [key]: value })),
   );
   async function save() {
-    // The API has no endpoint for this yet. Send the request here once it has.
-    if (api)
-      throw Error(
-        "Your password was not changed: the server does not support this yet. Ask an administrator to set a new one.",
-      );
+    if (api) {
+      await changePassword({ userId, ...v });
+      close();
+      return notifySuccess("Password changed");
+    }
     const changed = changedPassword(user, v.current, v.next);
     update(
       (data) => ({

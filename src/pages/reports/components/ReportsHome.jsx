@@ -1,5 +1,5 @@
 import React from "react";
-import { Download, Plus, ReceiptText } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { csv } from "../../../documents/csv.js";
 import { journalHeader, journalRow } from "../buildReport.js";
 import { BookSwitch } from "./BookSwitch.jsx";
@@ -9,6 +9,8 @@ import { PostingRules } from "./PostingRules.jsx";
 import { ReportCards } from "./ReportCards.jsx";
 
 // Overview of the reports. `onVoucher` is null when vouchers cannot be posted.
+// `busy` is true while the reports of the user are still being read, `loading`
+// while the ledger is. Its totals and checks would be wrong until then.
 export function ReportsHome({
   book,
   data,
@@ -16,6 +18,8 @@ export function ReportsHome({
   canPrint,
   labelOf,
   reports,
+  busy,
+  loading,
   onBook,
   onOpen,
   onVoucher,
@@ -34,29 +38,34 @@ export function ReportsHome({
             Journal, account balances and outstanding payments in USD
           </small>
         </div>
-        {canPrint && (
-          <button className="outline" onClick={exportJournal}>
-            <Download />
-            Export full journal CSV
-          </button>
-        )}
+        <div className="flex">
+          {canPrint && (
+            <button
+              className="outline"
+              disabled={busy || loading}
+              onClick={exportJournal}
+            >
+              <Download />
+              Export journal
+            </button>
+          )}
+          {onVoucher && (
+            <button className="primary" disabled={loading} onClick={onVoucher}>
+              <Plus />
+              New voucher
+            </button>
+          )}
+        </div>
       </header>
       <BookSwitch book={book} lines={lines} onChange={onBook} />
       <ExampleIntro book={book} onOpen={onOpen} />
-      <ReportCards reports={reports} labelOf={labelOf} onOpen={onOpen} />
-      <LedgerIntegrity lines={lines} data={data} />
-      {onVoucher && (
-        <section className="voucher">
-          <h2>
-            <ReceiptText />
-            Double-entry voucher
-          </h2>
-          <button className="primary" onClick={onVoucher}>
-            <Plus />
-            New voucher
-          </button>
-        </section>
-      )}
+      <ReportCards
+        reports={reports}
+        labelOf={labelOf}
+        busy={busy}
+        onOpen={onOpen}
+      />
+      {!busy && !loading && <LedgerIntegrity lines={lines} data={data} />}
       <PostingRules />
     </>
   );

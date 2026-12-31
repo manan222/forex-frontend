@@ -13,12 +13,24 @@ import { bankDetails } from "./banks.js";
 import { listOtherAccounts } from "./chart.js";
 import { readList } from "./shared.js";
 
+// The rows of GetCompanies, from companies that were read from it before.
+const openingCompanies = (companies) =>
+  companies.flatMap(({ Name, Currencies }) =>
+    (Currencies || [])
+      .filter((row) => row.currencyId)
+      .map((row) => ({ customerId: Number(row.currencyId), name: Name })),
+  );
+
 // Every table of the page in one list, one request for each. The company list
-// gives the names; without it the ones in the answer are used. A table that fails
-// goes to `onError`, so the others still show.
-export async function listOpeningBalances(data, onError) {
-  const companies = await readList("GenericList/GetCompanies", () => {});
-  const choices = companies.map(mapOpeningCompany);
+// gives the names; without it the ones in the answer are used. Pass `companies`
+// when the screen has already read them. A table that fails goes to `onError`,
+// so the others still show.
+export async function listOpeningBalances(data, onError, companies = null) {
+  const choices = companies
+    ? openingCompanies(companies)
+    : (await readList("GenericList/GetCompanies", () => {})).map(
+        mapOpeningCompany,
+      );
   const tables = await Promise.allSettled(
     Object.values(OPENING_TYPES).map(async (glType) =>
       (await apiGetAll("GlOpenBalance/GetAll", 25, { glType }))

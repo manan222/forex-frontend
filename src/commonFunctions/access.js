@@ -130,11 +130,6 @@ export function roleProblem(role, data, original) {
     (f) => f.Status !== "Inactive" && f.Rights?.includes("View"),
   );
   if (!active.length) return "Give at least one active form View access.";
-  if (
-    reports.some((r) => r.Status !== "Inactive") &&
-    !active.some((f) => f.Form === "Reports")
-  )
-    return "Add the Reports form with View on the Forms tab to open these reports.";
   return "";
 }
 

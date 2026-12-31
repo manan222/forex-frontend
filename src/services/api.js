@@ -79,6 +79,15 @@ function isAuthCall(url = "") {
   return /Login\/Sign(In|Out)/i.test(String(url));
 }
 
+// The message for a 401 that refuses a password, or "" when it means expiry.
+// Change password needs a token too: a rejected token answers with no body, a
+// wrong current password with a reason.
+function refusalOf(url = "", body) {
+  if (isAuthCall(url)) return messages.badLogin;
+  const refused = /GenericList\/ChangePassword/i.test(String(url)) && body;
+  return refused && !isExpiredBody(body) ? messages.badPassword : "";
+}
+
 function hasServerSession() {
   try {
     return !!(
@@ -140,6 +149,7 @@ api.interceptors.response.use(
     setOnline(true); // An error status is an answer too.
     const { status, data } = error.response;
     const authCall = isAuthCall(error.config?.url);
+    const refusal = refusalOf(error.config?.url, data);
     // A redirect to a login page and an "expired" body both mean 401.
     const code =
       status === 302 ||
@@ -147,8 +157,8 @@ api.interceptors.response.use(
       (!authCall && status < 500 && isExpiredBody(data))
         ? 401
         : status;
-    if (code === 401 && !authCall) expireSession(error.config);
-    throw responseError(code, data, { signingIn: authCall });
+    if (code === 401 && !refusal) expireSession(error.config);
+    throw responseError(code, data, { refusal });
   },
 );
 

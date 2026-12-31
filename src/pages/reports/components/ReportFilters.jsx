@@ -1,6 +1,8 @@
 import React from "react";
+import { X } from "lucide-react";
 import { countriesOf } from "../buildReport.js";
 import { unique } from "../reportFormat.js";
+import { CUSTOM, periodDates, periodOf, periods } from "../reportPeriods.js";
 import { REPORT } from "../reportTypes.js";
 import { SelectFilter } from "./SelectFilter.jsx";
 
@@ -9,7 +11,15 @@ export const hasPeriod = (report) =>
   ![REPORT.trial, REPORT.payables].includes(report);
 const isLedger = (report) => [REPORT.ledger, REPORT.banks].includes(report);
 
-export function ReportFilters({ report, data, source, filters, onChange }) {
+// `onClear` is null while no filter is set.
+export function ReportFilters({
+  report,
+  data,
+  source,
+  filters,
+  onChange,
+  onClear,
+}) {
   const bind = (key) => ({
     value: filters[key],
     onChange: (value) => onChange({ ...filters, [key]: value }),
@@ -27,6 +37,18 @@ export function ReportFilters({ report, data, source, filters, onChange }) {
   const period = hasPeriod(report);
   return (
     <div className="report-filters">
+      {period && (
+        <SelectFilter
+          label="Period"
+          all={false}
+          options={periods}
+          value={periodOf(filters)}
+          // Custom dates are typed in From and To.
+          onChange={(name) =>
+            name !== CUSTOM && onChange({ ...filters, ...periodDates(name) })
+          }
+        />
+      )}
       {period && date("from", "From")}
       {date("to", period ? "To" : "As of")}
       {isLedger(report) && (
@@ -68,6 +90,12 @@ export function ReportFilters({ report, data, source, filters, onChange }) {
             onChange={(e) => bind("query").onChange(e.target.value)}
           />
         </label>
+      )}
+      {onClear && (
+        <button type="button" className="outline" onClick={onClear}>
+          <X />
+          Clear filters
+        </button>
       )}
     </div>
   );
