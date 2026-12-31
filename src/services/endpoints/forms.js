@@ -5,16 +5,24 @@ import {
   updateFormPayload,
 } from "../mappers/forms.js";
 
-export async function listForms() {
-  return (await apiGetAll("RegisterForm/GetAll")).map(mapForm);
-}
-
 // The registered rows of one type, "Form" or "Report", in as few pages as
 // possible. The type is checked here too, for a server that ignores `formType`.
 export async function listFormsOf(formType) {
   return (await apiGetAll("RegisterForm/GetAll", 100, { formType }))
     .map(mapForm)
     .filter((row) => row.Type === formType);
+}
+
+// Forms and reports in one list, one request for each. When one of them fails, the
+// reason goes to `onError` and the other still shows.
+export async function listForms(onError) {
+  const lists = await Promise.allSettled(["Form", "Report"].map(listFormsOf));
+  const failed = lists.filter(({ status }) => status === "rejected");
+  const expired = failed.find(({ reason }) => reason.status === 401);
+  if (expired || failed.length === lists.length)
+    throw (expired || failed[0]).reason;
+  failed.forEach(({ reason }) => onError(reason));
+  return lists.flatMap(({ value }) => value || []);
 }
 
 export async function createForm(form, userId) {

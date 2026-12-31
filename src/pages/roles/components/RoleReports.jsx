@@ -33,7 +33,7 @@ function ReportRow({
   onChange,
   onRemove,
 }) {
-  const name = nameOf(row.Report) || "Report " + number;
+  const name = nameOf(row.Report, row.formId) || "Report " + number;
   return (
     <tr className={isActive(row) ? "" : "off"}>
       <td>
@@ -53,7 +53,7 @@ function ReportRow({
       <td>
         <input
           aria-label={name + " display name"}
-          placeholder={nameOf(row.Report) || "Same as report"}
+          placeholder={nameOf(row.Report, row.formId) || "Same as report"}
           maxLength={60}
           value={row.Display || ""}
           onChange={(e) => onChange({ Display: e.target.value })}

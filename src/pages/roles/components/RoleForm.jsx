@@ -7,7 +7,13 @@ import { Modal } from "../../../components/Modal.jsx";
 import { toastOnNote } from "../../../components/notify.js";
 import { TabPanel, Tabs, revealInvalid } from "../../../components/Tabs.jsx";
 import { useAttempt } from "../../../components/useAttempt.js";
-import { changeApplication, initialRole, unusedNames } from "../roleRules.js";
+import {
+  changeApplication,
+  initialRole,
+  isChosen,
+  repeatedReport,
+  unusedNames,
+} from "../roleRules.js";
 import { RoleForms } from "./RoleForms.jsx";
 import { RoleReports } from "./RoleReports.jsx";
 
@@ -57,7 +63,9 @@ export function RoleForm({ row, data, reports, save, close, readOnly }) {
       Forms: withoutMarks(v.Forms),
       Reports: withoutMarks(v.Reports),
     };
-    const problem = roleProblem(role, data, editing ? row : null);
+    const problem =
+      roleProblem(role, data, editing ? row : null) ||
+      repeatedReport(role.Reports, reports);
     if (problem) {
       setTab(tabOf(problem) || tab);
       return warn(problem);
@@ -116,8 +124,10 @@ export function RoleForm({ row, data, reports, save, close, readOnly }) {
           <TabPanel id="reports" value={tab}>
             <RoleReports
               role={v}
-              nameOf={(name) =>
-                reports?.find((row) => row.Report === name)?.Display || name
+              nameOf={(Report, formId) =>
+                reports?.find((choice) =>
+                  isChosen(choice, { Report, formId }, "Report"),
+                )?.Display || Report
               }
               free={unusedNames(data, v, "Report", reports)}
               readOnly={readOnly}

@@ -59,8 +59,9 @@ export const apiFormName = (name) => formApiNames[name] || name;
 
 export function mapForm(raw = {}) {
   const apiName = raw.name || "";
-  const Name = uiFormName(apiName);
   const Type = raw.formType === "Report" ? "Report" : "Form";
+  // Only screens have a name of their own in this app.
+  const Name = Type === "Form" ? uiFormName(apiName) : apiName;
   return {
     id: raw.id,
     Type,
@@ -83,7 +84,9 @@ export function mapForm(raw = {}) {
 export function formPayload(form, userId) {
   return {
     id: form.id || 0,
-    name: form.apiName || apiFormName(form.Name),
+    name:
+      form.apiName ||
+      (form.Type === "Report" ? form.Name : apiFormName(form.Name)),
     prompt: form.Prompt || form.Name,
     formType: form.Type || "Form",
     transType: form["Trans type"] || "",

@@ -6,11 +6,11 @@ import { Pager, usePages } from "../../../components/Pager.jsx";
 import { SortButton } from "../../../components/SortButton.jsx";
 import { EmptyRow, status } from "../../../components/Status.jsx";
 import { useListed } from "../../../components/useListed.js";
-import { columns, promptOf, registerRows } from "../registerFilters.js";
+import { fieldsFor, promptOf, registerRows } from "../registerFilters.js";
 import { RegisterFilters } from "./RegisterFilters.jsx";
 
-function exportRegister(rows) {
-  csv("Form-and-report-register", [
+function exportRegister(type, columns, rows) {
+  csv(type + "-register", [
     columns.map(([, label]) => label),
     ...rows.map((row) =>
       columns.map(([key]) =>
@@ -20,7 +20,15 @@ function exportRegister(rows) {
   ]);
 }
 
-function RegisterRow({ row, onEdit }) {
+function cellOf(row, key) {
+  if (key === "Prompt") return promptOf(row);
+  if (key === "Linked") return row.Linked || "No";
+  if (key === "Status")
+    return status(row.Status === "Inactive" ? "Inactive" : "Active");
+  return row[key] || "—";
+}
+
+function RegisterRow({ row, columns, onEdit }) {
   const inactive = row.Status === "Inactive";
   return (
     <tr className={inactive ? "off" : ""}>
@@ -36,19 +44,18 @@ function RegisterRow({ row, onEdit }) {
           </button>
         )}
       </td>
-      <td>{promptOf(row)}</td>
-      <td className="muted">{row.Name}</td>
-      <td>{row["Trans type"] || "—"}</td>
-      <td>{row.Type}</td>
-      <td>{row.Application}</td>
-      <td>{row.Linked || "No"}</td>
-      <td>{status(inactive ? "Inactive" : "Active")}</td>
+      {columns.map(([key]) => (
+        <td key={key}>{cellOf(row, key)}</td>
+      ))}
     </tr>
   );
 }
 
-// Form and report register: every column has a filter, as on the legacy screen.
-export function RegisterTable({ list: all, exportable, busy, onEdit }) {
+// Register of the forms or of the reports, by `type`. Every column has a filter, as
+// on the legacy screen.
+export function RegisterTable({ type, list: all, exportable, busy, onEdit }) {
+  const columns = fieldsFor(type);
+  const noun = type.toLowerCase() + "s";
   const [filters, setFilters] = useState({}),
     [descending, setDescending] = useState(false);
   const list = useListed(all);
@@ -63,9 +70,7 @@ export function RegisterTable({ list: all, exportable, busy, onEdit }) {
     <section className="register">
       <header>
         <small>
-          {busy
-            ? "Loading…"
-            : rows.length + " of " + list.length + " forms and reports"}
+          {busy ? "Loading…" : rows.length + " of " + list.length + " " + noun}
         </small>
         <div className="flex">
           {filtering && (
@@ -74,7 +79,10 @@ export function RegisterTable({ list: all, exportable, busy, onEdit }) {
             </button>
           )}
           {exportable && (
-            <button className="outline" onClick={() => exportRegister(rows)}>
+            <button
+              className="outline"
+              onClick={() => exportRegister(type, columns, rows)}
+            >
               <Download />
               Export CSV
             </button>
@@ -90,7 +98,7 @@ export function RegisterTable({ list: all, exportable, busy, onEdit }) {
                 <th key={key}>
                   {key === "Prompt" ? (
                     <SortButton
-                      label="Prompt"
+                      label={label}
                       descending={descending}
                       onChange={setDescending}
                     />
@@ -101,6 +109,7 @@ export function RegisterTable({ list: all, exportable, busy, onEdit }) {
               ))}
             </tr>
             <RegisterFilters
+              columns={columns}
               filters={filters}
               onChange={(key, value) => filter({ ...filters, [key]: value })}
             />
@@ -113,6 +122,7 @@ export function RegisterTable({ list: all, exportable, busy, onEdit }) {
                 <RegisterRow
                   key={row.id || row.Type + row.Name}
                   row={row}
+                  columns={columns}
                   onEdit={onEdit}
                 />
               ))
@@ -121,7 +131,7 @@ export function RegisterTable({ list: all, exportable, busy, onEdit }) {
           </tbody>
         </table>
       </div>
-      <Pager {...pager} label="registered forms" />
+      <Pager {...pager} label={"registered " + noun} />
     </section>
   );
 }

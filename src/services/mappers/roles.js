@@ -43,7 +43,7 @@ export function mapRoleFunction(raw = {}) {
     Form,
     Rights: raw.Rights?.length ? raw.Rights : flagged,
     Status: active(field(raw, "status", "Status")),
-    formId: field(raw, "formId") || 0,
+    formId: Number(field(raw, "formId")) || 0,
     operatingUnit: field(raw, "operatingUnit") || "",
     description: field(raw, "description") || Form,
     functionName: field(raw, "functionName") || apiFormName(Form),
@@ -95,7 +95,7 @@ export function mapRoleReport(raw = {}) {
       ) || "",
     Application: field(raw, "application", "applicationName") || "",
     Status: active(field(raw, "status", "Status")),
-    formId: field(raw, "formId") || 0,
+    formId: Number(field(raw, "formId")) || 0,
     operatingUnit: field(raw, "operatingUnit") || "",
   };
 }
@@ -107,7 +107,7 @@ export const reportChoices = (rows) =>
     .map((row) => ({
       Report: reportNameOf({ reportName: row.apiName }),
       Display: row.Display,
-      formId: row.id || 0,
+      formId: Number(row.id) || 0,
     }));
 
 export function roleFunctionsFrom(raw = {}) {

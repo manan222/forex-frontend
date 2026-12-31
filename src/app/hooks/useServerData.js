@@ -158,9 +158,12 @@ export function useServerData({
       ),
       load(needs.users, "Users", listUsers, (Users) => ({ Users })),
       load(needs.roles, "Roles", listRoles, (Roles) => ({ Roles })),
-      load(needs.forms, "Registered forms", listForms, (rows) => ({
-        "Registered forms": rows,
-      })),
+      load(
+        needs.forms,
+        "Registered forms",
+        () => listForms(onError),
+        (rows) => ({ "Registered forms": rows }),
+      ),
       load(needs.lookups, null, loadLookups, (rows) => ({
         Lookups: rows,
         "Lists of values": markLookupRows(flattenLookups(rows)),

@@ -33,6 +33,47 @@ export const withTotals = (role, totalUsers) => ({
   totalUsers,
 });
 
+const plain = (name) =>
+  String(name || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+
+// Whether a row of the role holds this choice. The server can return the name of
+// a saved row spelled differently, or its display name, so the id of the
+// registered report counts first.
+export function isChosen(choice, row, key) {
+  if (choice.formId && choice.formId === row.formId) return true;
+  const name = plain(row[key]);
+  return !!name && [choice[key], choice.Display].map(plain).includes(name);
+}
+
+// A message when the role holds one report twice, or "". `listed` are the reports
+// of the server. A saved row can only be switched off, so a role that already has
+// a report twice is accepted once one of the two is inactive.
+export function repeatedReport(rows, listed) {
+  const choiceOf = (row) =>
+    listed?.find((choice) => isChosen(choice, row, "Report"));
+  const same = (a, b) =>
+    (a.formId && a.formId === b.formId) ||
+    plain(a.Report) === plain(b.Report) ||
+    (!!choiceOf(a) && choiceOf(a) === choiceOf(b));
+  const settled = (a, b) =>
+    a.id && b.id && a.id !== b.id && !(isActive(a) && isActive(b));
+  const repeated = rows.find((row, i) =>
+    rows.slice(0, i).some((other) => same(other, row) && !settled(other, row)),
+  );
+  if (!repeated) return "";
+  const name = choiceOf(repeated)?.Display || repeated.Report;
+  return (
+    'The report "' +
+    name +
+    '" is assigned to this role more than once. ' +
+    (repeated.id
+      ? "Clear the status of one of its rows."
+      : "Remove one of its rows.")
+  );
+}
+
 // Names that no row of the role uses yet. `key` is Form or Report. They are the
 // `listed` rows of the server, for any application, or else the names
 // registered under the application of the role.
@@ -40,9 +81,11 @@ export function unusedNames(data, role, key, listed) {
   const registered = role.Application
     ? available(data, key, role.Application)
     : [];
-  const names = listed ? listed.map((row) => row[key]) : registered;
-  const used = role[key + "s"].map((row) => row[key]);
-  return [...new Set(names)].filter((name) => !used.includes(name));
+  const choices = listed || registered.map((name) => ({ [key]: name }));
+  const free = choices.filter(
+    (choice) => !role[key + "s"].some((row) => isChosen(choice, row, key)),
+  );
+  return [...new Set(free.map((choice) => choice[key]))];
 }
 
 // Any right implies View, and removing View removes every right.

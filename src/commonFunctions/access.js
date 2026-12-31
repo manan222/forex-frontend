@@ -119,8 +119,6 @@ export function roleProblem(role, data, original) {
     return "Each form can appear only once.";
   if (reports.some((r) => !r.Report))
     return "Select a report on every reports row.";
-  if (new Set(reports.map((r) => r.Report)).size < reports.length)
-    return "Each report can appear only once.";
   const own = available(data, "Form", role.Application);
   const kept = new Set((original?.Forms || []).map((row) => row.Form));
   const outside = forms.find((f) => !own.includes(f.Form) && !kept.has(f.Form));

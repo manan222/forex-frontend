@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { Fragment, useState } from "react";
 import {
   applications,
   formApplication,
@@ -9,6 +9,7 @@ import { sameText } from "../../../commonFunctions/text.js";
 import { lov } from "../../../commonFunctions/lists.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { RecordForm } from "../../../components/RecordForm.jsx";
+import { fieldsFor } from "../registerFilters.js";
 
 // Without these forms nobody could give access back.
 const accessForms = ["Registered forms", "Roles", "Users"];
@@ -17,7 +18,7 @@ function problemOf(record, row, list) {
   const taken = othersOf(list, row).some((other) =>
     sameText(other.Name, record.Name),
   );
-  if (taken) return "Name must be unique";
+  if (taken) return record.Type + " name must be unique.";
   if (
     record.Type === "Form" &&
     record.Status === "Inactive" &&
@@ -40,34 +41,36 @@ const withName = (record, Name) => ({
       : record.Prompt,
 });
 
+// A new record gets its type from the open tab, so `row` always has one.
 export function RegisteredForm({ row, data, save, close }) {
   const editing = !!row.Name;
   const [v, set] = useState(() =>
-    editing ? row : { Type: "Form", Status: "Active", Linked: "No" },
+    editing ? row : { ...row, Status: "Active", Linked: "No" },
   );
   function change(key, value) {
     if (key === "Name") set(withName(v, value));
-    else if (key === "Type") set({ ...v, Type: value, Name: "" });
     else set({ ...v, [key]: value });
   }
   const field = fieldsOf(v, change);
+  const options = {
+    Name: { disabled: editing }, // Roles refer to it by this name.
+    "Trans type": { options: kinds, optional: true },
+    Application: { options: applications },
+    Linked: lov(data, "Yes no", row.Linked),
+    Status: lov(data, "Status", row.Status),
+  };
+  const noun = row.Type.toLowerCase();
   return (
     <RecordForm
-      title={editing ? "Edit " + row.Name : "Register form or report"}
+      submitLabel={editing ? "Save changes" : "Register " + noun}
+      title={editing ? "Edit " + noun + " · " + row.Name : "Register " + noun}
       check={() => problemOf(v, row, data["Registered forms"] || [])}
       save={() => save(v)}
       close={close}
     >
-      {field("Type", "Form type", {
-        ...lov(data, "Form type", row.Type),
-        disabled: editing,
-      })}
-      {field("Name", "Form name", { disabled: editing })}
-      {field("Prompt", "Prompt")}
-      {field("Trans type", "Trans type", { options: kinds, optional: true })}
-      {field("Application", "Application", { options: applications })}
-      {field("Linked", "Linked", lov(data, "Yes no", row.Linked))}
-      {field("Status", "Status", lov(data, "Status", row.Status))}
+      {fieldsFor(row.Type).map(([key, label]) => (
+        <Fragment key={key}>{field(key, label, options[key])}</Fragment>
+      ))}
     </RecordForm>
   );
 }

@@ -43,44 +43,27 @@ function YesNoFilter({ label, value, onChange }) {
   );
 }
 
-// Filter row under the table heading, in the same order as the columns.
-export function RegisterFilters({ filters, onChange }) {
-  const bind = (key) => ({
-    value: filters[key] || "",
-    onChange: (value) => onChange(key, value),
-  });
+function filterOf(key, label, props) {
+  if (key === "Application")
+    return <SelectFilter label={label} options={applications} {...props} />;
+  if (key === "Linked") return <YesNoFilter label={label} {...props} />;
+  if (key === "Status") return <YesNoFilter label="Active" {...props} />;
+  return <TextFilter label={label.toLowerCase()} {...props} />;
+}
+
+// Filter row under the table heading, one filter per column.
+export function RegisterFilters({ columns, filters, onChange }) {
   return (
     <tr className="filters-row">
       <th />
-      <th>
-        <TextFilter label="prompt" {...bind("Prompt")} />
-      </th>
-      <th>
-        <TextFilter label="form name" {...bind("Name")} />
-      </th>
-      <th>
-        <TextFilter label="trans type" {...bind("Trans type")} />
-      </th>
-      <th>
-        <SelectFilter
-          label="form type"
-          options={["Form", "Report"]}
-          {...bind("Type")}
-        />
-      </th>
-      <th>
-        <SelectFilter
-          label="application"
-          options={applications}
-          {...bind("Application")}
-        />
-      </th>
-      <th>
-        <YesNoFilter label="Linked" {...bind("Linked")} />
-      </th>
-      <th>
-        <YesNoFilter label="Active" {...bind("Status")} />
-      </th>
+      {columns.map(([key, label]) => (
+        <th key={key}>
+          {filterOf(key, label, {
+            value: filters[key] || "",
+            onChange: (value) => onChange(key, value),
+          })}
+        </th>
+      ))}
     </tr>
   );
 }

@@ -64,13 +64,13 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 ### Roles (`Roles`)
 
 - The listing reads `GetAll` and shows `totalForms`, `totalReports` and `totalUsers` from that answer.
-- Opening a role reads `GetById/${id}`, `RegisterForm/GetAll?formType=Form` for the forms and `RegisterForm/GetAll?formType=Report` for the Report dropdown, 100 rows per request. A role that is only viewed reads neither. The dropdown offers all active reports, whatever their application, by `reportDisplayName`, else `displayName`, else `prompt`, else `name`. It saves the `id` of the row as `formId` and its `name` as `reportName`. `formType` is not in Swagger yet, so the client also drops rows of another type. When a list fails, the rows read earlier are offered. `GetFunctions/${roleId}` and `GetReports/${roleId}` run only when `GetById` leaves out those lists.
+- Opening a role reads `GetById/${id}`, `RegisterForm/GetAll?formType=Form` for the forms and `RegisterForm/GetAll?formType=Report` for the Report dropdown, 100 rows per request. A role that is only viewed reads neither. The dropdown offers all active reports, whatever their application, by `reportDisplayName`, else `displayName`, else `prompt`, else `name`. It saves the `id` of the row as `formId` and its `name` as `reportName`. The client also drops rows of another type. When a list fails, the rows read earlier are offered. `GetFunctions/${roleId}` and `GetReports/${roleId}` run only when `GetById` leaves out those lists.
 - `Create` and `UpdateById/${id}` send nested `functions` and `reports`. A removed row is sent with `status: false`.
 - After a save the client counts only active forms and reports until the list is loaded again. The server totals should count the same way.
 
 ### Registered forms (`RegisterForm`)
 
-- The listing reads `GetAll`. Opening a form reads only the lookups FormType, YesNo and Status; `GetById` is not used.
+- The Forms tab reads `GetAll?formType=Form` and the Reports tab `GetAll?formType=Report`, 100 rows per request. Both are read when the page opens. A new record gets its `formType` from the open tab. The Report dialog shows `prompt` as Display name and `rptLinkedFrm` as Linked to form, without `transType`. The Form dialog shows `transType`, without `rptLinkedFrm`. An edit sends back the hidden value unchanged. Opening a form reads only the lookups YesNo and Status; `GetById` is not used.
 - Saving uses `Create` and `UpdateById/${id}`.
 
 ### Banks (`BankMaster`)
