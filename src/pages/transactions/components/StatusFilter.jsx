@@ -12,7 +12,13 @@ export const transactionStatuses = [
 ];
 
 // One button per status. An empty status stands for all of them.
-export function StatusFilter({ label, statuses, value, onChange }) {
+export function StatusFilter({
+  label,
+  statuses,
+  value,
+  onChange,
+  labelOf = (status) => status || "All",
+}) {
   return (
     <div className="filters" role="group" aria-label={label}>
       {statuses.map((status) => (
@@ -22,7 +28,7 @@ export function StatusFilter({ label, statuses, value, onChange }) {
           className={status === value ? "selected" : ""}
           onClick={() => onChange(status)}
         >
-          {status || "All"}
+          {labelOf(status)}
         </button>
       ))}
     </div>

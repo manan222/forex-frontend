@@ -46,6 +46,7 @@ export function mapRoleFunction(raw = {}) {
     operatingUnit: field(raw, "operatingUnit") || "",
     description: field(raw, "description") || Form,
     functionName: field(raw, "functionName") || apiFormName(Form),
+    prompt: field(raw, "prompt", "Prompt") || "",
   };
 }
 

@@ -6,9 +6,11 @@ import { RecordForm } from "../../../components/RecordForm.jsx";
 import { changeOpening } from "../../opening-balances/openingRate.js";
 import { bankProblem, editableBank, newBank } from "../bankRules.js";
 
-export function BankForm({ row, data, glAccounts, save, close }) {
+export function BankForm({ row, data, glAccounts, save, close, bankUse }) {
   const adding = !row.Name;
-  const [v, set] = useState(() => (adding ? newBank() : editableBank(row)));
+  const [v, set] = useState(() =>
+    adding ? newBank(bankUse) : editableBank(row),
+  );
   const field = fieldsOf(v, (key, value) => set(changeOpening(v, key, value)));
   const glLabel = (code) =>
     glAccounts.find((account) => account.value === code)?.label || code;

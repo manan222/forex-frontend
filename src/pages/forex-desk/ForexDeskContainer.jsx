@@ -8,6 +8,7 @@ import { Modal } from "../../components/Modal.jsx";
 import { notifyError } from "../../components/notify.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { useBusy } from "../../components/useBusy.js";
+import { downloadDeskPDF } from "../../documents/listPDF.js";
 import { listForexDesks } from "../../services/deltaApi.js";
 import { TransactionList } from "../transactions/components/TransactionList.jsx";
 import { DeskRow, deskColumns, deskExport } from "./components/DeskRow.jsx";
@@ -34,6 +35,12 @@ export function ForexDeskContainer() {
   // Null closes the dialog, {} is a new ticket, a record the draft being edited.
   const [ticket, setTicket] = useState(null),
     [cancelling, run] = useBusy();
+  const [from, setFrom] = useState(""),
+    [to, setTo] = useState(""),
+    [currency, setCurrency] = useState("");
+  const currencies = [
+    ...new Set(app.deskRows.map((row) => row.currency).filter(Boolean)),
+  ].sort();
   // Keep the account of an old ticket, even after it was switched off.
   const offered = (allowed, saved) =>
     data.Banks.filter(
@@ -113,6 +120,48 @@ export function ForexDeskContainer() {
         headings={deskColumns}
         Row={DeskRow}
         fields={deskExport}
+        match={(row) =>
+          (!from || (row.date && row.date >= from)) &&
+          (!to || (row.date && row.date <= to)) &&
+          (!currency || row.currency === currency)
+        }
+        toolbar={
+          <div className="filters">
+            <label>
+              From
+              <input
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+            </label>
+            <label>
+              To
+              <input
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            </label>
+            <label>
+              Currency
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+              >
+                <option value="">All currencies</option>
+                {currencies.map((code) => (
+                  <option key={code} value={code}>
+                    {code}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        }
+        exportPdf={(rows) =>
+          downloadDeskPDF(rows).catch((err) => notifyError(err.message))
+        }
       />
       {ticket && (
         <Modal

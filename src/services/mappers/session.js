@@ -135,7 +135,15 @@ export function mapLoginRole(line = {}) {
   const status =
     field(line, "status", "Status") ?? field(header, "status", "Status");
   let mappedFunctions = functions
-    .map((row) => viewable(row.Form && row.Rights ? row : mapRoleFunction(row)))
+    .map((row) => {
+      const mapped = viewable(
+        row.Form && row.Rights ? row : mapRoleFunction(row),
+      );
+      return {
+        ...mapped,
+        prompt: mapped.prompt || field(row, "prompt", "Prompt") || "",
+      };
+    })
     .filter((row) => row.Form || row.functionName);
   if (
     mappedFunctions.length &&

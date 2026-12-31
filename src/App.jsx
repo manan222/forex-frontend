@@ -167,7 +167,13 @@ export function App() {
       close();
       server.clearLists();
     },
-    title: missing ? "Page not found" : prompt(data, name),
+    title: missing
+      ? "Page not found"
+      : name === "Transfers"
+        ? prompt(data, name) === "Transfers"
+          ? "Journal Voucher"
+          : prompt(data, name)
+        : prompt(data, name),
     addBeneficiary,
     ...transactions,
   };

@@ -53,7 +53,13 @@ export function Transfer({
   actor,
   searchTransGlCodes,
 }) {
-  const bank = record.type === "Bank transfer";
+  const transferType =
+    record.transferType ||
+    (record.type === "Bank transfer" ? "BT" : "JV");
+  const bank =
+    record.type === "Bank transfer" ||
+    transferType === "BT" ||
+    transferType === "BR";
   const status = String(record.status || "").toLowerCase();
   // Posted and cancelled open the details card. A draft, and a new transfer,
   // open the edit form.
@@ -64,7 +70,13 @@ export function Transfer({
   const [v, set] = useState(() => {
     const initial = record.id
       ? record
-      : { date: dateKey(), debit: blankLine, credit: blankLine, note: "" };
+      : {
+          date: dateKey(),
+          debit: blankLine,
+          credit: blankLine,
+          note: "",
+          transferType,
+        };
     const ready = (line = {}) => withUsdAmount(line);
     if (bank)
       return {
@@ -94,7 +106,7 @@ export function Transfer({
   const accounts = useMemo(() => {
     const listed = !bank && data.TransGlCodes?.length
       ? [...data.TransGlCodes, ...extraAccounts]
-      : transferAccounts(data, bank);
+      : transferAccounts(data, bank, transferType);
     const saved = voucherLines(v).debits.concat(voucherLines(v).credits);
     const seen = new Set();
     const lov = currencyCodes(data, baseCurrency);
@@ -266,7 +278,11 @@ export function Transfer({
     <Modal
       wide
       title={
-        bank ? "Interbank transfer · JV" : "Transfer · Double-entry voucher"
+        transferType === "BR"
+          ? "Inter-Branch"
+          : transferType === "BT"
+            ? "Bank Transfer"
+            : "Journal Voucher"
       }
       close={close}
     >
@@ -284,6 +300,7 @@ export function Transfer({
               number={proposedId}
               date={v.date}
               baseCurrency={baseCurrency}
+              transferType={v.transferType || transferType}
               onDate={(date) => change({ date })}
             />
             <small>
@@ -341,8 +358,7 @@ export function Transfer({
             })}
             <div className={bank ? "fields" : undefined}>
               <Field
-                label={bank ? "Description" : "Narration (optional)"}
-                optional
+                label="Narration"
                 placeholder="Reference or reason for transfer"
                 value={v.note}
                 onChange={(note) => change({ note })}

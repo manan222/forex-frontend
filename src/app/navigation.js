@@ -41,7 +41,12 @@ export function roleMenus(user, data) {
         seen.add(index);
         items.push({
           index,
-          label: row.functionName || row.Form || row.description,
+          label:
+            row.prompt ||
+            row.Prompt ||
+            row.functionName ||
+            row.Form ||
+            row.description,
           module: modules[index],
         });
       }

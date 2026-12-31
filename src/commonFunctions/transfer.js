@@ -9,7 +9,16 @@ const glCode = (bank, data) =>
     chartOf(data).find((row) => row.id === bank.accountId)?.Code) ||
   bank["GL code"];
 
-export function transferAccounts(data, bankOnly = false) {
+const branchBank = (bank) => /branch/i.test(bank.Use || bank.bankUse || "");
+
+export function transferAccounts(data, bankOnly = false, transferType = "JV") {
+  const ofType = (bank) => {
+    if (!bankOnly) return true;
+    if (bank["Bank type"] !== "Bank") return false;
+    if (transferType === "BR") return branchBank(bank);
+    if (transferType === "BT") return !branchBank(bank);
+    return true;
+  };
   return [
     ...(bankOnly ? [] : data.Companies).map((c) => ({
       name: "Client · " + c.Name,
@@ -19,10 +28,8 @@ export function transferAccounts(data, bankOnly = false) {
       currencies: c.Currencies?.map((x) => x.currency) || [],
       opened: c["Opening date"],
     })),
-    ...data.Banks.filter(
-      (b) =>
-        b.Status !== "Inactive" && (!bankOnly || b["Bank type"] === "Bank"),
-    ).map((b) => ({
+    ...data.Banks.filter((b) => b.Status !== "Inactive" && ofType(b)).map(
+      (b) => ({
       name: (b.Use === "Desk" ? "Desk" : "Bank") + " · " + b.Name,
       code: bankOnly ? glCode(b, data) : b["Bank code"],
       kind: b.Use === "Desk" ? "Desk" : "Bank",
@@ -32,8 +39,9 @@ export function transferAccounts(data, bankOnly = false) {
         !bankOnly && b.Use === "Desk"
           ? [...new Set([b.Currency, "UGX"])]
           : [b.Currency],
-      opened: openedOn(b, data),
-    })),
+        opened: openedOn(b, data),
+      }),
+    ),
     ...(bankOnly ? [] : postingAccounts(data)).map((a) => ({
       id: a.id,
       name: a.Code + " · " + a.Name,
@@ -95,6 +103,7 @@ function debitTotal(debits) {
 export function buildTransfer(v, accounts) {
   if (!v.date || v.date > dateKey())
     throw Error("Choose a valid posting date.");
+  if (!String(v.note || "").trim()) throw Error("Enter a narration.");
   const sides = voucherLines(v);
   const validate = (line) => {
     const a =
@@ -148,12 +157,16 @@ export function buildTransfer(v, accounts) {
       ? { debit: debits[0], credit: credits[0] }
       : { debits, credits }),
     note: v.note?.trim() || "",
+    transferType: v.transferType || "JV",
     accounts: [...debits, ...credits].map((l) => l.account).join(" / "),
   };
 }
 export function buildBankTransfer(v, data) {
   if (v.debits || v.credits) throw Error("Select exactly two banks.");
-  const r = buildTransfer(v, transferAccounts(data, true));
+  const r = buildTransfer(
+    v,
+    transferAccounts(data, true, v.transferType || "BT"),
+  );
   if (r.debit.account === r.credit.account)
     throw Error("Choose two different banks.");
   const expense = bankExpense(v);
@@ -166,6 +179,7 @@ export function buildBankTransfer(v, data) {
   return {
     ...r,
     type: "Bank transfer",
+    transferType: v.transferType || "BT",
     expense,
     bank: v.credit.account,
     destination: v.debit.account,

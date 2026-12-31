@@ -173,10 +173,18 @@ export function mapTransfer(raw = {}, data = {}) {
   const apiId = Number(field(raw, "id")) || 0;
   const usd = debits.reduce((sum, line) => sum + (line.usd || 0), 0);
   const headerAmount = field(raw, "amount", "totalAmount", "totalDebit");
+  const namedType = field(raw, "transferType", "TransferType");
+  const transferType = namedType
+    ? String(namedType).toUpperCase()
+    : undefined;
   return {
     apiId,
     id: transferRef(apiId),
-    type: "Transfer",
+    type:
+      transferType === "BT" || transferType === "BR"
+        ? "Bank transfer"
+        : "Transfer",
+    ...(transferType ? { transferType } : {}),
     date: asDate(field(raw, "transDate", "date")),
     note: field(raw, "narration", "note") || "",
     status: journalStatus(raw) || undefined,
@@ -217,6 +225,8 @@ export function mergeTransfer(known, remote) {
     id: known.id || remote.id,
     apiId: remote.apiId || known.apiId,
     status: remote.status || known.status,
+    transferType: remote.transferType || known.transferType,
+    type: remote.transferType ? remote.type : known.type || remote.type,
   };
 }
 
@@ -239,6 +249,7 @@ export function transferPayload(record, userId) {
     id: record.apiId || 0,
     transDate: asApiDateTime(record.date),
     narration: record.note || record.narration || "",
+    transferType: record.transferType || (record.type === "Bank transfer" ? "BT" : "JV"),
     status: record.status || "Posted",
     operatingUnit: record.operatingUnit || "DF",
     userId: userId || record.userId || 0,

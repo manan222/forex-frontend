@@ -11,7 +11,11 @@ export function NewTransaction() {
     return (
       <button className="option" key={type} onClick={() => create(type)}>
         <Icon />
-        {type}
+        {type === "Transfer"
+          ? "Journal Voucher"
+          : type === "Bank transfer"
+            ? "Bank Transfer"
+            : type}
         <ChevronRight />
       </button>
     );

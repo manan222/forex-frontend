@@ -4,19 +4,31 @@ import { useApp, usePageData } from "../../app/AppContext.js";
 import { detailsOr, orElse } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { VIEW } from "../../app/views.js";
-import { getBank, listGlAccounts, saveBank } from "../../services/deltaApi.js";
+import {
+  getBank,
+  listBanks,
+  listGlAccounts,
+  saveBank,
+} from "../../services/deltaApi.js";
 import { AddButton } from "../../components/AddButton.jsx";
+import { notifyError } from "../../components/notify.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
+import { StatusFilter } from "../transactions/components/StatusFilter.jsx";
 import { TransactionList } from "../transactions/components/TransactionList.jsx";
 import { demoGlAccounts, nextBankCode } from "./bankRules.js";
 import { BankForm } from "./components/BankForm.jsx";
 import { BankList } from "./components/BankList.jsx";
+
+const bankTabs = ["Bank", "Branch"];
+const bankKind = (bank) =>
+  /branch/i.test(bank.Use || bank.bankUse || "") ? "Branch" : "Bank";
 
 export function BanksContainer() {
   const app = useApp();
   const { api, title, can, catalogs, modal, close } = app;
   const form = useRecordForm("Banks");
   const data = usePageData("Banks");
+  const [kind, setKind] = useState("Bank");
   const [serverAccounts, setServerAccounts] = useState([]);
   const glAccounts = api ? serverAccounts : demoGlAccounts(data);
   // The lists behind the form's dropdowns.
@@ -71,18 +83,37 @@ export function BanksContainer() {
         {canTransfer && can("Transfers", "Create") && (
           <button
             className="outline"
-            onClick={() => app.create("Bank transfer")}
+            onClick={() => app.create("Bank transfer", { transferType: "BT" })}
           >
             <ArrowRightLeft />
-            Interbank transfer
+            Bank transfer
           </button>
         )}
         {can("Banks", "Create") && (
           <AddButton onClick={add}>Add bank account</AddButton>
         )}
       </PageHeading>
+      <StatusFilter
+        label="Bank master"
+        statuses={bankTabs}
+        value={kind}
+        onChange={async (next) => {
+          setKind(next);
+          if (!api) return;
+          try {
+            const remote = await listBanks(next);
+            app.setList("Banks", [
+              ...data.Banks.filter((bank) => bankKind(bank) !== next),
+              ...remote,
+            ]);
+          } catch (err) {
+            notifyError(err.message);
+          }
+        }}
+      />
       <BankList
         data={data}
+        rows={data.Banks.filter((bank) => bankKind(bank) === kind)}
         busy={app.loading}
         onEdit={can("Banks", "Edit") ? edit : null}
       />
@@ -106,6 +137,7 @@ export function BanksContainer() {
           glAccounts={glAccounts}
           save={save}
           close={close}
+          bankUse={kind}
         />
       )}
     </>

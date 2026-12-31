@@ -100,6 +100,8 @@ export function tradeProblem(record, shape, beneficiary, data) {
   )
     return "For matching currencies use a rate of 1.";
   if (summed && !record.lines?.length) return "Add at least one account line.";
+  if (record.type === "Expense" && !String(record.note || "").trim())
+    return "Enter a description.";
   if (summed && paysItself(record, data))
     return "An account line is the bank's own account. Choose another account.";
   if (record.lines?.length) {

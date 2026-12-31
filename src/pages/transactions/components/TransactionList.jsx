@@ -51,6 +51,9 @@ export function TransactionList({
   fields = exported,
   statuses,
   onStatus,
+  match,
+  toolbar,
+  exportPdf,
 }) {
   const approvals = view === VIEW.approvals,
     home = view === VIEW.dashboard;
@@ -68,6 +71,7 @@ export function TransactionList({
     (row) =>
       types[view].includes(kinds.indexOf(row.type)) &&
       matchesStatus(row) &&
+      (!match || match(row)) &&
       Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()),
   );
   const { rows: page, pager, reset } = usePages(filtered);
@@ -124,8 +128,18 @@ export function TransactionList({
               Export
             </button>
           )}
+          {!home && exportable && exportPdf && (
+            <button
+              className="outline"
+              onClick={() => exportPdf(filtered)}
+            >
+              <Download />
+              Export PDF
+            </button>
+          )}
         </div>
       </header>
+      {toolbar}
       {(tabs || showFilter) && (
         <StatusFilter
           label={approvals ? "Approval status" : "Transaction status"}

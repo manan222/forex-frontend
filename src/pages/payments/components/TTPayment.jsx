@@ -137,6 +137,7 @@ export function TTPayment({
       throw Error("Select a registered company and beneficiary.");
     if (!senders.includes(r.sender))
       throw Error("Choose an active bank account title for the sender.");
+    if (!r.invoice?.trim()) throw Error("Enter an invoice reference.");
     if (
       r.fee === "" ||
       price.principal <= 0 ||
@@ -248,7 +249,6 @@ export function TTPayment({
               sendAmount={sendAmount}
               senders={senders}
               price={price}
-              savedMode={record.mode}
               onChange={change}
               onDebit={chooseDebit}
               onSendAmount={changeSendAmount}

@@ -86,7 +86,9 @@ export function useTransactions({
   else if (api && view === VIEW.transfers)
     source = [
       ...(lists.transfers || []),
-      ...data.rows.filter((row) => row.type === "Bank transfer"),
+      ...data.rows.filter(
+        (row) => row.type === "Bank transfer" && !row.apiId,
+      ),
     ];
   const rows = source.filter(
     (r) => can(moduleFor(r.type)) || (pendingTT(r) && can("Approvals")),
@@ -126,7 +128,10 @@ export function useTransactions({
     if (isBreakdown(row.type) && row.journalId)
       return detailsOr(getEntry(row, latest.current), row, false);
     // Edit and View both read the transfer with its lines before the form opens.
-    if (row.type === "Transfer" && row.apiId)
+    if (
+      (row.type === "Transfer" || row.type === "Bank transfer") &&
+      row.apiId
+    )
       return detailsOr(getTransfer(row, latest.current), row, false);
     if (!row.apiId) return row;
     if (isDesk(row.type))
@@ -183,13 +188,23 @@ export function useTransactions({
     if (trade) show({ trade });
   }
 
-  async function create(type) {
+  async function create(type, extra = {}) {
     const ready = await load(
       async () => {
         await readLists(type);
         return true;
       },
-      { title: type, wide: isWide(type) },
+      {
+        title:
+          extra.transferType === "BT"
+            ? "Bank Transfer"
+            : extra.transferType === "BR"
+              ? "Inter-Branch"
+              : type === "Transfer"
+                ? "Journal Voucher"
+                : type,
+        wide: isWide(type),
+      },
     );
     if (!ready) return;
     const { Banks, baseCurrency } = latest.current;
@@ -203,6 +218,9 @@ export function useTransactions({
     show({
       trade: {
         type,
+        transferType:
+          extra.transferType ||
+          (type === "Transfer" ? "JV" : type === "Bank transfer" ? "BT" : ""),
         currency: (isBreakdown(type) && bank?.Currency) || "USD",
         target: "UGX",
         rate: "",
@@ -234,7 +252,7 @@ export function useTransactions({
           : ledgerOf({ ...record, status: "Posted" });
       return saveEntry(record, lines, latest.current, userId);
     }
-    if (record.type === "Transfer") {
+    if (record.type === "Transfer" || record.type === "Bank transfer") {
       requireDetails(record);
       return saveTransfer(record, latest.current, userId);
     }
@@ -282,7 +300,11 @@ export function useTransactions({
       setList("desks", withRow(lists.desks, saved));
     if (api && isBreakdown(saved.type) && saved.journalId)
       setList("entries", withRow(lists.entries, saved));
-    if (api && saved.type === "Transfer" && saved.apiId)
+    if (
+      api &&
+      (saved.type === "Transfer" || saved.type === "Bank transfer") &&
+      saved.apiId
+    )
       setList("transfers", withRow(lists.transfers || [], saved));
     const entry = {
       apiId: saved.journalId,

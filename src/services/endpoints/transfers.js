@@ -35,19 +35,29 @@ export async function listTransGlCodes(search = "") {
     .filter((account) => account.name && account.Status !== "Inactive");
 }
 
-async function transfersOf(status) {
-  return apiGetAll("Transfers/GetAll", undefined, { status });
+async function transfersOf(status, transferType) {
+  return apiGetAll("Transfers/GetAll", undefined, {
+    status,
+    ...(transferType ? { transferType } : {}),
+  });
 }
 
 // `status=all` can answer with posted transfers only. Read each status and keep
 // the first copy of a transfer.
-async function transfersFor(status) {
+async function transfersFor(status, transferType) {
   if (status)
-    return [{ status, rows: await transfersOf(statusParam(status)) }];
+    return [
+      {
+        status,
+        transferType,
+        rows: await transfersOf(statusParam(status), transferType),
+      },
+    ];
   return Promise.all(
     transferStatuses.map(async (name) => ({
       status: name,
-      rows: await transfersOf(statusParam(name)),
+      transferType,
+      rows: await transfersOf(statusParam(name), transferType),
     })),
   );
 }
@@ -63,9 +73,12 @@ async function namedData(data) {
 
 // Transfers of one status, or of every status without one. Opening Edit or
 // View then reads GetById and GetLines.
-export async function listTransfers(data, status) {
+export async function listTransfers(data, status, transferType) {
   const named = await namedData(data);
-  const groups = await transfersFor(status);
+  const kinds = transferType ? [transferType] : ["JV", "BT", "BR"];
+  const groups = (
+    await Promise.all(kinds.map((kind) => transfersFor(status, kind)))
+  ).flat();
   const seen = new Set();
   const listed = [];
   for (const group of groups) {
@@ -74,8 +87,19 @@ export async function listTransfers(data, status) {
       if (id != null && seen.has(id)) continue;
       if (id != null) seen.add(id);
       const row = mapTransfer(raw, named);
+      const transferType = String(
+        field(raw, "transferType", "TransferType") ||
+          group.transferType ||
+          row.transferType ||
+          "JV",
+      ).toUpperCase();
       listed.push({
         ...row,
+        transferType,
+        type:
+          transferType === "BT" || transferType === "BR"
+            ? "Bank transfer"
+            : "Transfer",
         status: row.status || group.status,
       });
     }
@@ -205,7 +229,11 @@ export async function saveTransfer(record, data, userId) {
   return {
     ...record,
     ...remote,
-    type: "Transfer",
+    type: record.type === "Bank transfer" ? "Bank transfer" : "Transfer",
+    transferType:
+      record.transferType ||
+      remote.transferType ||
+      (record.type === "Bank transfer" ? "BT" : "JV"),
     id: remote.id || record.id || transferRef(apiId),
     apiId: apiId || remote.apiId,
     actor: record.actor,

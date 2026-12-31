@@ -17,7 +17,13 @@ export function TransactionRow({ row, showParties, editable, onOpen }) {
           <span className={"symbol s" + kind}>
             <Icon />
           </span>
-          {row.type}
+          {row.type === "Transfer"
+            ? "Journal Voucher"
+            : row.transferType === "BR"
+              ? "Inter-Branch"
+              : row.type === "Bank transfer"
+                ? "Bank Transfer"
+                : row.type}
         </button>
         {row.accounts && <small>{row.accounts}</small>}
         {showParties && (

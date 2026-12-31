@@ -32,8 +32,7 @@ export function TTRecipient({
             </button>
           )}
         </div>
-        {field("invoice", "Invoice reference (optional)", {
-          optional: true,
+        {field("invoice", "Invoice reference", {
           maxLength: 64,
           placeholder: "Enter invoice number",
         })}

@@ -1,6 +1,5 @@
 import React from "react";
 import { accountLabel, dateKey, fmt } from "../../../staticData/data.js";
-import { lov } from "../../../commonFunctions/lists.js";
 import { countries, countriesIn } from "../../../services/banks.js";
 import { DocumentTotals } from "../../../documents/Letterhead.jsx";
 import { Req } from "../../../components/Field.jsx";
@@ -38,7 +37,6 @@ export function TTEntry({
   sendAmount,
   senders,
   price,
-  savedMode,
   onChange,
   onDebit,
   onSendAmount,
@@ -51,6 +49,18 @@ export function TTEntry({
     <>
       <h3 className="tt-heading">Currency &amp; account details</h3>
       <div className="fields quote-fields">
+        <PlainSelect
+          label="Company · debit account"
+          placeholder="Select…"
+          value={r.company && r.target ? accountLabel(r.company, r.target) : ""}
+          onChange={onDebit}
+        >
+          {debitAccounts(data, r.target).map((account) => (
+            <option key={account.value} value={account.value}>
+              {account.value}
+            </option>
+          ))}
+        </PlainSelect>
         {field("target", "Send currency", {
           options: sendCurrencies(data, r.target),
         })}
@@ -68,7 +78,7 @@ export function TTEntry({
         </PlainSelect>
         {field("currency", "Receiving currency", {
           options: receivingCurrencies(data, r.destination, r.currency),
-          disabled: !country,
+          disabled: !r.destination,
         })}
         {field("amount", r.target ? "Amount - " + r.target : "Amount", {
           type: "amount",
@@ -98,25 +108,8 @@ export function TTEntry({
           min: 0,
           disabled: !country,
         })}
-        <PlainSelect
-          label="Company · debit account"
-          placeholder="Select…"
-          value={r.company && r.target ? accountLabel(r.company, r.target) : ""}
-          onChange={onDebit}
-        >
-          {debitAccounts(data, r.target).map((account) => (
-            <option key={account.value} value={account.value}>
-              {account.value}
-            </option>
-          ))}
-        </PlainSelect>
         {field("sender", "Remitter · shown as sender", { options: senders })}
-        <div className="tt-method">
-          {field("mode", "Payment mode", {
-            ...lov(data, "Payment mode", savedMode),
-          })}
-          {field("date", "Transaction date", { type: "date", max: dateKey() })}
-        </div>
+        {field("date", "Transaction date", { type: "date", max: dateKey() })}
       </div>
       <div className="quote-result" aria-live="polite">
         <DocumentTotals

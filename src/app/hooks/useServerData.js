@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isOnline, onConnectionChange } from "../../services/connection.js";
 import {
   addCompanies,
-  listBanks,
+  listAllBanks,
   listCalendars,
   listCompanies,
   listCompanyChoices,
@@ -126,7 +126,7 @@ export function useServerData({ enabled, view, username, workspace }) {
         () => listDeskBanks(latest.current.Banks, onError),
         (Banks) => ({ Banks }),
       ),
-      load(needs.banks, "Banks", listBanks, (Banks) => ({ Banks })),
+      load(needs.banks, "Banks", listAllBanks, (Banks) => ({ Banks })),
       load(needs.users, "Users", listUsers, (Users) => ({ Users })),
       load(needs.roles, "Roles", listRoles, (Roles) => ({ Roles })),
       load(needs.forms, "Registered forms", listForms, (rows) => ({
@@ -206,7 +206,9 @@ export function useServerData({ enabled, view, username, workspace }) {
         (rows) => (current) => ({
           rows: [
             ...rows,
-            ...current.rows.filter((row) => row.type !== "Transfer"),
+            ...current.rows.filter(
+              (row) => row.type !== "Transfer" && row.type !== "Bank transfer",
+            ),
           ],
         }),
       ),

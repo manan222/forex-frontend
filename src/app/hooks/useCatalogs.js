@@ -135,7 +135,7 @@ export function useCatalogs({ api, workspace, setList }) {
     // Expenses and loan receipts have their own list of accounts. Their Bank
     // dropdown reads GenericList/GetBank and Currency reads GetByCode/Currency.
     const entry = isBreakdown(type);
-    const transfer = type === "Transfer";
+    const transfer = type === "Transfer" || type === "Bank transfer";
     const [companyRows, Banks, lists, Calendars, accounts, glCodes] =
       await Promise.all([
       tt || type === "Transfer"
@@ -145,7 +145,7 @@ export function useCatalogs({ api, workspace, setList }) {
       readLookups(
         [
           ...(currencies ? ["Currency"] : []),
-          ...(tt ? ["Payment mode", "Country"] : []),
+          ...(tt ? ["Country", "CountryCurrency"] : []),
         ],
         onError,
         true,

@@ -1,5 +1,6 @@
 import { accountLabel, dateKey, fmt } from "../../staticData/data.js";
 import { currencyCodes } from "../../commonFunctions/currencies.js";
+import { sameList } from "../../commonFunctions/lists.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { beneficiaryDetails, remitterNames } from "../../commonFunctions/tt.js";
 import { countries } from "../../services/banks.js";
@@ -126,20 +127,60 @@ export const isIn = (beneficiary, code) =>
     sameText(name, beneficiary.Country),
   );
 
-// Currencies offered for a destination: its own, USD, and any a saved
-// beneficiary there already uses. `current` stays selectable.
+const currencyCode = (value) => {
+  const code = String(value || "")
+    .trim()
+    .toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : "";
+};
+
+// Currencies of a country from the CountryCurrency list. A line can store the
+// country as its code or description, and the currency as the other field.
+export function countryCurrencies(data, destination) {
+  if (!destination) return [];
+  const country = countries[destination];
+  const name = country?.[0] || "";
+  const rows = (data["Lists of values"] || []).filter((row) =>
+    sameList(row.List, "CountryCurrency"),
+  );
+  const codes = [];
+  for (const row of rows) {
+    if (row.Status === "Inactive") continue;
+    const code = String(row.Code || "").trim();
+    const value = String(row.Value || "").trim();
+    const countryMatch =
+      sameText(code, destination) ||
+      sameText(value, destination) ||
+      sameText(code, name) ||
+      sameText(value, name);
+    if (!countryMatch) continue;
+    const currency = currencyCode(code) || currencyCode(value);
+    if (currency) codes.push(currency);
+  }
+  return [...new Set(codes)];
+}
+
+// Currencies offered for a destination: CountryCurrency first, then its own
+// currency, USD, and any a saved beneficiary there already uses.
 export function receivingCurrencies(data, destination, current) {
-  if (!countries[destination]) return [];
-  const local = countries[destination][1];
+  if (!countries[destination] && !countryCurrencies(data, destination).length)
+    return [];
+  const listed = countryCurrencies(data, destination);
+  const local = countries[destination]?.[1];
   return [
     ...new Set([
+      ...listed,
       local,
-      "USD",
+      listed.length ? "" : "USD",
       ...data.Beneficiaries.filter((b) => isIn(b, destination)).map(
         (b) => b.Currency,
       ),
     ]),
-  ].filter((code) => code === current || isListed(data, code));
+  ].filter(
+    (code) =>
+      code &&
+      (code === current || listed.includes(code) || isListed(data, code)),
+  );
 }
 
 // Apply one field change and clear every value that depended on the old one.
@@ -147,8 +188,8 @@ export function changePayment(payment, key, value, data) {
   const next = { ...payment, [key]: value };
   const currencyChanged = ["destination", "currency", "target"].includes(key);
   if (key === "destination") {
-    const local = countries[value][1];
-    next.currency = isListed(data, local) ? local : "";
+    const offered = receivingCurrencies(data, value);
+    next.currency = offered[0] || "";
   }
   if (key === "date" && !senderOptions(data, value).includes(payment.sender))
     next.sender = "";

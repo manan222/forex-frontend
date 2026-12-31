@@ -7,8 +7,26 @@ import {
 } from "../mappers/banks.js";
 import { listRows, readList } from "./shared.js";
 
-export async function listBanks() {
-  return (await apiGetAll("BankMaster/GetAll")).map(mapBank);
+export async function listBanks(bankUse) {
+  return (
+    await apiGetAll(
+      "BankMaster/GetAll",
+      undefined,
+      bankUse ? { bankUse } : {},
+    )
+  ).map(mapBank);
+}
+
+// Banks and branches, each from its own GetAll query.
+export async function listAllBanks() {
+  const groups = await Promise.all(["Bank", "Branch"].map(listBanks));
+  const seen = new Set();
+  return groups.flat().filter((bank) => {
+    const key = bank.id || bank.Name;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 // The row of a bank in another list, by id or else by name.

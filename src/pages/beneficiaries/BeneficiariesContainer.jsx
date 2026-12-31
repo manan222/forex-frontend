@@ -16,7 +16,10 @@ import { BeneficiaryForm } from "./components/BeneficiaryForm.jsx";
 const columns = [
   column("Name", "Beneficiary name"),
   column("Bank"),
-  column("IBAN"),
+  {
+    label: "Account Number/IBAN",
+    render: (row) => row["Account number"] || row.IBAN || "—",
+  },
   column("Company"),
   column("Country"),
 ];

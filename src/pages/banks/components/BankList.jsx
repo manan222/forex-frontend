@@ -8,7 +8,7 @@ import {
 import { RecordTable, column } from "../../../components/RecordTable.jsx";
 import { status } from "../../../components/Status.jsx";
 
-export function BankList({ data, busy, onEdit }) {
+export function BankList({ data, busy, onEdit, rows }) {
   // Balances come from the ledger up to today, in the bank's own currency.
   const totals = useMemo(() => unitBalances(data, dateKey()), [data]);
   function balance(bank) {
@@ -20,7 +20,7 @@ export function BankList({ data, busy, onEdit }) {
   }
   return (
     <RecordTable
-      rows={data.Banks}
+      rows={rows || data.Banks}
       columns={[
         column("Bank code"),
         column("Name"),

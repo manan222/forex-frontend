@@ -7,10 +7,10 @@ import {
   openingRate,
 } from "../opening-balances/openingRate.js";
 
-export const newBank = () => ({
+export const newBank = (use = "Bank") => ({
   Currency: "USD",
   "Bank type": "Bank",
-  Use: "Transfer",
+  Use: use,
   "Settlement account": "No",
   "Opening date": dateKey(),
   "Opening balance": 0,
