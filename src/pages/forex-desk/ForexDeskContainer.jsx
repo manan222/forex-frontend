@@ -157,6 +157,17 @@ export function ForexDeskContainer() {
                 ))}
               </select>
             </label>
+            <button
+              type="button"
+              className="outline"
+              disabled={!from && !to}
+              onClick={() => {
+                setFrom("");
+                setTo("");
+              }}
+            >
+              Clear dates
+            </button>
           </div>
         }
         exportPdf={(rows) =>

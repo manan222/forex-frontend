@@ -682,6 +682,9 @@ th {
   padding: 14px 24px;
   flex-wrap: wrap;
 }
+.filters > button {
+  align-self: flex-end;
+}
 .balances {
   gap: 36px;
   margin-bottom: 20px;

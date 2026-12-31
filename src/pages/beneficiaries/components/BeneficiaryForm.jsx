@@ -140,7 +140,9 @@ export function BeneficiaryForm({
               disabled: !!receiving,
             })}
             {field("Name", "Beneficiary name")}
-            {field("Account number", "Account Number/IBAN")}
+            <div className="full">
+              {field("Account number", "Account Number/IBAN")}
+            </div>
           </div>
         </>
       )}

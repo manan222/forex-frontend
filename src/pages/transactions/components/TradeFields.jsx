@@ -180,10 +180,20 @@ export function TradeFields({
           onChange={setLines}
         />
       )}
-      {field(
-        "note",
-        record.type === "Expense" ? "Description" : "Description (optional)",
-        { optional: record.type !== "Expense" },
+      {record.type === "Expense" || record.type === "Loan receipt" ? (
+        <div className="full">
+          {field(
+            "note",
+            record.type === "Expense" ? "Description" : "Description (optional)",
+            { optional: record.type !== "Expense" },
+          )}
+        </div>
+      ) : (
+        field(
+          "note",
+          "Description (optional)",
+          { optional: true },
+        )
       )}
     </div>
   );
