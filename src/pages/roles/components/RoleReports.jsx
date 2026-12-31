@@ -24,8 +24,16 @@ function exportReports(role) {
   ]);
 }
 
-function ReportRow({ row, number, free, readOnly, onChange, onRemove }) {
-  const name = row.Report || "Report " + number;
+function ReportRow({
+  row,
+  number,
+  free,
+  nameOf,
+  readOnly,
+  onChange,
+  onRemove,
+}) {
+  const name = nameOf(row.Report) || "Report " + number;
   return (
     <tr className={isActive(row) ? "" : "off"}>
       <td>
@@ -35,16 +43,17 @@ function ReportRow({ row, number, free, readOnly, onChange, onRemove }) {
             placeholder="Select report…"
             value={row.Report}
             options={free}
+            textOf={nameOf}
             onChange={(Report) => onChange({ Report })}
           />
         ) : (
-          <b>{row.Report}</b>
+          <b>{name}</b>
         )}
       </td>
       <td>
         <input
           aria-label={name + " display name"}
-          placeholder={row.Report || "Same as report"}
+          placeholder={nameOf(row.Report) || "Same as report"}
           maxLength={60}
           value={row.Display || ""}
           onChange={(e) => onChange({ Display: e.target.value })}
@@ -74,8 +83,9 @@ function summary(role, free) {
   return active + " active of " + role.Reports.length;
 }
 
-// Reports tab of a role: registered reports and the name its users see.
-export function RoleReports({ role, free, readOnly, onChange }) {
+// Reports tab of a role: registered reports and the name its users see. Rows hold
+// the report name; `nameOf` returns the display name it is registered with.
+export function RoleReports({ role, free, nameOf, readOnly, onChange }) {
   const list = role.Reports;
   const { rows, start, pager, last } = usePages(list);
   function add(rowsToAdd, base = list) {
@@ -141,6 +151,7 @@ export function RoleReports({ role, free, readOnly, onChange }) {
                   row={row}
                   number={index + 1}
                   free={free}
+                  nameOf={nameOf}
                   readOnly={readOnly}
                   onChange={(patch) => onChange(patchRow(list, index, patch))}
                   onRemove={() => onChange(removeRow(list, index))}

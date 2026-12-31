@@ -34,7 +34,7 @@ export const withTotals = (role, totalUsers) => ({
 });
 
 // Names that no row of the role uses yet. `key` is Form or Report. They are the
-// `listed` rows of the server, which belong to no application, or else the names
+// `listed` rows of the server, for any application, or else the names
 // registered under the application of the role.
 export function unusedNames(data, role, key, listed) {
   const registered = role.Application

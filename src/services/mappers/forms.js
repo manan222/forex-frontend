@@ -1,5 +1,5 @@
 import { applications, formApplication } from "../../staticData/data.js";
-import { active } from "./shared.js";
+import { active, field } from "./shared.js";
 
 export const formApiNames = {
   Dashboard: "Dashboard",
@@ -67,6 +67,9 @@ export function mapForm(raw = {}) {
     Name,
     apiName,
     Prompt: raw.prompt || Name,
+    // The name users see for a report.
+    Display:
+      field(raw, "reportDisplayName", "displayName") || raw.prompt || Name,
     "Trans type": raw.transType || "",
     Application: applications.includes(raw.application)
       ? raw.application

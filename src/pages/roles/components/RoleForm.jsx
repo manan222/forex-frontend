@@ -116,6 +116,9 @@ export function RoleForm({ row, data, reports, save, close, readOnly }) {
           <TabPanel id="reports" value={tab}>
             <RoleReports
               role={v}
+              nameOf={(name) =>
+                reports?.find((row) => row.Report === name)?.Display || name
+              }
               free={unusedNames(data, v, "Report", reports)}
               readOnly={readOnly}
               onChange={(rows) => change("Reports", rows)}

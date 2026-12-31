@@ -64,7 +64,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 ### Roles (`Roles`)
 
 - The listing reads `GetAll` and shows `totalForms`, `totalReports` and `totalUsers` from that answer.
-- Opening a role reads `GetById/${id}`, `RegisterForm/GetAll` for the forms and `GenericList/GetUserReports` for the Report dropdown. When that list is empty or fails, the reports of `RegisterForm/GetAll` are offered. `GetUserReports` holds the reports of the signed-in user only, so a new report cannot be given to a role by someone who does not have it. A generic list of all active reports, with `formId` and `reportName`, is needed for that. `GetFunctions/${roleId}` and `GetReports/${roleId}` run only when `GetById` leaves out those lists.
+- Opening a role reads `GetById/${id}`, `RegisterForm/GetAll?formType=Form` for the forms and `RegisterForm/GetAll?formType=Report` for the Report dropdown, 100 rows per request. A role that is only viewed reads neither. The dropdown offers all active reports, whatever their application, by `reportDisplayName`, else `displayName`, else `prompt`, else `name`. It saves the `id` of the row as `formId` and its `name` as `reportName`. `formType` is not in Swagger yet, so the client also drops rows of another type. When a list fails, the rows read earlier are offered. `GetFunctions/${roleId}` and `GetReports/${roleId}` run only when `GetById` leaves out those lists.
 - `Create` and `UpdateById/${id}` send nested `functions` and `reports`. A removed row is sent with `status: false`.
 - After a save the client counts only active forms and reports until the list is loaded again. The server totals should count the same way.
 

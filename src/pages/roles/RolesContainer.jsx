@@ -3,12 +3,8 @@ import { useApp, usePageData } from "../../app/AppContext.js";
 import { detailsOr, orElse, requireDetails } from "../../app/hooks/optional.js";
 import { useRecordForm } from "../../app/hooks/useRecordForm.js";
 import { roleNames } from "../../commonFunctions/access.js";
-import {
-  getRole,
-  listForms,
-  listUserReports,
-  saveRole,
-} from "../../services/deltaApi.js";
+import { getRole, listFormsOf, saveRole } from "../../services/deltaApi.js";
+import { reportChoices } from "../../services/mappers/roles.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { RoleForm } from "./components/RoleForm.jsx";
@@ -21,7 +17,8 @@ export function RolesContainer() {
   const data = usePageData("Roles");
   const form = useRecordForm("Roles");
   const opened = modal?.row;
-  // Reports of GenericList/GetUserReports, or null to offer the registered ones.
+  // Reports of RegisterForm/GetAll?formType=Report, or null when it has none: the
+  // form then offers those among the registered forms.
   const [reports, setReports] = useState(null);
   const roles = api
     ? data.Roles
@@ -33,16 +30,23 @@ export function RolesContainer() {
         ),
       );
 
-  // The form offers the registered forms and the reports of the server's list.
-  // Without a report in that list the first one could never be given to a role.
+  // The registered forms and reports that the form offers.
   async function loadForms() {
     if (!api) return;
-    const [forms, listed] = await Promise.all([
-      orElse(listForms(), null),
-      orElse(listUserReports(), []),
-    ]);
-    if (forms) app.patch({ "Registered forms": forms });
-    setReports(listed.length ? listed : null);
+    const [forms, listed] = await Promise.all(
+      ["Form", "Report"].map((type) => orElse(listFormsOf(type), null)),
+    );
+    app.patch((current) => {
+      const known = (type) =>
+        (current["Registered forms"] || []).filter((row) => row.Type === type);
+      return {
+        "Registered forms": [
+          ...(forms || known("Form")),
+          ...(listed || known("Report")),
+        ],
+      };
+    });
+    setReports(listed?.length ? reportChoices(listed) : null);
   }
   const withFormId = (row) => ({
     ...row,
@@ -62,7 +66,8 @@ export function RolesContainer() {
       const [remote] = await Promise.all([
         // The list has only the counts of a role's forms and reports.
         detailsOr(getRole(role.id), role, !!role.detailed),
-        loadForms(),
+        // A role that is only viewed has no dropdowns to fill.
+        !role.locked && can("Roles", "Edit") && loadForms(),
       ]);
       return { ...remote, id: remote.id || role.id, locked: role.locked };
     });

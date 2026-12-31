@@ -1,8 +1,16 @@
 import React from "react";
 
 // Dropdown in an editable table row. `options` are the values no other row has
-// taken; the row's own value is always added to them.
-export function RowSelect({ label, placeholder, value, options, onChange }) {
+// taken; the row's own value is always added to them. `textOf` returns the text
+// shown for a value.
+export function RowSelect({
+  label,
+  placeholder,
+  value,
+  options,
+  onChange,
+  textOf = (option) => option,
+}) {
   return (
     <select
       aria-label={label}
@@ -14,7 +22,9 @@ export function RowSelect({ label, placeholder, value, options, onChange }) {
         {placeholder}
       </option>
       {[value, ...options].filter(Boolean).map((option) => (
-        <option key={option}>{option}</option>
+        <option key={option} value={option}>
+          {textOf(option)}
+        </option>
       ))}
     </select>
   );

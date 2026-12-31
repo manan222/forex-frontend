@@ -100,6 +100,16 @@ export function mapRoleReport(raw = {}) {
   };
 }
 
+// Registered reports as choices of the role form.
+export const reportChoices = (rows) =>
+  rows
+    .filter((row) => row.Status === "Active")
+    .map((row) => ({
+      Report: reportNameOf({ reportName: row.apiName }),
+      Display: row.Display,
+      formId: row.id || 0,
+    }));
+
 export function roleFunctionsFrom(raw = {}) {
   const header = unwrapKey(raw, "role");
   const rows =
