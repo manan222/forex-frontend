@@ -1400,7 +1400,6 @@ dialog:has(.dealer) article header {
   font-size: 13px;
 }
 .reports h2,
-.integrity-grid > div,
 .report-filters {
   display: flex;
   gap: 10px;
@@ -1408,6 +1407,23 @@ dialog:has(.dealer) article header {
 }
 .report-list {
   margin-bottom: 24px;
+}
+.group-row th {
+  padding: 4px 16px;
+  background: var(--soft);
+}
+.group-row button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 630;
+  opacity: 1;
+}
+.group-row [aria-expanded="true"] svg {
+  transform: rotate(90deg);
 }
 .report-about {
   display: block;
@@ -1425,45 +1441,6 @@ dialog:has(.dealer) article header {
 }
 .reports .boot-cards {
   margin-bottom: 24px;
-}
-.reports .integrity header {
-  flex-wrap: wrap;
-}
-.integrity .issues {
-  color: var(--red);
-  background: #fdf0ef;
-}
-.rules {
-  margin-top: 16px;
-}
-.integrity-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  /* The gap shows the background as a line between the checks. */
-  gap: 1px;
-  border-top: 1px solid var(--border);
-  background: var(--border);
-}
-.integrity-grid > div {
-  padding: 14px 24px;
-  background: white;
-  font-size: 13px;
-  flex-wrap: wrap;
-}
-.integrity-grid b {
-  margin-left: auto;
-}
-.integrity-grid > div small {
-  width: 100%;
-  margin-left: 28px;
-  overflow-wrap: anywhere;
-}
-.rules {
-  font-size: 13px;
-  color: var(--muted);
-}
-.rules summary {
-  cursor: pointer;
 }
 .reports .back {
   margin: 0 0 15px -8px;
@@ -1514,9 +1491,6 @@ dialog:has(.dealer) article header {
   font-weight: 630;
 }
 @media (max-width: 720px) {
-  .integrity-grid > div {
-    padding: 13px 16px;
-  }
   .report-filters {
     padding: 12px;
   }

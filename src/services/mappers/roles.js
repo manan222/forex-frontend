@@ -68,6 +68,7 @@ export function reportNameOf(raw = {}) {
       "name",
       "prompt",
       "Prompt",
+      "reportDisplayName",
       "displayName",
       "Display",
       "description",
@@ -83,8 +84,16 @@ export function mapRoleReport(raw = {}) {
     id: field(raw, "id"),
     Report: reportNameOf(raw),
     Display:
-      field(raw, "displayName", "Display", "prompt", "Prompt", "description") ||
-      "",
+      field(
+        raw,
+        "reportDisplayName",
+        "displayName",
+        "Display",
+        "prompt",
+        "Prompt",
+        "description",
+      ) || "",
+    Application: field(raw, "application", "applicationName") || "",
     Status: active(field(raw, "status", "Status")),
     formId: field(raw, "formId") || 0,
     operatingUnit: field(raw, "operatingUnit") || "",

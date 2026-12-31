@@ -4,6 +4,7 @@ import { reportDetails } from "../reportTypes.js";
 
 const columns = [
   column("label", "Report"),
+  column("application", "Application"),
   { label: "Category", render: (row) => row.category || "Other" },
   {
     label: "Description",
@@ -15,30 +16,39 @@ const columns = [
   },
 ];
 
-// `reports` is GenericList/GetUserReports in a server session, null in a demo
-// one, where `labelOf` names the reports the user may see.
-function listedReports(reports, labelOf) {
-  if (!reports)
-    return reportDetails
-      .map((row) => ({ ...row, label: labelOf(row.name) }))
-      .filter((row) => row.label);
-  // Two roles can grant the same report.
-  const names = [...new Set(reports.map((row) => row.Report))];
-  return names.map((name) => ({
-    name,
-    label: labelOf(name),
-    ...reportDetails.find((row) => row.name === name),
-  }));
+const noApplication = "Other";
+
+// `reports` are the rows of the user: { Report, Display, Application }.
+function listedReports(reports) {
+  // Two roles can grant the same report in one application.
+  const rows = new Map();
+  for (const { Report: name, Display, Application } of reports) {
+    const application = Application || noApplication;
+    const id = application + "|" + name;
+    if (!rows.has(id))
+      rows.set(id, {
+        ...reportDetails.find((row) => row.name === name),
+        id,
+        name,
+        label: Display?.trim() || name,
+        application,
+      });
+  }
+  const last = (row) => row.application === noApplication;
+  return [...rows.values()].sort(
+    (a, b) => last(a) - last(b) || a.application.localeCompare(b.application),
+  );
 }
 
-// Reports of the signed-in user. View opens one in a new tab.
-export function ReportList({ reports, labelOf, busy, onOpen }) {
+// Reports of the signed-in user, by application. View opens one in a new tab.
+export function ReportList({ reports, busy, onOpen }) {
   return (
     <div className="report-list">
       <RecordTable
-        rows={listedReports(reports, labelOf)}
+        rows={listedReports(reports)}
         columns={columns}
         noun="reports"
+        groupBy={(row) => row.application}
         busy={busy}
         action={({ name, label }) => (
           <button

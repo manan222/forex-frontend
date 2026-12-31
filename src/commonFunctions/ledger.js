@@ -370,37 +370,6 @@ export function category(account, data) {
   if (account.startsWith("Client · ")) return "Client accounts";
   return "Assets";
 }
-export function checks(lines, data) {
-  const sums = balances(lines),
-    refs = new Map();
-  for (const l of lines) {
-    const k = l.id + " · " + l.type;
-    refs.set(k, (refs.get(k) ?? 0) + l.usd);
-  }
-  const bad = [...refs].filter(([, v]) => v !== 0).map(([k]) => k);
-  const over = data.Companies.filter(
-    (c) =>
-      c["Credit limit"] != null &&
-      c["Credit limit"] !== "" &&
-      sums
-        .filter((s) => s.account === clientName(c.Name))
-        .reduce((n, s) => n + Math.max(0, s.usd), 0) > cents(c["Credit limit"]),
-  ).map((c) => c.Name);
-  const describe = (s) => s.account + " · " + s.currency;
-  const negative = sums
-    .filter((s) => s.account.startsWith("Desk · ") && s.units < 0)
-    .map(describe);
-  const reserve = sums
-    .filter((s) => s.account.startsWith("TT clearing · ") && s.units > 0)
-    .map(describe);
-  return [
-    ["Unbalanced journal entries", bad],
-    ["Clients over their USD credit limit", over],
-    ["Negative dealer balances", negative],
-    ["Negative TT reserves", reserve],
-  ];
-}
-
 const inventories = new WeakMap();
 export function deskBalance(data, bank, currency) {
   if (!inventories.has(data)) {

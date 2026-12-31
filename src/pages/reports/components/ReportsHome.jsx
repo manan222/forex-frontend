@@ -2,18 +2,14 @@ import React from "react";
 import { Download, Plus } from "lucide-react";
 import { csv } from "../../../documents/csv.js";
 import { journalHeader, journalRow } from "../buildReport.js";
-import { LedgerIntegrity } from "./LedgerIntegrity.jsx";
-import { PostingRules } from "./PostingRules.jsx";
 import { ReportList } from "./ReportList.jsx";
 
 // Overview of the reports. `onVoucher` is null when vouchers cannot be posted.
 // `busy` is true while the reports of the user are still being read, `loading`
-// while the ledger is. Its totals and checks would be wrong until then.
+// while the ledger is: an export before that would be incomplete.
 export function ReportsHome({
-  data,
   lines,
   canPrint,
-  labelOf,
   reports,
   busy,
   loading,
@@ -50,14 +46,7 @@ export function ReportsHome({
           )}
         </div>
       </header>
-      <ReportList
-        reports={reports}
-        labelOf={labelOf}
-        busy={busy}
-        onOpen={onOpen}
-      />
-      {!busy && !loading && <LedgerIntegrity lines={lines} data={data} />}
-      <PostingRules />
+      <ReportList reports={reports} busy={busy} onOpen={onOpen} />
     </>
   );
 }

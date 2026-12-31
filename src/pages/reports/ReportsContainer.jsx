@@ -21,6 +21,7 @@ import {
   REPORTS_PATH,
   hasReport,
   reportAddress,
+  reportDetails,
   reportFromAddress,
 } from "./reportTypes.js";
 import { nextVoucherId } from "./voucher.js";
@@ -45,6 +46,17 @@ export function ReportsContainer() {
   );
   const assigned = api ? (app.userReportsOk ? lists.userReports : []) : null;
   const labelOf = (name) => reportLabel(data, user, name, undefined, assigned);
+  // A demo session has no list of its own: its roles grant the reports.
+  const demoReports = () =>
+    reportDetails
+      .filter(({ name }) => labelOf(name))
+      .map(({ name }) => ({
+        Report: name,
+        Display: labelOf(name),
+        Application: (data["Registered forms"] || []).find(
+          (row) => row.Type === "Report" && row.Name === name,
+        )?.Application,
+      }));
   // An empty report must not be downloaded.
   const hidden = useHidden();
   const reportLines = hidden ? [] : lines;
@@ -136,11 +148,9 @@ export function ReportsContainer() {
     <div className="reports">
       {missingRates}
       <ReportsHome
-        data={data}
         lines={lines}
         canPrint={canPrint}
-        labelOf={labelOf}
-        reports={assigned}
+        reports={assigned || demoReports()}
         busy={waiting}
         loading={app.loading}
         onOpen={open}
