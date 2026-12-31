@@ -1,3 +1,4 @@
+import { screenLabel } from "../commonFunctions/access.js";
 import { modules } from "../staticData/data.js";
 import { VIEW } from "./views.js";
 import { uiFormName } from "../services/mappers.js";
@@ -43,12 +44,14 @@ export function roleMenus(user, data, canOpenReports = false) {
         seen.add(index);
         items.push({
           index,
-          label:
+          label: screenLabel(
+            modules[index],
             row.prompt ||
-            row.Prompt ||
-            row.functionName ||
-            row.Form ||
-            row.description,
+              row.Prompt ||
+              row.functionName ||
+              row.Form ||
+              row.description,
+          ),
           module: modules[index],
         });
       }

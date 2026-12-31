@@ -221,11 +221,17 @@ function registerFields(data) {
   if (data.accessVersion < 5) data.accessVersion = 5;
   return data;
 }
+// The menu label of a screen. This one also holds the reports, whatever its prompt.
+export const screenLabel = (form, label) =>
+  form === "Registered forms" ? "Forms & Reports" : label;
 // The label a registered form shows in the menu.
 export const prompt = (data, form) =>
-  (data["Registered forms"] || [])
-    .find((x) => x.Type === "Form" && x.Name === form)
-    ?.Prompt?.trim() || form;
+  screenLabel(
+    form,
+    (data["Registered forms"] || [])
+      .find((x) => x.Type === "Form" && x.Name === form)
+      ?.Prompt?.trim() || form,
+  );
 // Version 3: Accounting, Restrict and Hold were placeholders; drop them.
 function stripPlaceholders(data) {
   if (data.accessVersion < 3)
