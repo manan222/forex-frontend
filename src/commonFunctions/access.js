@@ -52,6 +52,10 @@ export function loginFunctions(user) {
     .flatMap((role) => role.Functions || []);
 }
 
+// Sign-in totalReportCount. Reports appear in the sidebar only when this is above 0.
+export const assignedReportCount = (user) =>
+  Number(user?.totalReportCount) || 0;
+
 export function permits(data, user, form, right = "View", today = dateKey()) {
   if (!user) return false;
   if (form === "Dashboard" && user.Dashboard === false) return false;
@@ -75,20 +79,26 @@ export function permits(data, user, form, right = "View", today = dateKey()) {
   );
 }
 
+const sameReport = (row, report) =>
+  row?.Report === report && row.Status !== "Inactive";
+
 // The name a user sees for a report, or null when no role grants it.
-export function reportLabel(data, user, report, today = dateKey()) {
+// `listed` is GenericList/GetUserReports in a server session.
+export function reportLabel(data, user, report, today = dateKey(), listed) {
   if (!user) return null;
+  if (listed) {
+    const granted = listed.find((row) => sameReport(row, report));
+    return granted ? granted.Display?.trim() || report : null;
+  }
   // A server login carries its own report grants.
   const granted = (user.Roles || [])
     .filter((role) => typeof role !== "string" && role.Status !== "Revoked")
     .flatMap((role) => role.Reports || [])
-    .find((x) => x.Report === report && x.Status !== "Inactive");
+    .find((x) => sameReport(x, report));
   if (granted) return granted.Display?.trim() || report;
   if (!registered(data, "Report", report)) return null;
   for (const r of userRoles(data, user, today)) {
-    const x = r.Reports?.find(
-      (x) => x.Report === report && x.Status !== "Inactive",
-    );
+    const x = r.Reports?.find((x) => sameReport(x, report));
     if (x) return x.Display?.trim() || report;
   }
   return null;

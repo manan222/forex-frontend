@@ -17,7 +17,8 @@ const viewable = (row) =>
   functionIndex(row) >= 0;
 
 // Sidebar groups: one per active role, listing each screen the role can view.
-export function roleMenus(user, data) {
+// `canOpenReports` is true when GenericList/GetUserReports returns a report.
+export function roleMenus(user, data, canOpenReports = false) {
   const groups = (user?.Roles || [])
     .map((role) =>
       typeof role === "string"
@@ -54,28 +55,40 @@ export function roleMenus(user, data) {
       return { name: role.Role, items };
     })
     .filter((role) => role.items.length);
-  return withReports(groups);
+  return withReports(groups, canOpenReports);
 }
 
-// Reports is listed once, just below Roles. The page itself still needs the Reports
-// right. Without Roles in the menu, Reports stays where a role grants it.
-function withReports(groups) {
+// Reports is listed once, just below Roles, when GetUserReports returns a report.
+// Without Roles in the menu, Reports stays where a role grants it, or is added
+// to the first group when that list is not empty.
+function withReports(groups, canOpenReports) {
   const isRoles = (item) => item.index === VIEW.roles;
   const isReports = (item) => item.index === VIEW.reports;
-  const home = groups.find((group) => group.items.some(isRoles));
-  if (!home) return groups;
   const module = modules[VIEW.reports];
   const reports = groups.flatMap((group) => group.items).find(isReports) || {
     index: VIEW.reports,
     label: module,
     module,
   };
-  return groups
-    .map((group) => {
-      const items = group.items.filter((item) => !isReports(item));
-      if (group === home)
-        items.splice(items.findIndex(isRoles) + 1, 0, reports);
-      return { ...group, items };
-    })
-    .filter((group) => group.items.length);
+  if (!canOpenReports)
+    return groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !isReports(item)),
+      }))
+      .filter((group) => group.items.length);
+  const home = groups.find((group) => group.items.some(isRoles));
+  if (home)
+    return groups
+      .map((group) => {
+        const items = group.items.filter((item) => !isReports(item));
+        if (group === home)
+          items.splice(items.findIndex(isRoles) + 1, 0, reports);
+        return { ...group, items };
+      })
+      .filter((group) => group.items.length);
+  if (groups.some((group) => group.items.some(isReports))) return groups;
+  if (!groups.length) return [{ name: module, items: [reports] }];
+  const [first, ...rest] = groups;
+  return [{ ...first, items: [...first.items, reports] }, ...rest];
 }

@@ -3,7 +3,10 @@ import { isOnline, onConnectionChange } from "../../services/connection.js";
 import {
   addCompanies,
   listAllBanks,
+  listBankChoices,
+  listCalendarPeriods,
   listCalendars,
+  listChartChoices,
   listCompanies,
   listCompanyChoices,
   listDeskBanks,
@@ -15,6 +18,7 @@ import {
   listRoles,
   listTTPayments,
   listTransfers,
+  listUserReports,
   listUsers,
 } from "../../services/deltaApi.js";
 import {
@@ -28,6 +32,7 @@ import { notifyError } from "../../components/notify.js";
 import { messages } from "../../services/apiErrors.js";
 import { beneficiariesOf } from "../records.js";
 import { needsOf } from "./pageNeeds.js";
+import { VIEW } from "../views.js";
 import {
   loadChart,
   loadLookups,
@@ -47,26 +52,37 @@ const empty = {
   payments: [],
   transfers: [],
   entries: [],
+  userReports: [],
 };
 const isTT = (row) => row.type === "TT payment";
 const isDesk = (row) => row.type === "Forex buy" || row.type === "Forex sell";
 
 // In a server session, load the lists the open screen needs each time it opens,
 // and again when the connection returns after some could not be read.
-export function useServerData({ enabled, view, username, workspace }) {
+export function useServerData({ enabled, session, view, username, workspace }) {
   const [lists, setLists] = useState(empty),
     [loaded, setLoaded] = useState(""), // Screen whose lists have arrived.
-    [attempt, setAttempt] = useState(0);
+    [attempt, setAttempt] = useState(0),
+    [userReportsReady, setUserReportsReady] = useState(false),
+    [userReportsOk, setUserReportsOk] = useState(false);
   const online = useSyncExternalStore(onConnectionChange, isOnline);
   const unread = useRef(false); // The lost connection stopped a request.
   // Compared while rendering, so a page is "loading" from its first render and
   // does not request the same records itself.
   const screen = view + "|" + username;
-  const loading = enabled && loaded !== screen;
+  const pageEnabled = enabled;
+  const loading = pageEnabled && loaded !== screen;
   const setList = (key, rows) => setLists((all) => ({ ...all, [key]: rows }));
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!session) {
+      setUserReportsReady(false);
+      setUserReportsOk(false);
+    }
+  }, [session]);
+
+  useEffect(() => {
+    if (!pageEnabled) return;
     // Leaving the page makes this run stale: its late answers are ignored.
     let live = true;
     const { patch, latest } = workspace;
@@ -82,7 +98,8 @@ export function useServerData({ enabled, view, username, workspace }) {
     // Load one list, show it, then save it to the workspace.
     async function load(needed, key, request, changes) {
       if (!needed) return null;
-      if (key) setList(key, []);
+      // Keep the session copy of GetUserReports until a later read replaces it.
+      if (key && key !== "userReports") setList(key, []);
       const rows = await request();
       if (!live) return null;
       if (key) setList(key, rows);
@@ -127,6 +144,13 @@ export function useServerData({ enabled, view, username, workspace }) {
         (Banks) => ({ Banks }),
       ),
       load(needs.banks, "Banks", listAllBanks, (Banks) => ({ Banks })),
+      load(
+        needs.reportBanks,
+        "Banks",
+        () =>
+          listBankChoices(latest.current.Banks, { posting: true, onError }),
+        (Banks) => ({ Banks }),
+      ),
       load(needs.users, "Users", listUsers, (Users) => ({ Users })),
       load(needs.roles, "Roles", listRoles, (Roles) => ({ Roles })),
       load(needs.forms, "Registered forms", listForms, (rows) => ({
@@ -152,10 +176,43 @@ export function useServerData({ enabled, view, username, workspace }) {
         }),
       ),
       load(
+        needs.reportCalendars,
+        "Calendars",
+        () => listCalendarPeriods(onError),
+        (rows) => ({
+          Calendars: rows,
+          Calendar: periodMap(rows),
+        }),
+      ),
+      load(
         needs.chart,
         null,
         () => loadChart(needs.chartRoots, onError),
         (rows) => ({ "Chart of accounts": rows }),
+      ),
+      load(
+        needs.reportChart,
+        null,
+        listChartChoices,
+        (rows) => ({ "Chart of accounts": rows }),
+      ),
+      // Dashboard reads this as soon as it opens, so the sidebar can show Reports.
+      load(
+        needs.userReports,
+        "userReports",
+        async () => {
+          try {
+            const rows = await listUserReports();
+            setUserReportsOk(true);
+            setUserReportsReady(true);
+            return rows;
+          } catch (err) {
+            setUserReportsOk(false);
+            setUserReportsReady(true);
+            throw err;
+          }
+        },
+        () => ({}),
       ),
     ];
     // Transactions and opening balances hold company, bank and account ids. They
@@ -230,7 +287,7 @@ export function useServerData({ enabled, view, username, workspace }) {
     }
     // Pages read the chart from the workspace, which keeps the last copy. Clear it
     // like the lists above, so a failed load does not show old accounts.
-    if (needs.chart) patch({ "Chart of accounts": [] });
+    if (needs.chart || needs.reportChart) patch({ "Chart of accounts": [] });
     settle(masters())
       .then(() => live && settle(transactions()))
       .finally(() => {
@@ -240,12 +297,23 @@ export function useServerData({ enabled, view, username, workspace }) {
       live = false;
       setLoaded("");
     };
-  }, [enabled, view, username, attempt]);
+  }, [pageEnabled, view, username, attempt]);
 
   // Wait for `loading`: the failed run must end before the next one starts.
   useEffect(() => {
     if (online && !loading && unread.current) setAttempt((n) => n + 1);
   }, [online, loading]);
 
-  return { lists, setList, loading, clearLists: () => setLists(empty) };
+  return {
+    lists,
+    setList,
+    loading,
+    userReportsReady,
+    userReportsOk,
+    clearLists: () => {
+      setLists(empty);
+      setUserReportsReady(false);
+      setUserReportsOk(false);
+    },
+  };
 }

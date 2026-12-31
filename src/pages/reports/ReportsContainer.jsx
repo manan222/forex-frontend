@@ -32,7 +32,8 @@ const fromAddress = () => ({
 
 export function ReportsContainer() {
   const app = useApp();
-  const { api, data, user, can, load, catalogs, modal, show, close } = app;
+  const { api, data, user, can, load, catalogs, modal, show, close, lists } =
+    app;
   // `book` is the position in `books`, `report` a REPORT name or null.
   const [{ book, report }, setPage] = useState(fromAddress);
   useEffect(() => {
@@ -41,7 +42,13 @@ export function ReportsContainer() {
     return () => window.removeEventListener("popstate", onBack);
   }, []);
   function open(nextBook, nextReport) {
-    history.replaceState(null, "", reportPath(nextBook, nextReport));
+    const path = reportPath(nextBook, nextReport);
+    // View opens the report in a new tab and leaves the overview where it is.
+    if (nextReport) {
+      window.open(path, "_blank", "noopener,noreferrer");
+      return;
+    }
+    history.replaceState(null, "", path);
     setPage({ book: nextBook, report: nextReport });
     window.scrollTo(0, 0);
   }
@@ -53,7 +60,13 @@ export function ReportsContainer() {
       names={[...unvaluedOpenings(bookData), ...unvaluedRows(bookData)]}
     />
   );
-  const labelOf = (name) => reportLabel(data, user, name);
+  const assigned = api
+    ? app.userReportsOk
+      ? lists.userReports
+      : []
+    : null;
+  const labelOf = (name) =>
+    reportLabel(data, user, name, undefined, assigned);
   // The examples are part of the app. An empty report must not be downloaded.
   const hidden = useHidden() && book === 0;
   const reportLines = hidden ? [] : lines;
@@ -64,7 +77,7 @@ export function ReportsContainer() {
   async function newVoucher() {
     const ready = await load(
       async () => {
-        await catalogs.companies();
+        await catalogs.companyChoices();
         return true;
       },
       { title: "Double-entry voucher" },
@@ -99,7 +112,14 @@ export function ReportsContainer() {
     );
   }
 
-  // A link to a report the user's roles do not grant shows the overview.
+  // A new tab waits for GetUserReports before it decides the report is missing.
+  if (report && api && !app.userReportsOk && app.loading)
+    return (
+      <div className="reports">
+        {missingRates}
+      </div>
+    );
+  // A link to a report the user is not assigned shows the overview.
   const title = report && labelOf(report);
   if (title && report === REPORT.receivables)
     return (
@@ -146,6 +166,7 @@ export function ReportsContainer() {
         lines={lines}
         canPrint={canPrint}
         labelOf={labelOf}
+        reports={assigned}
         onBook={(next) => open(next, null)}
         onOpen={(name) => open(book, name)}
         onVoucher={canPost ? newVoucher : null}

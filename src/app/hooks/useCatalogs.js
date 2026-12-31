@@ -64,6 +64,18 @@ export function useCatalogs({ api, workspace, setList }) {
     patch({ Companies: rows });
   }
 
+  // Companies of the Reports voucher, from GenericList/GetCompanies.
+  async function companyChoices() {
+    if (!api) return;
+    const rows = await orElse(
+      listCompanyChoices(latest.current.Companies, { all: true, onError }),
+      null,
+    );
+    if (!rows) return;
+    setList("Companies", rows);
+    patch({ Companies: rows });
+  }
+
   // Transaction forms take their banks from GenericList. Every form but the first
   // steps of a TT payment posts to the bank it chooses.
   const banksFor = (tt, desk, funding) => {
@@ -213,6 +225,7 @@ export function useCatalogs({ api, workspace, setList }) {
     lookups,
     openLookup,
     companies,
+    companyChoices,
     trade,
     searchAccounts,
     searchTransGlCodes,

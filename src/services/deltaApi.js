@@ -11,6 +11,7 @@ export * from "./endpoints/journals.js";
 export * from "./endpoints/lookups.js";
 export * from "./endpoints/openingBalances.js";
 export * from "./endpoints/payments.js";
+export * from "./endpoints/reports.js";
 export * from "./endpoints/roles.js";
 export * from "./endpoints/session.js";
 export * from "./endpoints/transfers.js";

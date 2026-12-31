@@ -5,15 +5,17 @@ import { VIEW as V } from "../views.js";
 // useCatalogs.js.
 const screens = {
   // TT payments hold a company id. The listing shows its name.
-  companyChoices: [V.payments, V.approvals],
-  companies: [V.companies, V.beneficiaries, V.openingBalances, V.reports],
+  companyChoices: [V.payments, V.approvals, V.reports],
+  companies: [V.companies, V.beneficiaries, V.openingBalances],
   // Desk tickets hold bank ids. The listing shows their names.
   deskBanks: [V.forexDesk],
-  banks: [V.banks, V.reports],
+  banks: [V.banks],
+  reportBanks: [V.reports],
   desks: [V.dashboard, V.transactions, V.forexDesk, V.reports],
   payments: [V.dashboard, V.transactions, V.payments, V.approvals, V.reports],
   transfers: [V.dashboard, V.transactions, V.transfers],
   journals: [V.reports],
+  userReports: [V.dashboard, V.reports],
   // The ledger behind company balances and reports counts these too.
   openings: [V.openingBalances, V.companies, V.reports],
   users: [V.users],
@@ -21,9 +23,11 @@ const screens = {
   forms: [V.registeredForms],
   lookups: [V.listsOfValues],
   // The Calendar page lists calendars. Vouchers in Reports also need the periods.
-  calendars: [V.calendar, V.reports],
+  calendars: [V.calendar],
+  reportCalendars: [V.reports],
   periods: [V.reports],
-  chart: [V.chartOfAccounts, V.openingBalances, V.reports],
+  chart: [V.chartOfAccounts, V.openingBalances],
+  reportChart: [V.reports],
 };
 
 export function needsOf(view) {

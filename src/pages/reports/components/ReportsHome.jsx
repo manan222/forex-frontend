@@ -15,6 +15,7 @@ export function ReportsHome({
   lines,
   canPrint,
   labelOf,
+  reports,
   onBook,
   onOpen,
   onVoucher,
@@ -42,7 +43,7 @@ export function ReportsHome({
       </header>
       <BookSwitch book={book} lines={lines} onChange={onBook} />
       <ExampleIntro book={book} onOpen={onOpen} />
-      <ReportCards labelOf={labelOf} onOpen={onOpen} />
+      <ReportCards reports={reports} labelOf={labelOf} onOpen={onOpen} />
       <LedgerIntegrity lines={lines} data={data} />
       {onVoucher && (
         <section className="voucher">

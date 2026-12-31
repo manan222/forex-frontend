@@ -59,23 +59,40 @@ export function App() {
 
   const missing = view === VIEW.notFound;
   const name = modules[view];
-  const can = (form, right = "View") => permits(data, user, form, right);
-  const menus = roleMenus(user, data);
-  // The page a signed-in user starts on: the dashboard, or else the first page
-  // their roles allow.
-  const first = menus.flatMap((role) => role.items)[0]?.index;
-  const home = can("Dashboard") ? VIEW.dashboard : (first ?? VIEW.dashboard);
-  // Protects every dashboard page, see redirectFor.
-  const redirect = ready ? redirectFor(!!user, routeOf(home).path) : "";
+  const permitted = (form, right = "View") =>
+    permits(data, user, form, right);
+  const sessionOn = ready && api && !!user;
+  const reportsPage = view === VIEW.reports;
 
   const server = useServerData({
-    // No requests for a page the user may not open or is about to leave.
-    enabled: ready && api && !!user && !redirect && can(name),
+    // No requests for a page the user may not open. Reports still loads so
+    // GetUserReports can decide whether the page may open.
+    enabled: sessionOn && (permitted(name) || reportsPage),
+    session: sessionOn,
     view,
     username: session.username,
     workspace,
   });
-  const { lists, setList, loading } = server;
+  const { lists, setList, loading, userReportsOk, userReportsReady } = server;
+  const canOpenReports = api
+    ? userReportsOk && lists.userReports.length > 0
+    : permitted("Reports");
+  const can = (form, right = "View") =>
+    permitted(form, right) ||
+    (form === "Reports" &&
+      canOpenReports &&
+      (right === "View" || right === "Print"));
+  const reportsChecking =
+    api && reportsPage && !userReportsReady;
+  const menus = roleMenus(user, data, canOpenReports);
+  // The page a signed-in user starts on: the dashboard, or else the first page
+  // their roles allow.
+  const first = menus.flatMap((role) => role.items)[0]?.index;
+  const home = can("Dashboard")
+    ? VIEW.dashboard
+    : (first ?? (canOpenReports ? VIEW.reports : VIEW.dashboard));
+  // Protects every dashboard page, see redirectFor.
+  const redirect = ready ? redirectFor(!!user, routeOf(home).path) : "";
   const catalogs = useCatalogs({ api, workspace, setList });
 
   const transactions = useTransactions({
@@ -149,6 +166,7 @@ export function App() {
     lists,
     setList,
     loading: api && loading,
+    userReportsOk,
     patch,
     update,
     latest: workspace.latest,
@@ -213,7 +231,9 @@ export function App() {
           <div className="content">
             {missing ? (
               <NotFound onBack={() => go(home, { replace: true })} />
-            ) : can(name) ? (
+            ) : reportsChecking ? (
+              <PageSkeleton />
+            ) : can(name) || (reportsPage && canOpenReports) ? (
               <ErrorBoundary key={view}>
                 <Page key={view} />
               </ErrorBoundary>

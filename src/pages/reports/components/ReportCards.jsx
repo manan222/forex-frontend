@@ -1,31 +1,43 @@
 import React from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Landmark } from "lucide-react";
 import { reportCards } from "../reportTypes.js";
 
-// Reports the user's roles grant. `labelOf` returns the name their role gives a
-// report, or null when it is not granted.
-export function ReportCards({ labelOf, onOpen }) {
+const cardOf = (name) => reportCards.find((card) => card.name === name);
+
+// Reports assigned to the signed-in user. `reports` is GenericList/GetUserReports
+// in a server session. `labelOf` names a report in a demo session.
+export function ReportCards({ reports, labelOf, onOpen }) {
+  const rows = reports
+    ? reports.map((row) => ({
+        name: row.Report,
+        label: row.Display?.trim() || row.Report,
+      }))
+    : reportCards
+        .map(({ name }) => {
+          const label = labelOf(name);
+          return label ? { name, label } : null;
+        })
+        .filter(Boolean);
   return (
     <div className="report-grid">
-      {reportCards.map(({ name, Icon, about }) => {
-        const label = labelOf(name);
+      {rows.map(({ name, label }) => {
+        const card = cardOf(name);
+        const Icon = card?.Icon || Landmark;
         return (
-          label && (
-            <section key={name}>
-              <h2>
-                <Icon />
-                {label}
-              </h2>
-              <p>{about}</p>
-              <button
-                className="outline"
-                onClick={() => onOpen(name)}
-                aria-label={"Open " + label}
-              >
-                Open report <ArrowRight />
-              </button>
-            </section>
-          )
+          <section key={name}>
+            <h2>
+              <Icon />
+              {label}
+            </h2>
+            {card?.about && <p>{card.about}</p>}
+            <button
+              className="outline"
+              onClick={() => onOpen(name)}
+              aria-label={"View " + label}
+            >
+              View <ArrowRight />
+            </button>
+          </section>
         );
       })}
     </div>

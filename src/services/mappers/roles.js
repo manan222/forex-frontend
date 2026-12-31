@@ -1,3 +1,4 @@
+import { reportNames } from "../../staticData/data.js";
 import { apiFormName, uiFormName } from "./forms.js";
 import {
   active,
@@ -50,14 +51,43 @@ export function mapRoleFunction(raw = {}) {
   };
 }
 
+const compactName = (name) =>
+  String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+// The registered report name, from a role row or GenericList/GetUserReports.
+export function reportNameOf(raw = {}) {
+  const named =
+    field(
+      raw,
+      "reportName",
+      "Report",
+      "functionName",
+      "formName",
+      "name",
+      "prompt",
+      "Prompt",
+      "displayName",
+      "Display",
+      "description",
+    ) || "";
+  return (
+    reportNames.find((item) => compactName(item) === compactName(named)) ||
+    named
+  );
+}
+
 export function mapRoleReport(raw = {}) {
   return {
-    id: raw.id,
-    Report: raw.reportName || raw.Report || raw.name || "",
-    Display: raw.displayName || raw.Display || "",
-    Status: raw.Status || (raw.status === false ? "Inactive" : "Active"),
-    formId: raw.formId || 0,
-    operatingUnit: raw.operatingUnit || "",
+    id: field(raw, "id"),
+    Report: reportNameOf(raw),
+    Display:
+      field(raw, "displayName", "Display", "prompt", "Prompt", "description") ||
+      "",
+    Status: active(field(raw, "status", "Status")),
+    formId: field(raw, "formId") || 0,
+    operatingUnit: field(raw, "operatingUnit") || "",
   };
 }
 

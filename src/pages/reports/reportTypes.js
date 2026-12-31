@@ -69,8 +69,16 @@ export const books = [
   { name: "Ageing example", path: "/reports/ageing" },
 ];
 
-// Two reports can be opened by link. The others keep the page's own address.
-const paths = { [REPORT.receivables]: "/receivables", [REPORT.tt]: "/tt" };
+// Each report has its own address, so View can open it in a new tab.
+const paths = {
+  [REPORT.ledger]: "/ledger",
+  [REPORT.trial]: "/trial-balance",
+  [REPORT.receivables]: "/receivables",
+  [REPORT.payables]: "/payables",
+  [REPORT.journal]: "/journal",
+  [REPORT.banks]: "/bank-dealer-ledgers",
+  [REPORT.tt]: "/tt",
+};
 export const reportPath = (book, report) =>
   books[book].path + (paths[report] || "");
 
@@ -84,4 +92,6 @@ export function bookFromPath(path) {
   return path.includes("/example") ? 1 : 0;
 }
 export const reportFromPath = (path) =>
-  Object.keys(paths).find((report) => path.endsWith(paths[report])) || null;
+  Object.keys(paths)
+    .sort((a, b) => paths[b].length - paths[a].length)
+    .find((report) => path.endsWith(paths[report])) || null;

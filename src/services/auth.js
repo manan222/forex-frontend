@@ -261,6 +261,21 @@ function loginUser(raw) {
   return roles ? { ...user, roles } : user;
 }
 
+// Sign-in may put totalReportCount on the answer or on the nested user.
+function reportCountIn(raw, depth = 0) {
+  if (!raw || typeof raw !== "object" || depth > 4) return undefined;
+  const value = raw.totalReportCount ?? raw.TotalReportCount;
+  if (value !== undefined && value !== null && value !== "") {
+    const count = Number(value);
+    if (Number.isFinite(count)) return count;
+  }
+  for (const key of ["user", "currentUser", "appUser", "result", "data"]) {
+    const nested = reportCountIn(raw[key], depth + 1);
+    if (nested !== undefined) return nested;
+  }
+  return undefined;
+}
+
 // Login may return roles without their screens. Read the missing ones so the
 // menu can be built, then store the completed profile.
 async function withRoleFunctions(user) {
@@ -310,6 +325,8 @@ function apiProfile(signedIn, login, data) {
   if (!user.Username) user.Username = login.trim();
   if (!user["First name"]) user["First name"] = user.Username;
   if (!user["Last name"]) user["Last name"] = "";
+  const count = reportCountIn(signedIn);
+  if (count !== undefined) user.totalReportCount = count;
   storeApiSession(user);
   return user;
 }
