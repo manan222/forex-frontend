@@ -1,11 +1,4 @@
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  BookOpen,
-  Landmark,
-  NotebookTabs,
-  Scale,
-} from "lucide-react";
+import { sameText } from "../../commonFunctions/text.js";
 
 // Registered report names. Role grants use these exact names.
 export const REPORT = {
@@ -18,94 +11,72 @@ export const REPORT = {
   tt: "TT ledger · USD",
 };
 
-// Headings of the overview, in order.
+// Categories of the listing.
 const LEDGERS = "Ledgers and journals";
 const BALANCES = "Balances and ageing";
-export const reportGroups = [LEDGERS, BALANCES];
 
-export const reportCards = [
+export const reportDetails = [
   {
     name: REPORT.ledger,
-    group: LEDGERS,
-    Icon: BookOpen,
+    category: LEDGERS,
     about:
       "Trace account movements and running balances by reference, date and currency.",
   },
   {
     name: REPORT.trial,
-    group: BALANCES,
-    Icon: Scale,
+    category: BALANCES,
     about:
       "Compare debit and credit balances by account group, with foreign amounts and effective rates.",
   },
   {
     name: REPORT.receivables,
-    group: BALANCES,
-    Icon: ArrowDownLeft,
+    category: BALANCES,
     about:
       "Filter unpaid debits by age and download individual or bulk client statements.",
   },
   {
     name: REPORT.payables,
-    group: BALANCES,
-    Icon: ArrowUpRight,
+    category: BALANCES,
     about:
       "Review client advances, pending TT settlements and outstanding loans.",
   },
   {
     name: REPORT.journal,
-    group: LEDGERS,
-    Icon: NotebookTabs,
+    category: LEDGERS,
     about:
       "Inspect both sides of each transaction, including opening entries and vouchers.",
   },
   {
     name: REPORT.banks,
-    group: LEDGERS,
-    Icon: Landmark,
+    category: LEDGERS,
     about: "Reconcile bank, cash and dealer accounts across currencies.",
   },
   {
     name: REPORT.tt,
-    group: LEDGERS,
-    Icon: Landmark,
+    category: LEDGERS,
     about:
       "Review client debits, clearing, bank costs and exchange differences across both authorisations.",
   },
 ];
 
-// The books a report can read: this workspace, or one of two fixed examples.
-export const books = [
-  { name: "Workspace", path: "/reports" },
-  { name: "Worked example", path: "/reports/example" },
-  { name: "Ageing example", path: "/reports/ageing" },
-];
-
-// Each report has its own address, so View can open it in a new tab.
-const paths = {
-  [REPORT.ledger]: "/ledger",
-  [REPORT.trial]: "/trial-balance",
-  [REPORT.receivables]: "/receivables",
-  [REPORT.payables]: "/payables",
-  [REPORT.journal]: "/journal",
-  [REPORT.banks]: "/bank-dealer-ledgers",
-  [REPORT.tt]: "/tt",
-};
 // False for a report the server lists but this app does not have.
-export const hasReport = (name) => !!paths[name];
-export const reportPath = (book, report) =>
-  books[book].path + (paths[report] || "");
+export const hasReport = (name) =>
+  reportDetails.some((report) => report.name === name);
 
-// Every address of the Reports page.
-export const reportPaths = books.flatMap((book) =>
-  ["", ...Object.values(paths)].map((path) => book.path + path),
-);
+// The listing, and the page that shows the report named in `reportName`, e.g.
+// /reports/view?reportName=General%20ledger.
+export const REPORTS_PATH = "/reports";
+export const REPORT_VIEW_PATH = "/reports/view";
+export const reportAddress = (name) =>
+  REPORT_VIEW_PATH + "?reportName=" + encodeURIComponent(name);
 
-export function bookFromPath(path) {
-  if (path.includes("/ageing")) return 2;
-  return path.includes("/example") ? 1 : 0;
+// The report an address asks for, or null for the listing. A name this app does
+// not have is returned as it is.
+export function reportFromAddress(address) {
+  const [path, query] = address.split("?");
+  if (path.replace(/\/+$/, "") !== REPORT_VIEW_PATH) return null;
+  const asked = new URLSearchParams(query).get("reportName");
+  if (!asked) return null;
+  const known = reportDetails.find(({ name }) => sameText(name, asked));
+  return known ? known.name : asked;
 }
-export const reportFromPath = (path) =>
-  Object.keys(paths)
-    .sort((a, b) => paths[b].length - paths[a].length)
-    .find((report) => path.endsWith(paths[report])) || null;

@@ -8,9 +8,12 @@ import {
 } from "../../routes/index.js";
 import { VIEW } from "../views.js";
 
+// The address with its query, which names the open report.
+const address = () => location.pathname + location.search;
+
 function currentRoute() {
   openOldLink();
-  const path = location.pathname;
+  const path = address();
   if (isUnknown()) return { view: VIEW.notFound, path };
   return { view: dashboardRoute()?.view ?? VIEW.dashboard, path };
 }
@@ -30,7 +33,7 @@ export function useRoute(onLeave) {
   }, []);
   function go(view, { replace = false } = {}) {
     goTo(routeOf(view).path, replace);
-    setRoute({ view, path: location.pathname });
+    setRoute({ view, path: address() });
     onLeave();
     window.scrollTo(0, 0);
   }

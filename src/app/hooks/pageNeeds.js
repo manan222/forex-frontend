@@ -1,7 +1,7 @@
 import {
   REPORT,
-  bookFromPath,
-  reportFromPath,
+  hasReport,
+  reportFromAddress,
 } from "../../pages/reports/reportTypes.js";
 import { VIEW as V } from "../views.js";
 
@@ -31,22 +31,23 @@ const screens = {
   reportChart: [V.reports],
 };
 
-// Which lists an address of the Reports page needs. The example books are part
-// of the app, and only the Journal report shows the journals of the server.
-const EXAMPLE = "example",
-  JOURNAL = "journal",
-  LEDGER = "ledger";
+// The part of the Reports page that is open. Only the Journal report shows the
+// journals of the server. A report this app does not have shows no figures.
+const JOURNAL = "journal",
+  LEDGER = "ledger",
+  MISSING = "missing";
 export function partOf(view, path) {
   if (view !== V.reports) return "";
-  if (bookFromPath(path)) return EXAMPLE;
-  return reportFromPath(path) === REPORT.journal ? JOURNAL : LEDGER;
+  const report = reportFromAddress(path);
+  if (report && !hasReport(report)) return MISSING;
+  return report === REPORT.journal ? JOURNAL : LEDGER;
 }
 
 export function needsOf(view, part) {
   const needs = Object.fromEntries(
     Object.entries(screens).map(([key, views]) => [
       key,
-      views.includes(view) && (part !== EXAMPLE || key === "userReports"),
+      views.includes(view) && (part !== MISSING || key === "userReports"),
     ]),
   );
   needs.journals = part === JOURNAL;

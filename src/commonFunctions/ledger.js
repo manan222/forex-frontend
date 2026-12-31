@@ -1,6 +1,6 @@
 import { transferEntries } from "./transfer.js";
 import { isValued, ttEntries } from "./tt.js";
-import { ago, dateKey, seed, CASH_ACCOUNT } from "../staticData/data.js";
+import { dateKey, CASH_ACCOUNT } from "../staticData/data.js";
 
 // Signed integer hundredths. A positive amount is a debit.
 import { openedOn } from "./openedOn.js";
@@ -16,128 +16,6 @@ const bankAccount = (data, name) => {
   return !use || use === "Desk" ? desk(name) : bankName(name);
 };
 const capital = "Opening equity";
-export const scenario = {
-  ...seed,
-
-  Banks: seed.Banks.slice(0, 2).map((b, i) => ({
-    ...b,
-    Currency: i ? "UGX" : "USD",
-    "Opening balance": i ? 12000000 : 5000,
-    usdRate: i ? 3800 : 1,
-    "Opening date": ago(6),
-  })),
-  Companies: seed.Companies.map((c, i) => ({
-    ...c,
-    Country: ["Uganda", "Kenya", "Uganda"][i],
-    "Credit limit": 10000000 / 3800,
-  })),
-  "Opening balances": [],
-  rows: [
-    ["Forex buy", 1000, "USD", 3800, 5],
-    ["Forex sell", 400, "USD", 3850, 5],
-    [
-      "TT payment",
-      500,
-      "USD",
-      3800,
-      4,
-      {
-        mode: "Credit",
-        company: "Atlas Motors",
-        beneficiary: "Japan Motors",
-        fee: 25000,
-        status: "Approved",
-      },
-    ],
-    ["Transfer", 200, "USD", 3800, 3, { company: "Apex Trading", fee: 10000 }],
-    [
-      "Bank transfer",
-      300000,
-      "UGX",
-      1,
-      2,
-      { bank: "Absa", destination: "Stanbic", fee: 2500 },
-    ],
-    [
-      "Expense",
-      80000,
-      "UGX",
-      1,
-      2,
-      { bank: "Absa", account: "5-10-01-01-0001 · Office rent" },
-    ],
-    ["Loan receipt", 2500000, "UGX", 1, 1, { bank: "Absa" }],
-    [
-      "TT payment",
-      250,
-      "USD",
-      3800,
-      0,
-      {
-        mode: "Cash",
-        company: "Nile Exports",
-        beneficiary: "Prime Imports",
-        fee: 15000,
-        status: "Pending",
-      },
-    ],
-  ].map(([type, amount, currency, rate, n, extra], i) => ({
-    id: "EX-00" + (i + 1),
-    date: ago(n),
-    bank: "Stanbic",
-    type,
-    amount,
-    currency,
-    rate,
-    target: "UGX",
-    usdRate: 3800,
-    fee: 0,
-    status: "Posted",
-    ...extra,
-  })),
-  vouchers: [
-    {
-      id: "JV-000",
-      date: ago(6),
-      debit: bankName("Stanbic"),
-      credit: capital,
-      currency: "USD",
-      amount: 2000,
-      usdRate: 1,
-      note: "Fund the settlement bank",
-    },
-    {
-      id: "JV-001",
-      date: ago(6),
-      debit: desk("Stanbic"),
-      credit: capital,
-      currency: "UGX",
-      amount: 10000000,
-      usdRate: 3800,
-      note: "Fund the dealer till",
-    },
-    {
-      id: "JV-002",
-      date: ago(1),
-      debit: bankName("Absa"),
-      credit: clientName("Nile Exports"),
-      currency: "UGX",
-      amount: 600000,
-      usdRate: 3800,
-      note: "Client advance",
-    },
-    {
-      id: "JV-003",
-      date: dateKey(),
-      debit: bankName("Absa"),
-      credit: clientName("Atlas Motors"),
-      currency: "UGX",
-      amount: 500000,
-      usdRate: 3800,
-      note: "Partial collection",
-    },
-  ],
-};
 // An opening balance needs units per USD to enter the USD ledger. The server can
 // leave that rate out, and one is never made up.
 const canValue = (currency, amount, usdRate) =>
@@ -299,10 +177,7 @@ export function journal(data) {
     }
     if (
       r.type === "TT payment" &&
-      (r.ttVersion === 2 ||
-        (r.status === "Pending" &&
-          data !== scenario &&
-          !r.id.startsWith("EX-")))
+      (r.ttVersion === 2 || r.status === "Pending")
     ) {
       lines.push(...ttEntries(r));
       continue;

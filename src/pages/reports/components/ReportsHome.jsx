@@ -2,17 +2,14 @@ import React from "react";
 import { Download, Plus } from "lucide-react";
 import { csv } from "../../../documents/csv.js";
 import { journalHeader, journalRow } from "../buildReport.js";
-import { BookSwitch } from "./BookSwitch.jsx";
-import { ExampleIntro } from "./ExampleIntro.jsx";
 import { LedgerIntegrity } from "./LedgerIntegrity.jsx";
 import { PostingRules } from "./PostingRules.jsx";
-import { ReportCards } from "./ReportCards.jsx";
+import { ReportList } from "./ReportList.jsx";
 
 // Overview of the reports. `onVoucher` is null when vouchers cannot be posted.
 // `busy` is true while the reports of the user are still being read, `loading`
 // while the ledger is. Its totals and checks would be wrong until then.
 export function ReportsHome({
-  book,
   data,
   lines,
   canPrint,
@@ -20,15 +17,11 @@ export function ReportsHome({
   reports,
   busy,
   loading,
-  onBook,
   onOpen,
   onVoucher,
 }) {
   const exportJournal = () =>
-    csv(book ? "Example journal" : "Full journal", [
-      journalHeader,
-      ...lines.map(journalRow),
-    ]);
+    csv("Full journal", [journalHeader, ...lines.map(journalRow)]);
   return (
     <>
       <header className="heading">
@@ -57,9 +50,7 @@ export function ReportsHome({
           )}
         </div>
       </header>
-      <BookSwitch book={book} lines={lines} onChange={onBook} />
-      <ExampleIntro book={book} onOpen={onOpen} />
-      <ReportCards
+      <ReportList
         reports={reports}
         labelOf={labelOf}
         busy={busy}

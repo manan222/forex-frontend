@@ -1,10 +1,8 @@
 import React, { useMemo } from "react";
 import { useApp } from "../../app/AppContext.js";
 import { reportLabel } from "../../commonFunctions/access.js";
-import { ageingBook } from "../../commonFunctions/ageing.js";
 import {
   journal,
-  scenario,
   unvaluedOpenings,
   unvaluedRows,
 } from "../../commonFunctions/ledger.js";
@@ -12,6 +10,7 @@ import { saveJournal } from "../../services/deltaApi.js";
 import { journalLinesFrom } from "../../services/mappers.js";
 import { CardSkeleton } from "../../components/Loaders.jsx";
 import { useHidden } from "../../components/useListed.js";
+import { ReportMissing } from "./components/ReportMissing.jsx";
 import { ReportPage } from "./components/ReportPage.jsx";
 import { ReportsHome } from "./components/ReportsHome.jsx";
 import { VoucherForm } from "./components/VoucherForm.jsx";
@@ -19,44 +18,37 @@ import { MissingRates } from "./components/MissingRates.jsx";
 import { ReceivablesReport } from "./receivables/ReceivablesReport.jsx";
 import {
   REPORT,
-  bookFromPath,
-  books,
-  reportFromPath,
-  reportPath,
+  REPORTS_PATH,
+  hasReport,
+  reportAddress,
+  reportFromAddress,
 } from "./reportTypes.js";
 import { nextVoucherId } from "./voucher.js";
+
+// Named on the reports and their downloads as the source of the figures.
+const bookName = "Workspace";
 
 export function ReportsContainer() {
   const app = useApp();
   const { api, data, user, can, load, catalogs, modal, show, close, lists } =
     app;
-  // `book` is the position in `books`, `report` a REPORT name or null.
-  const book = bookFromPath(app.path);
-  const report = reportFromPath(app.path);
-  function open(nextBook, nextReport) {
-    const path = reportPath(nextBook, nextReport);
-    // View opens the report in a new tab and leaves the overview where it is.
-    if (nextReport) {
-      window.open(path, "_blank", "noopener,noreferrer");
-      return;
-    }
-    app.swap(path);
-  }
+  // A REPORT name, or null for the overview.
+  const report = reportFromAddress(app.path);
+  // View opens the report in a new tab and leaves the overview where it is.
+  const open = (name) =>
+    window.open(reportAddress(name), "_blank", "noopener,noreferrer");
+  const back = () => app.swap(REPORTS_PATH);
 
-  const bookData = [data, scenario, ageingBook][book];
-  const lines = useMemo(() => journal(bookData), [bookData]);
+  const lines = useMemo(() => journal(data), [data]);
   const missingRates = (
-    <MissingRates
-      names={[...unvaluedOpenings(bookData), ...unvaluedRows(bookData)]}
-    />
+    <MissingRates names={[...unvaluedOpenings(data), ...unvaluedRows(data)]} />
   );
   const assigned = api ? (app.userReportsOk ? lists.userReports : []) : null;
   const labelOf = (name) => reportLabel(data, user, name, undefined, assigned);
-  // The examples are part of the app. An empty report must not be downloaded.
-  const hidden = useHidden() && book === 0;
+  // An empty report must not be downloaded.
+  const hidden = useHidden();
   const reportLines = hidden ? [] : lines;
   const canPrint = can("Reports", "Print") && !hidden;
-  const back = () => open(book, null);
 
   async function newVoucher() {
     const ready = await load(
@@ -104,18 +96,18 @@ export function ReportsContainer() {
         <CardSkeleton />
       </div>
     );
-  // A link to a report the user is not assigned shows the overview.
   const title = report && labelOf(report);
+  if (report && !(title && hasReport(report)))
+    return <ReportMissing title={title} back={back} />;
   if (title && report === REPORT.receivables)
     return (
       <>
         {missingRates}
         <ReceivablesReport
-          key={book}
           title={title}
-          companies={bookData.Companies}
+          companies={data.Companies}
           lines={reportLines}
-          bookName={books[book].name}
+          bookName={bookName}
           canPrint={canPrint}
           back={back}
         />
@@ -126,36 +118,32 @@ export function ReportsContainer() {
       <div className="reports">
         {missingRates}
         <ReportPage
-          key={book + report}
+          key={report}
           name={report}
           title={title}
-          data={bookData}
+          data={data}
           lines={reportLines}
-          // Server journals belong to the workspace, not to the examples.
-          journals={book === 0 && !hidden ? data.journals || [] : []}
-          bookName={books[book].name}
+          journals={!hidden ? data.journals || [] : []}
+          bookName={bookName}
           canPrint={canPrint}
-          busy={book === 0 && app.loading}
+          busy={app.loading}
           back={back}
         />
       </div>
     );
-  const canPost =
-    book === 0 && can("Reports", "Create") && can("Reports", "Post");
+  const canPost = can("Reports", "Create") && can("Reports", "Post");
   return (
     <div className="reports">
       {missingRates}
       <ReportsHome
-        book={book}
-        data={bookData}
+        data={data}
         lines={lines}
         canPrint={canPrint}
         labelOf={labelOf}
         reports={assigned}
         busy={waiting}
-        loading={book === 0 && app.loading}
-        onBook={(next) => open(next, null)}
-        onOpen={(name) => open(book, name)}
+        loading={app.loading}
+        onOpen={open}
         onVoucher={canPost ? newVoucher : null}
       />
       {modal?.voucher && (

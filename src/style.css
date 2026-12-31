@@ -1399,7 +1399,6 @@ dialog:has(.dealer) article header {
   margin-top: 7px;
   font-size: 13px;
 }
-.report-mode,
 .reports h2,
 .integrity-grid > div,
 .report-filters {
@@ -1407,88 +1406,13 @@ dialog:has(.dealer) article header {
   gap: 10px;
   align-items: center;
 }
-.report-mode {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-}
-.report-mode .seg {
-  background: white;
-  border: 1px solid var(--border);
-}
-.report-mode .seg button {
-  font-size: 13px;
-  padding: 7px 13px;
-}
-.report-mode .seg .on {
-  background: var(--solar);
-  box-shadow: none;
-}
-.report-group {
+.report-list {
   margin-bottom: 24px;
 }
-.report-group h2 {
-  margin-bottom: 12px;
-  font-size: 15px;
-}
-.report-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
-  gap: 14px;
-}
-/* The button of a card covers it, so a click anywhere opens the report. */
-.report-grid section {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 18px;
-}
-.report-grid section > div {
-  flex: 1;
-  min-width: 0;
-}
-.report-grid h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 610;
-  letter-spacing: -0.03em;
-}
-.report-grid button {
-  padding: 4px;
-  color: var(--muted);
-}
-.report-grid button:hover {
-  background: none;
-}
-.report-grid button::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius);
-}
-.report-grid button:focus-visible {
-  outline: none;
-}
-.report-grid button:focus-visible::after {
-  outline: 2px solid #819006;
-  outline-offset: -3px;
-}
-.report-grid section:not(.unavailable):hover {
-  border-color: #c9ccc4;
-}
-.report-grid .unavailable {
-  background: var(--soft);
-}
-.report-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--soft);
+.report-about {
+  display: block;
+  min-width: 260px;
+  white-space: normal;
 }
 .reports h2 svg {
   height: 20px;
@@ -1499,30 +1423,8 @@ dialog:has(.dealer) article header {
   color: #62665e;
   max-width: 80ch;
 }
-.reports .report-grid p {
-  margin: 5px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.report-empty {
-  display: grid;
-  justify-items: center;
-  margin-bottom: 24px;
-  padding: 48px 24px;
-  text-align: center;
-}
-.report-empty h2 {
-  margin-top: 14px;
-}
-.reports .report-empty p {
-  margin: 8px 0 0;
-  max-width: 52ch;
-}
 .reports .boot-cards {
   margin-bottom: 24px;
-}
-.example {
-  padding: 21px 23px;
 }
 .reports .integrity header {
   flex-wrap: wrap;
@@ -1562,16 +1464,6 @@ dialog:has(.dealer) article header {
 }
 .rules summary {
   cursor: pointer;
-}
-.example {
-  margin-bottom: 16px;
-  background: #f6f9ed;
-}
-.example p {
-  margin-bottom: 4px;
-}
-.example button {
-  padding-left: 0;
 }
 .reports .back {
   margin: 0 0 15px -8px;
@@ -1622,21 +1514,8 @@ dialog:has(.dealer) article header {
   font-weight: 630;
 }
 @media (max-width: 720px) {
-  .report-grid {
-    gap: 10px;
-  }
-  .report-grid section,
-  .example {
-    padding: 16px;
-  }
   .integrity-grid > div {
     padding: 13px 16px;
-  }
-  .report-mode .seg {
-    width: 100%;
-  }
-  .report-mode .seg button {
-    flex: 1;
   }
   .report-filters {
     padding: 12px;
@@ -1890,11 +1769,6 @@ dialog:has(.dealer) article header {
   }
   .ar-tools select {
     flex: 1;
-  }
-  .report-mode .seg button {
-    padding: 7px 4px;
-    font-size: 11px;
-    white-space: normal;
   }
   .ar-list :is(td, th):first-child {
     position: sticky;
@@ -4060,8 +3934,7 @@ dialog .level > .scroll {
   button,
   input,
   select,
-  textarea,
-  .report-grid section {
+  textarea {
     transition:
       background-color var(--fast) ease,
       border-color var(--fast) ease,
@@ -4078,10 +3951,6 @@ dialog .level > .scroll {
   }
   button:hover .lucide-arrow-left {
     transform: translateX(-3px);
-  }
-  .report-grid section:not(.unavailable):hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 28px #15181012;
   }
   /* Sidebar. It narrows on a wide screen and slides in on a small one. */
   nav {

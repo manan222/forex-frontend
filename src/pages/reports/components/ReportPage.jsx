@@ -29,7 +29,7 @@ function periodText(report, { from, to }) {
 }
 
 // One report with its filters, table and downloads. `bookName` names the book
-// it reads, e.g. "Worked example".
+// it reads, e.g. "Workspace".
 export function ReportPage({
   name,
   title,
