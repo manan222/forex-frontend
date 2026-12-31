@@ -12,7 +12,7 @@
   --radius: 14px;
   /* Rows of a listing table. Fits the window with its header and pager. */
   --list-height: clamp(360px, calc(100dvh - 370px), 660px);
-  --sidebar: 238px;
+  --sidebar: 256px;
   /* The top bar and the logo above the menu share this height. */
   --header: 80px;
   --page: #f3f4f3;
@@ -894,7 +894,7 @@ section header select {
 }
 @media (max-width: 1110px) {
   :root {
-    --sidebar: 207px;
+    --sidebar: 234px;
   }
   .overview {
     grid-template-columns: minmax(0, 1.5fr) minmax(288px, 1fr);
@@ -928,7 +928,7 @@ section header select {
 @media (max-width: 850px) {
   /* The menu waits outside the screen until it is opened. */
   nav {
-    width: 245px;
+    width: 262px;
     transform: translateX(-100%);
     visibility: hidden;
   }

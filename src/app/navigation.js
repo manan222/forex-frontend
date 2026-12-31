@@ -70,7 +70,7 @@ function withReports(groups, canOpenReports) {
   const module = modules[VIEW.reports];
   const reports = groups.flatMap((group) => group.items).find(isReports) || {
     index: VIEW.reports,
-    label: module,
+    label: screenLabel(module),
     module,
   };
   if (!canOpenReports)

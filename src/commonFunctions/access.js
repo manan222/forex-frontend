@@ -221,9 +221,13 @@ function registerFields(data) {
   if (data.accessVersion < 5) data.accessVersion = 5;
   return data;
 }
-// The menu label of a screen. This one also holds the reports, whatever its prompt.
-export const screenLabel = (form, label) =>
-  form === "Registered forms" ? "Forms & Reports" : label;
+// Screens with a fixed menu label, whatever their prompt: one shows the reports,
+// the other registers them.
+const fixedLabels = {
+  Reports: "View Reports",
+  "Registered forms": "Manage Forms & Reports",
+};
+export const screenLabel = (form, label) => fixedLabels[form] || label;
 // The label a registered form shows in the menu.
 export const prompt = (data, form) =>
   screenLabel(
