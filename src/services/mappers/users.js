@@ -44,9 +44,11 @@ export function mapUser(raw = {}) {
     Sunday: !!raw.sunday,
     Roles: roles.filter((r) => r.Role || r.roleId),
     userId: raw.userId || raw.id,
-    // Sign-in reports this count. The sidebar shows Reports only when it is above 0.
-    totalReportCount:
-      Number(field(raw, "totalReportCount", "TotalReportCount")) || 0,
+    // Sign-in reportsCount. The sidebar shows Reports only when it is above 0.
+    reportsCount:
+      Number(
+        field(raw, "reportsCount", "ReportsCount", "totalReportCount"),
+      ) || 0,
   };
 }
 

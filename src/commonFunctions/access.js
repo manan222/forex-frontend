@@ -52,9 +52,9 @@ export function loginFunctions(user) {
     .flatMap((role) => role.Functions || []);
 }
 
-// Sign-in totalReportCount. Reports appear in the sidebar only when this is above 0.
+// Sign-in reportsCount. Reports appear in the sidebar only when this is above 0.
 export const assignedReportCount = (user) =>
-  Number(user?.totalReportCount) || 0;
+  Number(user?.reportsCount ?? user?.totalReportCount) || 0;
 
 export function permits(data, user, form, right = "View", today = dateKey()) {
   if (!user) return false;

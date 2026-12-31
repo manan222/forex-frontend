@@ -15,7 +15,7 @@ const screens = {
   payments: [V.dashboard, V.transactions, V.payments, V.approvals, V.reports],
   transfers: [V.dashboard, V.transactions, V.transfers],
   journals: [V.reports],
-  userReports: [V.dashboard, V.reports],
+  userReports: [V.reports],
   // The ledger behind company balances and reports counts these too.
   openings: [V.openingBalances, V.companies, V.reports],
   users: [V.users],

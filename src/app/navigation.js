@@ -17,7 +17,7 @@ const viewable = (row) =>
   functionIndex(row) >= 0;
 
 // Sidebar groups: one per active role, listing each screen the role can view.
-// `canOpenReports` is true when GenericList/GetUserReports returns a report.
+// `canOpenReports` is true when sign-in reportsCount is above 0.
 export function roleMenus(user, data, canOpenReports = false) {
   const groups = (user?.Roles || [])
     .map((role) =>
@@ -58,9 +58,9 @@ export function roleMenus(user, data, canOpenReports = false) {
   return withReports(groups, canOpenReports);
 }
 
-// Reports is listed once, just below Roles, when GetUserReports returns a report.
+// Reports is listed once, just below Roles, when sign-in reportsCount is above 0.
 // Without Roles in the menu, Reports stays where a role grants it, or is added
-// to the first group when that list is not empty.
+// to the first group when that count allows it.
 function withReports(groups, canOpenReports) {
   const isRoles = (item) => item.index === VIEW.roles;
   const isReports = (item) => item.index === VIEW.reports;

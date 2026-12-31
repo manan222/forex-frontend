@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { formApplication, modules } from "./staticData/data.js";
-import { permits, prompt } from "./commonFunctions/access.js";
+import { assignedReportCount, permits, prompt } from "./commonFunctions/access.js";
 import {
   authRoute,
   goTo,
@@ -64,26 +64,24 @@ export function App() {
   const sessionOn = ready && api && !!user;
   const reportsPage = view === VIEW.reports;
 
+  const canOpenReports = api
+    ? assignedReportCount(user) > 0
+    : permitted("Reports");
   const server = useServerData({
-    // No requests for a page the user may not open. Reports still loads so
-    // GetUserReports can decide whether the page may open.
-    enabled: sessionOn && (permitted(name) || reportsPage),
+    // No requests for a page the user may not open. Reports loads when sign-in
+    // reportsCount is above 0.
+    enabled: sessionOn && (permitted(name) || (reportsPage && canOpenReports)),
     session: sessionOn,
     view,
     username: session.username,
     workspace,
   });
-  const { lists, setList, loading, userReportsOk, userReportsReady } = server;
-  const canOpenReports = api
-    ? userReportsOk && lists.userReports.length > 0
-    : permitted("Reports");
+  const { lists, setList, loading, userReportsOk } = server;
   const can = (form, right = "View") =>
     permitted(form, right) ||
     (form === "Reports" &&
       canOpenReports &&
       (right === "View" || right === "Print"));
-  const reportsChecking =
-    api && reportsPage && !userReportsReady;
   const menus = roleMenus(user, data, canOpenReports);
   // The page a signed-in user starts on: the dashboard, or else the first page
   // their roles allow.
@@ -231,8 +229,6 @@ export function App() {
           <div className="content">
             {missing ? (
               <NotFound onBack={() => go(home, { replace: true })} />
-            ) : reportsChecking ? (
-              <PageSkeleton />
             ) : can(name) || (reportsPage && canOpenReports) ? (
               <ErrorBoundary key={view}>
                 <Page key={view} />

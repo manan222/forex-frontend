@@ -12,7 +12,7 @@ A server session also reads and writes the Delta Forex API, and the workspace th
 
 - **Token:** the returned token is kept in local storage under `delta-api-token`, with the signed-in profile beside it. Every later call sends `Authorization: Bearer`.
 - **Roles:** the sign-in answer should list the user's roles with their functions and reports. For a role without functions, the client reads `GET Roles/GetById/${id}`, at sign-in and after a page refresh.
-- **Reports in the sidebar:** landing on the dashboard reads `GenericList/GetUserReports`. The sidebar shows Reports only when that list has at least one report.
+- **Reports in the sidebar:** Sign-in returns `reportsCount`. The sidebar shows Reports only when that count is above 0. Sign in again so a stored session picks up the count.
 - **Expiry:** a 401 from any call except sign-in and sign-out, or a reply that says the token has expired, clears all local and session storage, shows a message and opens `/login`. This also removes records kept only in the browser. Signing out in one tab signs out the others.
 - **Sign-out:** posts to `Login/SignOut` and clears the session, even when the server is down.
 - **Demo account:** if sign-in is rejected (400 or 401) or the server cannot answer, the local demo account still works for this browser workspace. Remove it before production.
@@ -27,7 +27,7 @@ A server session also reads and writes the Delta Forex API, and the workspace th
 | Signed out, any address | Login page |
 | Signed in, address does not exist | Page not found, with a button back to the dashboard |
 | Signed in, no active role grants View on the page | Access denied, and no list is requested for that page |
-| Signed in, Reports, and `GenericList/GetUserReports` returns a report | Reports opens and lists only those assigned reports |
+| Signed in, Reports, and sign-in `reportsCount` is above 0 | Reports opens. The page then lists `GenericList/GetUserReports` |
 | After sign-in | The dashboard, or the first page the roles allow |
 
 A user can hold several roles. The client grants the union of their rights, and the server must do the same. These checks only control the screen: the server must check the role on every request.

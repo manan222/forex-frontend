@@ -261,10 +261,14 @@ function loginUser(raw) {
   return roles ? { ...user, roles } : user;
 }
 
-// Sign-in may put totalReportCount on the answer or on the nested user.
+// Sign-in may put reportsCount on the answer or on the nested user.
 function reportCountIn(raw, depth = 0) {
   if (!raw || typeof raw !== "object" || depth > 4) return undefined;
-  const value = raw.totalReportCount ?? raw.TotalReportCount;
+  const value =
+    raw.reportsCount ??
+    raw.ReportsCount ??
+    raw.totalReportCount ??
+    raw.TotalReportCount;
   if (value !== undefined && value !== null && value !== "") {
     const count = Number(value);
     if (Number.isFinite(count)) return count;
@@ -326,7 +330,7 @@ function apiProfile(signedIn, login, data) {
   if (!user["First name"]) user["First name"] = user.Username;
   if (!user["Last name"]) user["Last name"] = "";
   const count = reportCountIn(signedIn);
-  if (count !== undefined) user.totalReportCount = count;
+  if (count !== undefined) user.reportsCount = count;
   storeApiSession(user);
   return user;
 }

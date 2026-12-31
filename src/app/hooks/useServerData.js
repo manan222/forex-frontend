@@ -196,7 +196,6 @@ export function useServerData({ enabled, session, view, username, workspace }) {
         listChartChoices,
         (rows) => ({ "Chart of accounts": rows }),
       ),
-      // Dashboard reads this as soon as it opens, so the sidebar can show Reports.
       load(
         needs.userReports,
         "userReports",
