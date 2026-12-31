@@ -1,10 +1,4 @@
-import {
-  apiGet,
-  apiGetAll,
-  postRecord,
-  putRecord,
-  unwrap,
-} from "../api.js";
+import { apiGet, apiGetAll, postRecord, putRecord, unwrap } from "../api.js";
 import {
   mapTransfer,
   mapTransGlCode,
@@ -14,10 +8,8 @@ import {
   withTransferLineIds,
 } from "../mappers/transfers.js";
 import { voucherLines } from "../../commonFunctions/transfer.js";
-import { asList, field } from "../mappers/shared.js";
+import { asList, field, filled } from "../mappers/shared.js";
 import { createdId, listRows, readList, statusParam } from "./shared.js";
-
-const transferStatuses = ["Posted", "Draft", "Cancelled"];
 
 const rowsOf = (payload) => {
   const rows = listRows(payload);
@@ -42,26 +34,6 @@ async function transfersOf(status, transferType) {
   });
 }
 
-// `status=all` can answer with posted transfers only. Read each status and keep
-// the first copy of a transfer.
-async function transfersFor(status, transferType) {
-  if (status)
-    return [
-      {
-        status,
-        transferType,
-        rows: await transfersOf(statusParam(status), transferType),
-      },
-    ];
-  return Promise.all(
-    transferStatuses.map(async (name) => ({
-      status: name,
-      transferType,
-      rows: await transfersOf(statusParam(name), transferType),
-    })),
-  );
-}
-
 async function namedData(data) {
   if (data.TransGlCodes?.length) return data;
   try {
@@ -76,9 +48,12 @@ async function namedData(data) {
 export async function listTransfers(data, status, transferType) {
   const named = await namedData(data);
   const kinds = transferType ? [transferType] : ["JV", "BT", "BR"];
-  const groups = (
-    await Promise.all(kinds.map((kind) => transfersFor(status, kind)))
-  ).flat();
+  const groups = await Promise.all(
+    kinds.map(async (kind) => ({
+      transferType: kind,
+      rows: await transfersOf(statusParam(status), kind),
+    })),
+  );
   const seen = new Set();
   const listed = [];
   for (const group of groups) {
@@ -87,7 +62,7 @@ export async function listTransfers(data, status, transferType) {
       if (id != null && seen.has(id)) continue;
       if (id != null) seen.add(id);
       const row = mapTransfer(raw, named);
-      const transferType = String(
+      const type = String(
         field(raw, "transferType", "TransferType") ||
           group.transferType ||
           row.transferType ||
@@ -95,12 +70,9 @@ export async function listTransfers(data, status, transferType) {
       ).toUpperCase();
       listed.push({
         ...row,
-        transferType,
-        type:
-          transferType === "BT" || transferType === "BR"
-            ? "Bank transfer"
-            : "Transfer",
-        status: row.status || group.status,
+        transferType: type,
+        type: type === "BT" || type === "BR" ? "Bank transfer" : "Transfer",
+        status: row.status || status,
       });
     }
   }
@@ -137,10 +109,20 @@ function transferRecord(payload) {
   return body && typeof body === "object" && !Array.isArray(body) ? body : {};
 }
 
+// The transaction number, on the transfer itself or on the part that wraps it.
+function transNumOf(payload) {
+  const body = unwrap(payload);
+  return [payload, body, field(body, "transfer", "header", "record")]
+    .map((part) => field(part, "transNum", "docNum"))
+    .find((value) => value != null && value !== "");
+}
+
 // One transfer with its lines. GetById is read first, then GetLines when needed.
 export async function getTransfer(row, data) {
   const named = await namedData(data);
-  const raw = transferRecord(await apiGet("Transfers/GetById/" + row.apiId));
+  const answer = await apiGet("Transfers/GetById/" + row.apiId);
+  const raw = transferRecord(answer);
+  const transNum = transNumOf(answer);
   const listed = asList(raw.lines) || asList(raw.Lines) || [];
   const lines = listed.length
     ? listed
@@ -149,7 +131,7 @@ export async function getTransfer(row, data) {
     throw Error("The server returned this transfer without its lines.");
   return mergeTransfer(
     row,
-    mapTransfer({ ...raw, id: row.apiId, lines }, named),
+    mapTransfer({ ...raw, transNum, id: row.apiId, lines }, named),
   );
 }
 
@@ -157,18 +139,8 @@ async function updateTransferLine(line, userId) {
   return putRecord("Transfers/UpdateLineById/" + line.lineId, line, { userId });
 }
 
-async function resolveTransferId(record, created) {
-  const id = record.apiId || createdId(created);
-  if (id) return id;
-  const match = (await apiGetAll("Transfers/GetAll")).find(
-    (row) =>
-      String(field(row, "narration") || "") === String(record.note || "") &&
-      String(field(row, "transDate") || "").slice(0, 10) === record.date,
-  );
-  return Number(field(match || {}, "id")) || 0;
-}
-
-// Save with its status: Draft, Posted or Cancelled.
+// Save with its status: Draft, Posted or Cancelled. The answer to Create can lack
+// the id and transaction number: the listing, read again after a save, has them.
 export async function saveTransfer(record, data, userId) {
   const savedLines = record.transferLines || [];
   if (record.status === "Cancelled") {
@@ -187,7 +159,9 @@ export async function saveTransfer(record, data, userId) {
     ],
     savedLines,
   );
-  const unknown = numbered.find((line) => Number(line.amount) && !line.accountId);
+  const unknown = numbered.find(
+    (line) => Number(line.amount) && !line.accountId,
+  );
   if (unknown)
     throw Error(
       (unknown.account || "A line") +
@@ -207,28 +181,29 @@ export async function saveTransfer(record, data, userId) {
   const created = record.apiId
     ? await putRecord("Transfers/UpdateById/" + record.apiId, payload)
     : await postRecord("Transfers/Create", { ...payload, id: 0 });
-  let apiId = 0;
-  try {
-    apiId = await resolveTransferId(record, created);
-  } catch (err) {
-    if (err.status === 401) throw err;
-  }
+  const apiId = record.apiId || createdId(created);
+  const transNum = transNumOf(created) || record.transNum;
   let remote = mapTransfer(
     typeof created === "object" && created
-      ? { ...created, id: apiId || created.id, lines: created.lines || payload.lines }
-      : { id: apiId, lines: payload.lines },
+      ? {
+          ...created,
+          transNum,
+          id: apiId || created.id,
+          lines: created.lines || payload.lines,
+        }
+      : { id: apiId, transNum, lines: payload.lines },
     data,
   );
   if (apiId && !remote.debits?.length) {
     try {
-      remote = await getTransfer({ apiId }, data);
+      remote = await getTransfer({ apiId, transNum }, data);
     } catch {
       remote = { ...remote, apiId };
     }
   }
   return {
     ...record,
-    ...remote,
+    ...filled(remote),
     type: record.type === "Bank transfer" ? "Bank transfer" : "Transfer",
     transferType:
       record.transferType ||

@@ -52,37 +52,78 @@ export function transferAccounts(data, bankOnly = false, transferType = "JV") {
     })),
   ].filter((a) => a.currencies.length);
 }
-// Divide exact currency hundredths by units per USD, rounding only once.
+// A typed number as whole digits and a decimal scale, so no value passes through
+// floating point. ".5" and "5." count as 0.5 and 5. Null for anything else.
+function digits(value, decimals, whole = 14) {
+  const match = /^(\d*)\.?(\d*)$/.exec(String(value ?? "").trim());
+  if (!match) return null;
+  const [, int, frac] = match;
+  if (!(int + frac) || int.length > whole || frac.length > decimals)
+    return null;
+  return { value: BigInt(int + frac), scale: 10n ** BigInt(frac.length) };
+}
+// The server can return a rate with more decimals than the form lets a user type.
+const rateDigits = (rate) => digits(rate, 20, 12);
+// Transfer amounts have three decimals and are calculated in thousandths. The
+// ledger keeps hundredths, so each line is rounded once for it.
+export const AMOUNT_DECIMALS = 3;
+export const amountText = (thousandths) =>
+  (thousandths / 1000).toFixed(AMOUNT_DECIMALS);
+const toCents = (thousandths) => Math.round(thousandths / 10);
+// Thousandths of an amount, or 0 when it is empty, too large or not an amount.
+function thousandthsOf(value) {
+  const typed = digits(value, AMOUNT_DECIMALS);
+  if (!typed) return 0;
+  const result = Number((typed.value * 1000n) / typed.scale);
+  return Number.isSafeInteger(result) ? result : 0;
+}
+const rounded = (numerator, divisor) =>
+  Number((numerator + divisor / 2n) / divisor);
+
+// Thousandths of the line's currency for a USD amount, rounded once. 0 when either
+// value is incomplete or the result is too large.
+export function unitsFromUsd(rate, usdAmount) {
+  const per = rateDigits(rate);
+  if (!per) return 0;
+  const units = rounded(
+    BigInt(thousandthsOf(usdAmount)) * per.value,
+    per.scale,
+  );
+  return Number.isSafeInteger(units) ? units : 0;
+}
+// Divide the exact currency amount by units per USD, rounding only once. A USD
+// amount on the line wins, as the other two are rounded. `units` and `usd` are the
+// ledger's hundredths, `exactUnits` and `exactUsd` the form's thousandths.
 export function conversion(line) {
-  const amount = String(line.amount),
-    rate = String(line.rate);
+  const exactUnits = thousandthsOf(line.amount),
+    rate = rateDigits(line.rate);
   if (
-    !/^\d{1,14}(\.\d{1,2})?$/.test(amount) ||
-    !/^\d{1,12}(\.\d{1,12})?$/.test(rate) ||
-    !+rate ||
-    (line.currency === "USD" && +rate !== 1)
+    !exactUnits ||
+    !rate?.value ||
+    (line.currency === "USD" && +line.rate !== 1)
   )
     return null;
-  const [whole, frac = ""] = amount.split(".");
-  const units = BigInt(whole + frac.padEnd(2, "0"));
-  const scale = 10n ** BigInt(rate.split(".")[1]?.length || 0);
-  const divisor = BigInt(rate.replace(".", ""));
-  const computed = Number((units * scale + divisor / 2n) / divisor);
-  const entered = usdCents(line.usdAmount);
-  const usd = entered || computed;
-  return Number.isSafeInteger(Number(units)) &&
-    Number.isSafeInteger(usd) &&
-    usd > 0
-    ? { units: Number(units), usd }
+  const exactUsd =
+    thousandthsOf(line.usdAmount) ||
+    rounded(BigInt(exactUnits) * rate.scale, rate.value);
+  const units = toCents(exactUnits),
+    usd = toCents(exactUsd);
+  return Number.isSafeInteger(exactUsd) && units > 0 && usd > 0
+    ? { units, usd, exactUnits, exactUsd }
     : null;
 }
-// USD amount typed on a line, in cents, or 0 when it is empty or not an amount.
-function usdCents(value) {
-  const text = String(value ?? "");
-  if (!text || !/^\d{1,14}(\.\d{1,2})?$/.test(text) || !+text) return 0;
-  const [whole, frac = ""] = text.split(".");
-  const cents = Number(BigInt(whole + frac.padEnd(2, "0")));
-  return Number.isSafeInteger(cents) ? cents : 0;
+// Why a line has no conversion.
+function lineProblem(line) {
+  const [amount, usd, rate] = [line.amount, line.usdAmount, line.rate].map(
+    Number,
+  );
+  if (!(rate > 0) || !(amount > 0 || usd > 0))
+    return "Enter a positive amount and rate on every line.";
+  // Thousandths above the safe integer limit are no longer exact.
+  const largest = Math.max(amount, usd, usd * rate, amount / rate) * 1000;
+  if (largest > Number.MAX_SAFE_INTEGER || !rateDigits(line.rate))
+    return "An amount or rate is too large. Check every line.";
+  return "An amount is too small: it is less than 0.01 at this rate.";
 }
 // Legacy transfers and two-bank vouchers store a single pair.
 export function voucherLines(v) {
@@ -93,6 +134,23 @@ export function voucherLines(v) {
 }
 export function totalUsd(lines) {
   return lines.reduce((sum, line) => sum + (conversion(line)?.usd ?? 0), 0);
+}
+// The same total in thousandths, as the form shows it.
+export function exactUsdTotal(lines) {
+  return lines.reduce(
+    (sum, line) => sum + (conversion(line)?.exactUsd ?? 0),
+    0,
+  );
+}
+// Why a voucher cannot be posted, or "". A draft can be saved before it balances.
+export function balanceProblem(v) {
+  const { debits, credits } = voucherLines(v);
+  if (exactUsdTotal(debits) !== exactUsdTotal(credits))
+    return "Debit and credit must match in USD before posting.";
+  // Split lines can match in thousandths and still round to different cents.
+  if (totalUsd(debits) !== totalUsd(credits))
+    return "Use USD amounts with 2 decimals: these lines do not match in cents.";
+  return "";
 }
 function debitTotal(debits) {
   const total = totalUsd(debits);
@@ -120,17 +178,18 @@ export function buildTransfer(v, accounts) {
         "Select accounts and currencies available on the transaction date.",
       );
     const result = conversion(line);
-    if (!result) throw Error("Enter a positive amount and rate on every line.");
+    if (!result) throw Error(lineProblem(line));
     const { account, currency, amount, rate, usdAmount } = line;
+    const { units, usd } = result;
     return {
       account,
       currency,
       amount,
       rate,
-      usdAmount:
-        usdAmount || (result.usd / 100).toFixed(2),
+      usdAmount: usdAmount || amountText(result.exactUsd),
       accountId: a.id || line.accountId,
-      ...result,
+      units,
+      usd,
       code: a.code,
     };
   };

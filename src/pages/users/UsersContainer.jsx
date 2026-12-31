@@ -92,6 +92,7 @@ export function UsersContainer() {
       <UserList
         users={data.Users}
         busy={app.loading}
+        demo={!api}
         onEdit={can("Users", "Edit") ? edit : null}
       />
       {opened && (

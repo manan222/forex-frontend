@@ -6,6 +6,7 @@ import {
   mapJournal,
   transTypes,
 } from "../mappers/journals.js";
+import { filled } from "../mappers/shared.js";
 import { price } from "../../commonFunctions/tt.js";
 import { createdId } from "./shared.js";
 
@@ -100,7 +101,7 @@ export async function saveJournal(record, data, userId) {
   }
   return {
     ...payload,
-    ...remote,
+    ...filled(remote),
     id: payload.id || remote.id,
     apiId: apiId || remote.apiId,
     lines: remote.lines?.length ? remote.lines : payload.lines,

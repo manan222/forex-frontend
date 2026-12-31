@@ -1,3 +1,4 @@
+import { sameText } from "../../commonFunctions/text.js";
 import { dateKey } from "../../staticData/data.js";
 import { apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
 import {
@@ -6,22 +7,35 @@ import {
   mapOpeningCompany,
   OPENING_TYPES,
   openingBalancePayload,
+  openingType,
 } from "../mappers/openingBalances.js";
+import { bankDetails } from "./banks.js";
+import { listOtherAccounts } from "./chart.js";
 import { readList } from "./shared.js";
 
-// Both tables of the page in one list, one request for each. The company list
-// gives the names; without it the ones in the answer are used.
-export async function listOpeningBalances(data) {
+// Every table of the page in one list, one request for each. The company list
+// gives the names; without it the ones in the answer are used. A table that fails
+// goes to `onError`, so the others still show.
+export async function listOpeningBalances(data, onError) {
   const companies = await readList("GenericList/GetCompanies", () => {});
   const choices = companies.map(mapOpeningCompany);
-  const tables = await Promise.all(
+  const tables = await Promise.allSettled(
     Object.values(OPENING_TYPES).map(async (glType) =>
-      (await apiGetAll("GlOpenBalance/GetAll", 25, { glType })).map((row) =>
-        mapOpeningBalance(row, data, glType, choices),
-      ),
+      (await apiGetAll("GlOpenBalance/GetAll", 25, { glType }))
+        .map((row) => mapOpeningBalance(row, data, glType, choices))
+        // A server that does not know the type could answer with every record.
+        .filter(
+          (row) =>
+            glType !== OPENING_TYPES.other || openingType(row) === glType,
+        ),
     ),
   );
-  return tables.flat();
+  const failed = tables.filter(({ status }) => status === "rejected");
+  const stop = failed.find(({ reason }) => reason.status === 401);
+  if (stop || failed.length === tables.length || (failed.length && !onError))
+    throw (stop || failed[0]).reason;
+  failed.forEach(({ reason }) => onError(reason));
+  return tables.flatMap(({ value }) => value || []);
 }
 
 // The record to edit. Values its details leave out are kept from the list.
@@ -40,31 +54,47 @@ export async function getOpeningBalance(row, data) {
       : { accountCode: row.Account, accountDesc: row.accountName }),
   };
   return mapOpeningBalance(
-    { ...listed, ...filled, id: row.apiId },
+    { ...listed, ...filled, id: row.apiId, lineType: listed.lineType },
     data,
-    company ? OPENING_TYPES.company : OPENING_TYPES.bank,
+    openingType(row),
   );
 }
 
-// The form takes the currency from the bank. When GetBank leaves it out, it is read
-// from the bank itself. The two must share the ledger account, as the id in the
-// list is not described and could be another one.
-async function withBankCurrency(choice) {
-  if (choice.currency || !choice.bankId) return choice;
+// The form takes the currency from the bank. When GetBank leaves it out, it comes
+// from the banks read before, else from the bank itself. The two must share the
+// ledger account or the name, as the id in the list is not described and could be
+// another one.
+async function withBankCurrency(choice, banks = []) {
+  if (choice.currency) return choice;
+  const same = (bank) =>
+    choice.accountId && bank.accountId
+      ? bank.accountId === choice.accountId
+      : sameText(bank.Name, choice.label || choice.name);
+  const known = banks.find((bank) => bank.Currency && same(bank));
+  if (known) return { ...choice, currency: known.Currency };
+  if (!choice.bankId) return choice;
   try {
-    const bank = await getRecord("BankMaster/GetById/" + choice.bankId);
-    const same = choice.accountId
-      ? bank?.accountId === choice.accountId
-      : bank?.bankName === choice.name;
-    return same ? { ...choice, currency: bank.currency || "" } : choice;
+    const bank = await bankDetails(choice.bankId);
+    return same(bank) ? { ...choice, currency: bank.Currency || "" } : choice;
   } catch (err) {
     if (err.status === 401) throw err;
-    return choice; // The user can still choose the currency.
+    return choice; // The form says that the currency is missing.
   }
 }
 
-// What the form's first dropdown offers, for a company or an account balance.
-export async function listOpeningChoices(company, data) {
+// Accounts of the Others tab: the first ones, or those that match `search`.
+export async function listOtherChoices(search) {
+  return (await listOtherAccounts({ search })).map((account) => ({
+    accountId: account.id,
+    name: account.Code,
+    label: account.Name,
+  }));
+}
+
+// What the form's first dropdown offers for one of the OPENING_TYPES.
+export async function listOpeningChoices(type, data) {
+  if (type === OPENING_TYPES.other) return listOtherChoices();
+  const company = type === OPENING_TYPES.company;
   const rows = await readList(
     "GenericList/" + (company ? "GetCompanies" : "GetBank"),
   );
@@ -72,7 +102,11 @@ export async function listOpeningChoices(company, data) {
   const choices = rows
     .map((row) => map(row, data))
     .filter((choice) => choice.name);
-  return company ? choices : Promise.all(choices.map(withBankCurrency));
+  return company
+    ? choices
+    : Promise.all(
+        choices.map((choice) => withBankCurrency(choice, data.Banks)),
+      );
 }
 
 // The form holds names, the API stores ids. `choices` are the ones offered.
@@ -85,7 +119,7 @@ function withIds(record, data, choices) {
     const unchanged = record.Account === record.savedAccount;
     const accountId = account || (unchanged && record.accountId);
     if (!accountId)
-      throw Error("The bank list gives no ledger account for this bank.");
+      throw Error("The server gives no ledger account id for this account.");
     return { ...record, accountId };
   }
   // The form takes the ids of a company from the choice itself.

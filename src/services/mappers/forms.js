@@ -41,6 +41,7 @@ const formUiAliases = {
   "registered form": "Registered forms",
   approval: "Approvals",
   transfer: "Transfers",
+  report: "Reports",
   user: "Users",
   users: "Users",
   userscontroller: "Users",

@@ -7,6 +7,7 @@ import {
   getFrontDesk,
   getTTPayment,
   getTransfer,
+  listTransfers,
   postedJournal,
   readPaymentJournal,
   saveEntry,
@@ -177,7 +178,7 @@ export function useTransactions({
     dialog = {
       title: isBreakdown(row.type)
         ? row.type
-        : row.type + (row.id ? " · " + row.id : ""),
+        : row.type + (row.id ? " · " + (row.transNum || row.id) : ""),
       wide: isWide(row.type),
     },
   ) => load(() => readDetails(row), dialog);
@@ -263,18 +264,98 @@ export function useTransactions({
       (line) => line.id === record.id,
     );
 
+  // Read the transfers again after a save, with the status of the open tab. Pages
+  // without tabs read every status. The transfer is already saved, so when the
+  // listing fails it is added to the rows on screen instead. Returns the transfer
+  // with its transaction number, when the server gives one.
+  async function refreshTransfers(saved) {
+    try {
+      const listed = await listTransfers(
+        latest.current,
+        lists.transfersStatus,
+        view === VIEW.transfers ? saved.transferType : undefined,
+      );
+      setList("transfers", listed);
+      const transNum = await savedTransNum(saved, listed);
+      return { ...saved, transNum };
+    } catch (err) {
+      if (err.status === 401) throw err;
+      // Without its server id, editing the row would create the transfer again.
+      if (saved.apiId)
+        setList("transfers", withRow(lists.transfers || [], saved));
+      notifyError(
+        (saved.transNum || "The transfer") +
+          " was saved, but the list was not refreshed. " +
+          err.message,
+      );
+      return saved;
+    }
+  }
+
+  // The transaction number of a transfer just saved, for its message.
+  async function savedTransNum(saved, listed) {
+    if (!saved.apiId) {
+      // Create gave no id. Use the row that is new on the list, if only one fits.
+      const before = new Set((lists.transfers || []).map((row) => row.apiId));
+      const added = listed.filter(
+        (row) =>
+          !before.has(row.apiId) &&
+          row.date === saved.date &&
+          row.note === (saved.note || "") &&
+          row.status === saved.status,
+      );
+      return saved.transNum || (added.length === 1 ? added[0].transNum : "");
+    }
+    const row = listed.find((item) => item.apiId === saved.apiId);
+    if (row?.transNum || saved.transNum) return row?.transNum || saved.transNum;
+    if (row) return "";
+    // The open tab lists another status, so read the transfer itself.
+    try {
+      return (await getTransfer({ apiId: saved.apiId }, latest.current))
+        .transNum;
+    } catch (err) {
+      if (err.status === 401) throw err;
+      return "";
+    }
+  }
+
+  // Name the transfer by its transaction number in the reason a save failed. A new
+  // one has no number yet, and the one made here must not be shown. Status 0 is a
+  // connection problem, whose message stays as it is.
+  function nameTransfer(err, draft) {
+    if (
+      !api ||
+      (draft.type !== "Transfer" && draft.type !== "Bank transfer") ||
+      [0, 401].includes(err.status)
+    )
+      return err;
+    const { id, transNum } = draft;
+    const reason = String(err.message || "");
+    err.message = transNum
+      ? transNum + " · " + reason.replaceAll(id, transNum)
+      : reason.replaceAll(id, "this transfer");
+    return err;
+  }
+
   // Save a transaction, then post its journal entry. The server writes the entry
-  // of a desk ticket itself, and an expense or loan receipt is saved as its journal,
-  // so sending one here would post those twice.
+  // of a desk ticket or a transfer itself, and an expense or loan receipt is saved
+  // as its journal, so sending one here would post those twice.
   async function commit(record) {
     const draft = { ...record, id: record.id || nextId(latest.current.rows) };
-    ledgerOf(draft); // Throws before anything is saved when a line cannot post.
-    let saved = await saveRemote(draft);
+    let saved;
+    try {
+      ledgerOf(draft); // Throws before anything is saved when a line cannot post.
+      saved = await saveRemote(draft);
+    } catch (err) {
+      throw nameTransfer(err, draft);
+    }
     let journalError = null;
     if (
       api &&
       !isDesk(saved.type) &&
       !isBreakdown(saved.type) &&
+      saved.type !== "Transfer" &&
+      saved.type !== "Bank transfer" &&
       journalStatuses.includes(saved.status)
     ) {
       try {
@@ -302,10 +383,16 @@ export function useTransactions({
       setList("entries", withRow(lists.entries, saved));
     if (
       api &&
-      (saved.type === "Transfer" || saved.type === "Bank transfer") &&
-      saved.apiId
+      (saved.type === "Transfer" || saved.type === "Bank transfer")
     )
-      setList("transfers", withRow(lists.transfers || [], saved));
+      saved = await refreshTransfers(saved);
+    const name =
+      api && (saved.type === "Transfer" || saved.type === "Bank transfer")
+        ? saved.transNum ||
+          (saved.type === "Bank transfer"
+            ? "Bank Transfer"
+            : "Journal Voucher")
+        : saved.id;
     const entry = {
       apiId: saved.journalId,
       id: saved.id,
@@ -326,7 +413,7 @@ export function useTransactions({
             ]
           : current.journals,
       }),
-      saved.id +
+      name +
         " · " +
         (saved.status === "Pending" ? "Submitted for approval" : saved.status),
     );

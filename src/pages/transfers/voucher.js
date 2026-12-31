@@ -1,5 +1,11 @@
 import { accountLabel } from "../../staticData/data.js";
-import { conversion } from "../../commonFunctions/transfer.js";
+import {
+  AMOUNT_DECIMALS,
+  amountText,
+  conversion,
+  unitsFromUsd,
+} from "../../commonFunctions/transfer.js";
+import { plainAmount } from "../../components/amount.js";
 
 export const blankLine = {
   account: "",
@@ -29,8 +35,6 @@ export const pickerChoices = (accounts) =>
       : account,
   );
 
-const money = (cents) => (cents / 100).toFixed(2);
-
 // Units per USD from an original amount and a USD amount.
 export function rateFromUsd(amount, usdAmount) {
   const units = Number(amount);
@@ -44,26 +48,27 @@ export function rateFromUsd(amount, usdAmount) {
 // USD from amount and units per USD. Empty when either value is incomplete.
 export function usdFromRate(line) {
   const result = conversion({ ...line, usdAmount: "" });
-  return result ? money(result.usd) : "";
+  return result ? amountText(result.exactUsd) : "";
 }
 
 // Original currency amount from units per USD and the USD amount.
 export function amountFromUsd(rate, usdAmount) {
-  const units = Number(rate);
-  const usd = Number(usdAmount);
-  if (!(units > 0 && usd > 0)) return "";
-  const amount = usd * units;
-  if (!Number.isFinite(amount) || amount <= 0) return "";
-  return amount.toFixed(2);
+  const units = unitsFromUsd(rate, usdAmount);
+  return units ? amountText(units) : "";
 }
 
 const filled = (value) => Number(value) > 0;
 
-// Fill a saved line that has no USD amount yet.
+const padded = (value) =>
+  filled(value) ? Number(value).toFixed(AMOUNT_DECIMALS) : value;
+
+// A saved line as the form shows it: three decimals, and a USD amount.
 export function withUsdAmount(line = blankLine) {
-  if (line.usdAmount) return line;
-  const usdAmount = usdFromRate(line);
-  return usdAmount ? { ...line, usdAmount } : { ...blankLine, ...line };
+  const shown = { ...blankLine, ...line, amount: padded(line.amount) };
+  return {
+    ...shown,
+    usdAmount: padded(line.usdAmount) || usdFromRate(shown),
+  };
 }
 
 // Currency chosen on a line. Company and bank accounts keep their own currency.
@@ -83,48 +88,45 @@ export const withCurrency = (currency, amount = "") => ({
   currency,
   rate: currency === "USD" ? "1" : "",
   usdAmount: currency === "USD" ? amount || "" : "",
+  working: undefined,
 });
 
-// Amount typed: keep the rate and refresh USD, or keep USD and refresh the rate.
-export function withEnteredAmount(line, amount) {
-  const next = { ...line, amount };
-  if (line.currency === "USD")
-    return { ...next, rate: "1", usdAmount: amount };
-  if (line.rate) {
-    const usdAmount = usdFromRate(next);
-    return usdAmount ? { ...next, usdAmount } : next;
-  }
-  if (line.usdAmount) {
-    const rate = rateFromUsd(amount, line.usdAmount);
-    return rate ? { ...next, rate } : next;
-  }
-  return next;
+// Amount, rate and USD amount: any two give the third.
+const calculate = {
+  amount: (line) => amountFromUsd(line.rate, line.usdAmount),
+  rate: (line) => rateFromUsd(line.amount, line.usdAmount),
+  usdAmount: usdFromRate,
+};
+// The figure to work out when `field` is typed. The original amount is kept: the
+// rate gives the USD amount and the USD amount gives the rate. Only an empty
+// amount is worked out from the other two.
+function resultOf(field, line) {
+  if (field === "amount")
+    return filled(line.rate) ? "usdAmount" : filled(line.usdAmount) && "rate";
+  const other = field === "rate" ? "usdAmount" : "rate";
+  return filled(line.amount) ? other : filled(line[other]) && "amount";
 }
 
-// Rate typed: with a USD amount, fill the original amount. Otherwise refresh USD
-// from the original amount.
-export function withEnteredRate(line, rate) {
-  const next = { ...line, rate };
-  if (filled(line.usdAmount)) {
-    const amount = amountFromUsd(rate, line.usdAmount);
-    return amount ? { ...next, amount } : next;
-  }
-  if (!filled(line.amount)) return next;
-  const usdAmount = usdFromRate(next);
-  return usdAmount ? { ...next, usdAmount } : next;
-}
-
-// USD typed: with units per USD, fill the original amount. Otherwise refresh the
-// rate from the original amount. A USD line keeps amount and USD the same.
-export function withEnteredUsd(line, usdAmount) {
+// One of the three was typed. `working` holds the typed field and its result until
+// the user leaves the field. Without it the first digit would fill the result, and
+// the second digit would find it filled and change another figure instead.
+export function withEntered(line, field, typed) {
   if (line.currency === "USD")
-    return { ...line, amount: usdAmount, rate: "1", usdAmount };
-  if (filled(line.rate)) {
-    const amount = amountFromUsd(line.rate, usdAmount);
-    return { ...line, usdAmount, amount: amount || line.amount };
-  }
-  const rate = filled(line.amount) ? rateFromUsd(line.amount, usdAmount) : "";
-  return { ...line, usdAmount, rate: rate || line.rate };
+    return { ...line, amount: typed, rate: "1", usdAmount: typed };
+  // Digits and one point only, as in the amount fields.
+  const value = field === "rate" ? plainAmount(typed, 12) : typed;
+  // Same number written another way: leaving a field pads 200 to 200.000.
+  if (filled(value) && Number(value) === Number(line[field]))
+    return { ...line, [field]: value };
+  const result =
+    line.working?.field === field ? line.working.result : resultOf(field, line);
+  const next = { ...line, [field]: value };
+  if (!result) return { ...next, working: undefined };
+  return {
+    ...next,
+    [result]: calculate[result](next),
+    working: { field, result },
+  };
 }
 
 const sameCurrency = (v) =>
@@ -154,7 +156,7 @@ export function patchLine(voucher, { bank, side, index, patch }) {
       usdAmount: next.debit.usdAmount,
     };
   else if (sameCurrency(voucher) && side === "debit")
-    next.credit = { ...next.credit, amount: "" };
+    next.credit = { ...next.credit, amount: "", working: undefined };
   return next;
 }
 
@@ -182,3 +184,8 @@ export function focusNext(el) {
   next?.focus();
   if (next?.type === "text") next.select();
 }
+
+// The number a transfer shows: `transNum` from the server. Only a transfer kept
+// in this browser shows the number made here.
+export const transferNumber = (record) =>
+  record.apiId ? record.transNum || "—" : record.id;

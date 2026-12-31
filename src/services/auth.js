@@ -87,6 +87,12 @@ export function setPassword(password) {
     .join("");
   return { passwordSalt: salt, passwordHash: passwordHash(salt, password) };
 }
+// The same fields for a user of this browser who changes their own password.
+export function changedPassword(user, current, next) {
+  if (passwordHash(user.passwordSalt, current) !== user.passwordHash)
+    throw Error("The current password is incorrect.");
+  return setPassword(next);
+}
 export const passwordRule = (password) =>
   password.length >= 8 ? "" : "Password must be at least 8 characters.";
 

@@ -1,6 +1,9 @@
 import React from "react";
 import { fmt } from "../../../staticData/data.js";
-import { transferEntries } from "../../../commonFunctions/transfer.js";
+import {
+  AMOUNT_DECIMALS,
+  transferEntries,
+} from "../../../commonFunctions/transfer.js";
 import { Pager, usePages } from "../../../components/Pager.jsx";
 
 // Journal lines an interbank transfer posts, built by the ledger's own function.
@@ -29,10 +32,15 @@ export function BankPostings({ transfer }) {
                 <td>{line.code || "—"}</td>
                 <td>{line.account}</td>
                 <td>
-                  {line.currency} {fmt(Math.abs(line.units) / 100)}
+                  {line.currency}{" "}
+                  {fmt(Math.abs(line.units) / 100, AMOUNT_DECIMALS)}
                 </td>
-                <td>{line.usd > 0 ? fmt(line.usd / 100) : "—"}</td>
-                <td>{line.usd < 0 ? fmt(-line.usd / 100) : "—"}</td>
+                <td>
+                  {line.usd > 0 ? fmt(line.usd / 100, AMOUNT_DECIMALS) : "—"}
+                </td>
+                <td>
+                  {line.usd < 0 ? fmt(-line.usd / 100, AMOUNT_DECIMALS) : "—"}
+                </td>
               </tr>
             ))}
           </tbody>

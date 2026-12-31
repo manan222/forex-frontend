@@ -25,7 +25,8 @@ const columns = [
   { label: "Status", render: (user) => status(user.Status) },
 ];
 
-export function UserList({ users, busy, onEdit }) {
+// `demo` is a session without the server, where the demo account is read-only.
+export function UserList({ users, busy, demo, onEdit }) {
   return (
     <RecordTable
       rows={users}
@@ -34,7 +35,7 @@ export function UserList({ users, busy, onEdit }) {
       busy={busy}
       action={(user) =>
         onEdit &&
-        user.Username !== demoAccount && (
+        !(demo && user.Username === demoAccount) && (
           <button type="button" onClick={() => onEdit(user)}>
             Edit
           </button>

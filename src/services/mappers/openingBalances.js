@@ -1,7 +1,21 @@
+import { mapBankChoice } from "./banks.js";
 import { asApiDateTime, asDate, field } from "./shared.js";
 
-// The two kinds of record: `glType` in GetAll and `lineType` in the body.
-export const OPENING_TYPES = { bank: "Bank", company: "Company" };
+// The kinds of record: `glType` in GetAll and `lineType` in the body.
+export const OPENING_TYPES = {
+  bank: "Bank",
+  company: "Company",
+  other: "Others",
+};
+
+// The kind of a record. A company balance has a Company field. The other two hold
+// a ledger account and differ in their `lineType`.
+export function openingType(record) {
+  if (record.Company !== undefined) return OPENING_TYPES.company;
+  return /^other/i.test(record.lineType || "")
+    ? OPENING_TYPES.other
+    : OPENING_TYPES.bank;
+}
 
 const byId = (rows, id) => (rows || []).find((row) => id && row.id === id);
 const numberOf = (raw, ...names) => Number(field(raw, ...names)) || 0;
@@ -58,7 +72,7 @@ export const mapOpeningAccount = (raw, data) => {
   const bank =
     field(raw, "bankName", "accountTitle", "name", "text", "description") ||
     accountName(raw);
-  const currency = field(raw, "currency", "currencyName", "currencyCode") || "";
+  const currency = mapBankChoice(raw).Currency || "";
   const bankId = numberOf(raw, "bankId", "id", "value");
   return accountId
     ? {
@@ -85,11 +99,7 @@ export function openingBalancePayload(record, today) {
   return {
     glDate: asApiDateTime(record.glDate || today),
     customerId: record.customerId || 0,
-    lineType:
-      record.lineType ||
-      (record.Company === undefined
-        ? OPENING_TYPES.bank
-        : OPENING_TYPES.company),
+    lineType: record.lineType || openingType(record),
     periodName: record.periodName || null,
     accountId: record.accountId || 0,
     debit: Number(record.Debit) || 0,

@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useRef } from "react";
 import { useApp } from "../../../app/AppContext.js";
-import { notifyError } from "../../../components/notify.js";
+import { useStatusList } from "../../../app/hooks/useStatusList.js";
 import { listTransfers } from "../../../services/deltaApi.js";
 import { modules } from "../../../staticData/data.js";
 import { StatusFilter } from "../../transactions/components/StatusFilter.jsx";
@@ -15,11 +15,22 @@ const kindLabels = {
 };
 const columns = [
   "Transaction",
-  "Reference",
+  "Transaction#",
   "Date",
   "Amount",
   "Status",
   "Action",
+];
+
+// The same columns in the exported file.
+const exported = [
+  "transNum",
+  "type",
+  "date",
+  "currency",
+  "amount",
+  "accounts",
+  "status",
 ];
 
 const isDraft = (row) => String(row.status || "").toLowerCase() === "draft";
@@ -28,27 +39,18 @@ const isDraft = (row) => String(row.status || "").toLowerCase() === "draft";
 // transferType JV, BT or BR. Bank transfers stay in this browser when they have
 // no server id.
 export function TransfersPanel({ kind = "JV", onKind }) {
-  const { api, view, rows, open, go, can, loading, latest, setList } = useApp();
-  const [status, setStatus] = useState("");
-  const [filtering, setFiltering] = useState(false);
+  const { api, view, rows, open, go, can, loading, latest, lists } = useApp();
+  const kindRef = useRef(kind);
+  kindRef.current = kind;
+  const [filtering, readStatus] = useStatusList("transfers", (status) =>
+    listTransfers(latest.current, status, kindRef.current),
+  );
   const listed = rows.filter((row) => {
-    const type = String(row.transferType || (row.type === "Bank transfer" ? "BT" : "JV")).toUpperCase();
+    const type = String(
+      row.transferType || (row.type === "Bank transfer" ? "BT" : "JV"),
+    ).toUpperCase();
     return type === kind;
   });
-
-  async function load(nextStatus = status, nextKind = kind) {
-    if (!api) return;
-    setFiltering(true);
-    try {
-      setList(
-        "transfers",
-        await listTransfers(latest.current, nextStatus, nextKind),
-      );
-    } catch (err) {
-      notifyError(err.message);
-    }
-    setFiltering(false);
-  }
 
   return (
     <>
@@ -59,7 +61,8 @@ export function TransfersPanel({ kind = "JV", onKind }) {
         labelOf={(status) => kindLabels[status] || status}
         onChange={(next) => {
           onKind?.(next);
-          load(status, next);
+          kindRef.current = next;
+          readStatus(lists.transfersStatus || "");
         }}
       />
       <TransactionList
@@ -67,16 +70,15 @@ export function TransfersPanel({ kind = "JV", onKind }) {
         rows={listed}
         open={open}
         headings={columns}
+        fields={exported}
+        // Drafts show Edit and open the form. Posted and cancelled rows show View.
         editable={(row) => isDraft(row)}
         go={go}
         exportable={can(modules[view], "Print")}
         busy={loading || filtering}
         local={!api}
         statuses={api ? statuses : undefined}
-        onStatus={(next) => {
-          setStatus(next);
-          load(next, kind);
-        }}
+        onStatus={readStatus}
       />
     </>
   );

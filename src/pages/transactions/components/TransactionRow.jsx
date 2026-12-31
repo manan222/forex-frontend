@@ -9,7 +9,11 @@ import { money, typeIcons } from "../transactionConfig.js";
 export function TransactionRow({ row, showParties, editable, onOpen }) {
   const kind = kinds.indexOf(row.type);
   const Icon = typeIcons[kind];
-  const reference = isBreakdown(row.type) ? row.transNum || "—" : row.id;
+  // These have a document number on the server. The id made here is not shown.
+  const numbered =
+    isBreakdown(row.type) ||
+    ((row.type === "Transfer" || row.type === "Bank transfer") && row.apiId);
+  const reference = numbered ? row.transNum || "—" : row.id;
   return (
     <tr onClick={() => onOpen(row)}>
       <td>
@@ -45,7 +49,7 @@ export function TransactionRow({ row, showParties, editable, onOpen }) {
         ) : (
           <button
             type="button"
-            aria-label={(editable ? "Edit " : "View ") + reference}
+            aria-label={(editable ? "Edit " : "View ") + (row.transNum || row.id)}
           >
             {editable ? "Edit" : "View"}
           </button>

@@ -1,6 +1,7 @@
 import React from "react";
 import { Modal } from "../../components/Modal.jsx";
 import { useApp } from "../AppContext.js";
+import { ChangePassword } from "./ChangePassword.jsx";
 import { NewTransaction } from "./NewTransaction.jsx";
 import { Profile } from "./Profile.jsx";
 import { SampleRates } from "./SampleRates.jsx";
@@ -16,6 +17,7 @@ const dialogs = {
 
 export function ShellDialog() {
   const { modal, close } = useApp();
+  if (modal === "password") return <ChangePassword />; // Brings its own dialog.
   if (typeof modal !== "string" || !dialogs[modal]) return null;
   const [title, Content] = dialogs[modal];
   return (

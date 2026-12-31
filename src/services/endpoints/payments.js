@@ -4,6 +4,7 @@ import {
   mapTTPayment,
   updateTTPaymentPayload,
 } from "../mappers/payments.js";
+import { filled } from "../mappers/shared.js";
 import { createdId } from "./shared.js";
 
 // `readCompanies(ids)` returns the companies including those of the payments, so
@@ -61,7 +62,7 @@ export async function saveTTPayment(record, data) {
   }
   return {
     ...record,
-    ...remote,
+    ...filled(remote),
     id: record.id || remote.id,
     apiId: apiId || remote.apiId,
     target: record.target,

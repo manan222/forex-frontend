@@ -164,7 +164,7 @@ export function useServerData({ enabled, view, username, workspace }) {
       load(
         needs.openings,
         "Opening balances",
-        () => listOpeningBalances(latest.current),
+        () => listOpeningBalances(latest.current, onError),
         (rows) => ({ "Opening balances": rows }),
       ),
       load(
