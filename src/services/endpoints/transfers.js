@@ -30,7 +30,7 @@ export async function listTransGlCodes(search = "") {
 async function transfersOf(status, transferType) {
   return apiGetAll("Transfers/GetAll", undefined, {
     status,
-    ...(transferType ? { transferType } : {}),
+    ...(transferType ? { transType: transferType } : {}),
   });
 }
 
@@ -63,7 +63,7 @@ export async function listTransfers(data, status, transferType) {
       if (id != null) seen.add(id);
       const row = mapTransfer(raw, named);
       const type = String(
-        field(raw, "transferType", "TransferType") ||
+        field(raw, "transType", "transferType", "TransferType") ||
           group.transferType ||
           row.transferType ||
           "JV",

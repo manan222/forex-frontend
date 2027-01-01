@@ -151,7 +151,7 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 - TT payment lines for the client, TT clearing, fee income and exchange loss are sent with `accountId` 0, because no account in the chart is mapped to them. The mapping has to be agreed.
 - Cancelling a posted Forex desk ticket updates the ticket only. The server must reverse its journal.
 - For TT payments, the transaction and its journal are separate calls. If the journal call fails, the transaction stays saved and the user sees a warning.
-- Posting a journal voucher, bank transfer or inter-branch transfer calls only `Transfers/Create` or `Transfers/UpdateById/${id}` with `transferType` `JV`, `BT` or `BR`. The server writes its journal entry.
+- Posting a journal voucher, bank transfer or inter-branch transfer calls only `Transfers/Create` or `Transfers/UpdateById/${id}` with `transType` `JV`, `BT` or `BR`. The server writes its journal entry and numbers the transfer `DF-JV-`, `DF-BT-` or `DF-BR-` from that type. The listing filters on the same type with `Transfers/GetAll?transType=`.
 
 ### Opening balances (`GlOpenBalance`)
 

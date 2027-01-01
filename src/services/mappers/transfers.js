@@ -177,7 +177,7 @@ export function mapTransfer(raw = {}, data = {}) {
     Number(field(raw, "credit")) ||
     usd / 100 ||
     field(raw, "amount", "totalAmount", "totalDebit");
-  const namedType = field(raw, "transferType", "TransferType");
+  const namedType = field(raw, "transType", "transferType", "TransferType");
   const transferType = namedType
     ? String(namedType).toUpperCase()
     : undefined;
@@ -245,7 +245,8 @@ export function transferPayload(record, userId) {
     id: record.apiId || 0,
     transDate: asApiDateTime(record.date),
     narration: record.note || record.narration || "",
-    transferType: record.transferType || (record.type === "Bank transfer" ? "BT" : "JV"),
+    // The server field is transType (JV, BT or BR); the record keeps it as transferType.
+    transType: record.transferType || (record.type === "Bank transfer" ? "BT" : "JV"),
     status: record.status || "Posted",
     operatingUnit: record.operatingUnit || "DF",
     userId: userId || record.userId || 0,
