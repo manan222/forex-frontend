@@ -1,4 +1,4 @@
-import { applications, formApplication } from "../../staticData/data.js";
+import { formApplication } from "../../staticData/data.js";
 import { active, field } from "./shared.js";
 
 export const formApiNames = {
@@ -72,9 +72,7 @@ export function mapForm(raw = {}) {
     Display:
       field(raw, "reportDisplayName", "displayName") || raw.prompt || Name,
     "Trans type": raw.transType || "",
-    Application: applications.includes(raw.application)
-      ? raw.application
-      : formApplication[Name] || "Management",
+    Application: raw.application || formApplication[Name] || "Management",
     Linked: raw.rptLinkedFrm ? "Yes" : "No",
     Status: active(raw.status),
     userId: raw.userId || raw.createdBy || 0,

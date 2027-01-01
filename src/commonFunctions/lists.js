@@ -39,6 +39,9 @@ export const listUses = {
   Currency: "All currency dropdowns",
   City: "Addresses",
   Gender: "Not used yet",
+  Application: "Roles and registered forms",
+  "Trans type": "Registered forms",
+  "Period status": "Calendar periods",
 };
 
 // Short codes for seeded values: ISO country codes, airport-style city codes.
@@ -70,6 +73,10 @@ const listAliases = {
   companytype: "accounttype",
   countries: "country",
   currencies: "currency",
+  applications: "application",
+  transtypes: "transtype",
+  transactiontype: "transtype",
+  periodstatuses: "periodstatus",
 };
 const listKey = (name) => {
   const key = String(name ?? "")
@@ -184,34 +191,62 @@ export function activeValues(data, list) {
   return rows.filter((row) => row.Status !== "Inactive");
 }
 
+const countryRow = (data, text) =>
+  (data["Lists of values"] || []).find(
+    (row) =>
+      sameList(row.List, "Country") &&
+      (sameText(row.Code, text) || sameText(row.Value, text)),
+  );
+
 // The dropdown props of a list, for Field: `options` and `formatOption`.
 // Server lists show and save the line code. The system lists are the exception:
 // they show the code but save the name the posting rules read, e.g. "Credit".
+// Country shows the description and still saves the code.
 // A record's current value stays selectable after it is switched off.
 export function lov(data, list, current) {
   const server = Array.isArray(data.Lookups);
   const system = systemValues[list];
+  const country = sameList(list, "Country");
   const systemName = (row) =>
     system?.find(
       (name) => sameText(name, row.Value) || sameText(name, row.Code),
     );
   const labels = new Map();
   for (const row of activeValues(data, list)) {
-    // Older records hold the description. Show its code, keep what is saved.
+    // Older records hold the description. Keep what is saved.
     const kept = !system && current && sameText(row.Value, current);
     const value = kept ? current : systemName(row) || row.Code;
-    if (server) labels.set(value, row.Code);
+    if (server) labels.set(value, country ? row.Value || row.Code : row.Code);
     else labels.set(row.Value, row.Value);
   }
   // Demo sessions have no Lookup API, so built-in choices stand in there.
   if (!server && !labels.size)
     for (const name of system || starterValues[list] || [])
       labels.set(name, name);
-  if (current && !labels.has(current)) labels.set(current, current);
+  if (current && !labels.has(current))
+    labels.set(
+      current,
+      country ? countryRow(data, current)?.Value || current : current,
+    );
   return {
     options: [...labels.keys()],
     formatOption: (value) => labels.get(value),
   };
+}
+
+// Dropdown values that records store by name, such as Workspace or Open.
+// The list of values is used when it has rows. Otherwise `fallback` is shown.
+export function listNamesOf(data, list, current, fallback = []) {
+  const names = activeValues(data, list)
+    .map((row) => {
+      if (fallback.includes(row.Code)) return row.Code;
+      if (fallback.includes(row.Value)) return row.Value;
+      return row.Value || row.Code;
+    })
+    .filter(Boolean);
+  const options = names.length ? names : [...fallback];
+  if (current && !options.includes(current)) options.push(current);
+  return options;
 }
 
 // Returns a message, or "" when the value can be saved. Only codes are unique: a

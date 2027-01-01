@@ -2,7 +2,6 @@ import React from "react";
 import { Check, Lock, X } from "lucide-react";
 import { accountLabel } from "../../../staticData/data.js";
 
-const frequent = ["USD", "UGX", "AED", "EUR", "GBP", "CNY", "JPY"];
 const names = new Intl.DisplayNames(["en"], { type: "currency" });
 
 // Currency accounts of a company. `saved` are the ones it already has: they
@@ -16,14 +15,9 @@ export function CurrencyPicker({
   onChange,
 }) {
   const has = (list, code) => list.some((row) => row.currency === code);
-  const remaining = codes.filter((code) => !has(selected, code)).sort();
-  // Currencies picked from the dropdown get a button too, to uncheck them.
-  const shown = [
-    ...new Set([
-      ...frequent.filter((code) => codes.includes(code)),
-      ...selected.map((row) => row.currency),
-    ]),
-  ];
+  const remaining = codes.filter((code) => !has(selected, code));
+  // Selected currencies stay as buttons so they can be unchecked.
+  const shown = selected.map((row) => row.currency);
   function toggle(code) {
     if (!code || has(saved, code)) return;
     onChange(
@@ -62,7 +56,7 @@ export function CurrencyPicker({
           disabled={!remaining.length}
           onChange={(e) => toggle(e.target.value)}
         >
-          <option value="">More currencies</option>
+          <option value="">Add currency</option>
           {remaining.map((code) => (
             <option value={code} key={code}>
               {code} · {names.of(code)}

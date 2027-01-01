@@ -21,7 +21,7 @@ function Assigned({ label, value, type = "text" }) {
 
 // A new calendar needs only a description. The server assigns the fiscal year,
 // dates and operating unit when the form opens. Saving adds the code and the periods, and the form stays open to set the period statuses.
-export function CalendarForm({ row, save, close, canEdit }) {
+export function CalendarForm({ row, data, save, close, canEdit }) {
   const [v, set] = useState(() => initialCalendar(row));
   const { error, warn, busy, attempt } = useAttempt();
   const saved = !!v.id,
@@ -65,6 +65,7 @@ export function CalendarForm({ row, save, close, canEdit }) {
         {v.lines.length > 0 ? (
           <CalendarPeriods
             lines={v.lines}
+            data={data}
             disabled={locked || busy}
             onStatus={(index, Status) =>
               set({

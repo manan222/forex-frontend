@@ -1,5 +1,6 @@
 import React from "react";
 import { applications } from "../../../staticData/data.js";
+import { listNamesOf, lov } from "../../../commonFunctions/lists.js";
 
 function TextFilter({ label, value, onChange }) {
   return (
@@ -25,40 +26,43 @@ function SelectFilter({ label, options, value, onChange }) {
     </select>
   );
 }
-function YesNoFilter({ label, value, onChange }) {
-  return (
-    <div className="seg" role="group" aria-label={label + " filter"}>
-      {["", "Yes", "No"].map((option) => (
-        <button
-          type="button"
-          key={option || "all"}
-          aria-pressed={value === option}
-          className={value === option ? "on" : ""}
-          onClick={() => onChange(option)}
-        >
-          {option || "All"}
-        </button>
-      ))}
-    </div>
-  );
-}
 
-function filterOf(key, label, props) {
+function filterOf(key, label, data, props) {
   if (key === "Application")
-    return <SelectFilter label={label} options={applications} {...props} />;
-  if (key === "Linked") return <YesNoFilter label={label} {...props} />;
-  if (key === "Status") return <YesNoFilter label="Active" {...props} />;
+    return (
+      <SelectFilter
+        label={label}
+        options={listNamesOf(data, "Application", "", applications)}
+        {...props}
+      />
+    );
+  if (key === "Linked")
+    return (
+      <SelectFilter
+        label={label}
+        options={lov(data, "Yes no").options}
+        {...props}
+      />
+    );
+  if (key === "Status")
+    return (
+      <SelectFilter
+        label={label}
+        options={lov(data, "Status").options}
+        {...props}
+      />
+    );
   return <TextFilter label={label.toLowerCase()} {...props} />;
 }
 
 // Filter row under the table heading, one filter per column.
-export function RegisterFilters({ columns, filters, onChange }) {
+export function RegisterFilters({ columns, filters, data, onChange }) {
   return (
     <tr className="filters-row">
       <th />
       {columns.map(([key, label]) => (
         <th key={key}>
-          {filterOf(key, label, {
+          {filterOf(key, label, data, {
             value: filters[key] || "",
             onChange: (value) => onChange(key, value),
           })}

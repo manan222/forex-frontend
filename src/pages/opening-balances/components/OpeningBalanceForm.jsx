@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { currencyCodes } from "../../../commonFunctions/currencies.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { RecordForm } from "../../../components/RecordForm.jsx";
 import { SearchSelect } from "../../../components/SearchSelect.jsx";
+import { currencyOfOpeningBank } from "../../../services/deltaApi.js";
 import { OPENING_TYPES, openingType } from "../../../services/mappers.js";
 import {
   changeOpening,
@@ -20,8 +20,8 @@ const nouns = {
 
 // `row` is a record of one of the OPENING_TYPES. `choices` are the companies, see
 // CompanyChoice, or the accounts: [{ name, label, currency }]. `search(text)` asks
-// the server for more accounts of the Others tab. `fixed` keeps the currency of a
-// bank read-only even while it is not known.
+// the server for more accounts of the Others tab. `fixed` is a server session, so
+// a missing bank currency can be read from the bank itself.
 export function OpeningBalanceForm({
   row,
   data,
@@ -45,21 +45,30 @@ export function OpeningBalanceForm({
   const type = openingType(row);
   const company = type === OPENING_TYPES.company;
   const other = type === OPENING_TYPES.other;
+  const bank = !company && !other;
+  const choiceOf = (name) =>
+    choices.find((choice) => choice.name === name) || {
+      name,
+      label: name === row.Account ? row.accountName : "",
+    };
   const bankCurrency = (name) =>
-    choices.find((choice) => choice.name === name)?.currency ||
-    (name === row.Account && row.Currency) ||
-    "";
-  // Choosing a bank sets its currency, or clears it when it is not known.
+    choiceOf(name).currency || (name === row.Account && row.Currency) || "";
+  // Choosing a bank fills its currency. The currency itself cannot be typed.
+  async function chooseBank(name) {
+    const choice = choiceOf(name);
+    const known = bankCurrency(name);
+    set(withCurrency(changeOpening(v, "Account", name), known));
+    if (known || !name || !fixed) return;
+    const currency = await currencyOfOpeningBank(choice, data);
+    set((current) =>
+      current.Account === name ? withCurrency(current, currency) : current,
+    );
+  }
   function change(key, value) {
-    const next = changeOpening(v, key, value);
-    const bank = key === "Account" && !other;
-    set(bank ? withCurrency(next, bankCurrency(value)) : next);
+    if (key === "Account" && bank) return chooseBank(value);
+    set(changeOpening(v, key, value));
   }
   const field = fieldsOf(v, change);
-  // The company or bank decides the currency. Other accounts open in the base
-  // currency.
-  const fixedCurrency =
-    fixed || company || other || !v.Account || !!bankCurrency(v.Account);
   function accountText(name) {
     const label = choices.find((choice) => choice.name === name)?.label;
     return label ? name + " · " + label : name;
@@ -129,10 +138,7 @@ export function OpeningBalanceForm({
           formatOption: accountText,
         })
       )}
-      {field("Currency", "Currency", {
-        options: currencyCodes(data, v.Currency),
-        disabled: fixedCurrency,
-      })}
+      {field("Currency", "Currency", { readOnly: true })}
       {field("usdRate", (v.Currency || "Units") + " per USD", {
         type: "number",
         readOnly: v.Currency === "USD",

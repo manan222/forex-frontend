@@ -20,26 +20,34 @@ import { CalendarList } from "./components/CalendarList.jsx";
 
 export function CalendarContainer() {
   const app = useApp();
-  const { api, title, can, modal, close } = app;
-  const rows = usePageData("Calendars").Calendars || [];
+  const { api, title, can, modal, close, catalogs } = app;
+  const data = usePageData("Calendars");
+  const rows = data.Calendars || [];
+  const statuses = () => catalogs.lookups([], ["Period status"]);
   const form = useRecordForm("Calendars");
 
   const add = () =>
-    form.open("Add calendar", async () =>
-      newCalendar(
+    form.open("Add calendar", async () => {
+      const [calendar] = await Promise.all([
         api
           ? // The server assigns the year and dates. Never guess them here.
-            await detailsOr(getNextCalendar(), {}, false)
+            detailsOr(getNextCalendar(), {}, false)
           : { ...nextFiscalYear(rows), "Operating unit": "DF" },
-      ),
-    );
+        statuses(),
+      ]);
+      return newCalendar(calendar);
+    });
   // The list has no period lines. Read them with the calendar.
   const edit = (calendar) =>
-    form.open("Edit calendar", async () =>
-      api && calendar.id
-        ? detailsOr(getCalendar(calendar.id), calendar, false)
-        : calendar,
-    );
+    form.open("Edit calendar", async () => {
+      const [record] = await Promise.all([
+        api && calendar.id
+          ? detailsOr(getCalendar(calendar.id), calendar, false)
+          : calendar,
+        statuses(),
+      ]);
+      return record;
+    });
   // Demo workspace: assign the values the server would return.
   const saveLocal = (calendar) =>
     calendar.id
@@ -90,6 +98,7 @@ export function CalendarContainer() {
       {modal?.row && (
         <CalendarForm
           row={modal.row}
+          data={data}
           save={save}
           close={close}
           canEdit={can("Calendar", "Edit") && !modal.row.unread}

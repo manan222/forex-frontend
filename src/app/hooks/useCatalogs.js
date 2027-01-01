@@ -29,10 +29,13 @@ export function useCatalogs({ api, workspace, setList }) {
   const { patch, latest } = workspace;
   const onError = (err) => notifyError(err.message);
 
-  async function lookups(names) {
+  async function lookups(names, optional = []) {
     if (!api) return;
-    const loaded = await readLookups(names, onError);
-    patch((current) => lookupChanges(current, loaded));
+    const [required, extra] = await Promise.all([
+      names.length ? readLookups(names, onError) : [],
+      optional.length ? readLookups(optional, onError, false, true) : [],
+    ]);
+    patch((current) => lookupChanges(current, [...required, ...extra]));
   }
 
   // Values of one list, read the first time it is opened.

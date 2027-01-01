@@ -169,9 +169,18 @@ export function useServerData({
         "Lists of values": markLookupRows(flattenLookups(rows)),
       })),
       load(
-        needs.dropdowns.length > 0,
+        needs.dropdowns.length + (needs.optionalDropdowns || []).length > 0,
         null,
-        () => readLookups(needs.dropdowns, onError),
+        async () => {
+          const extra = needs.optionalDropdowns || [];
+          const [required, optional] = await Promise.all([
+            needs.dropdowns.length
+              ? readLookups(needs.dropdowns, onError)
+              : [],
+            extra.length ? readLookups(extra, onError, false, true) : [],
+          ]);
+          return [...required, ...optional];
+        },
         (loaded) => (current) => lookupChanges(current, loaded),
       ),
       load(needs.calendars, "Calendars", listCalendars, (Calendars) => ({

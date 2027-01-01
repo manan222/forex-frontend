@@ -6,7 +6,7 @@ import {
 } from "../../../staticData/data.js";
 import { othersOf } from "../../../commonFunctions/others.js";
 import { sameText } from "../../../commonFunctions/text.js";
-import { lov } from "../../../commonFunctions/lists.js";
+import { listNamesOf, lov } from "../../../commonFunctions/lists.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { RecordForm } from "../../../components/RecordForm.jsx";
 import { fieldsFor } from "../registerFilters.js";
@@ -54,8 +54,13 @@ export function RegisteredForm({ row, data, save, close }) {
   const field = fieldsOf(v, change);
   const options = {
     Name: { disabled: editing }, // Roles refer to it by this name.
-    "Trans type": { options: kinds, optional: true },
-    Application: { options: applications },
+    "Trans type": {
+      options: listNamesOf(data, "Trans type", row["Trans type"], kinds),
+      optional: true,
+    },
+    Application: {
+      options: listNamesOf(data, "Application", row.Application, applications),
+    },
     Linked: lov(data, "Yes no", row.Linked),
     Status: lov(data, "Status", row.Status),
   };

@@ -7,6 +7,7 @@ import {
   seed,
   registerEntry,
 } from "../staticData/data.js";
+import { listNamesOf } from "./lists.js";
 import { othersOf } from "./others.js";
 import { sameText } from "./text.js";
 import { uiFormName } from "../services/mappers.js";
@@ -109,7 +110,12 @@ export function roleProblem(role, data, original) {
   if (!role.Name?.trim()) return "Enter a role name.";
   if (othersOf(data.Roles, original).some((r) => sameText(r.Name, role.Name)))
     return "Role name must be unique.";
-  if (!applications.includes(role.Application)) return "Select an application.";
+  if (
+    !listNamesOf(data, "Application", role.Application, applications).includes(
+      role.Application,
+    )
+  )
+    return "Select an application.";
   if (role.From && role.Until && role.From > role.Until)
     return "Date to must be on or after date from.";
   const forms = role.Forms || [],

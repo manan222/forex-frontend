@@ -1,6 +1,6 @@
 import React from "react";
 import { accountLabel, dateKey, fmt } from "../../../staticData/data.js";
-import { countries, countriesIn } from "../../../services/banks.js";
+import { countriesIn } from "../../../services/banks.js";
 import { DocumentTotals } from "../../../documents/Letterhead.jsx";
 import { Req } from "../../../components/Field.jsx";
 import {
@@ -42,7 +42,7 @@ export function TTEntry({
   onSendAmount,
   onRate,
 }) {
-  const country = countries[r.destination];
+  const country = !!r.destination;
   const sameCurrency = !!r.currency && r.currency === r.target;
   const priced = r.rate && r.amount;
   return (

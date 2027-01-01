@@ -36,7 +36,8 @@ export function CompaniesContainer() {
   const { api, title, can, loading, catalogs, modal } = useApp();
   const form = useRecordForm("Companies");
   const data = usePageData("Companies");
-  const lookups = () => catalogs.lookups(["Account type", "Country"]);
+  const lookups = () =>
+    catalogs.lookups(["Account type", "Country", "Currency"]);
 
   const create = () =>
     form.open("Create company account", async () => {

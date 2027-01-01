@@ -47,7 +47,10 @@ export function RegisteredFormsContainer() {
     recordForm.open(
       form,
       async () => {
-        await catalogs.lookups(["Yes no", "Status"]);
+        await catalogs.lookups(
+          ["Yes no", "Status"],
+          ["Application", "Trans type"],
+        );
         return row;
       },
       { wide: false },
@@ -74,6 +77,7 @@ export function RegisteredFormsContainer() {
           <RegisterTable
             type={type}
             list={(data[form] || []).filter((row) => row.Type === type)}
+            data={data}
             exportable={can(form, "Print")}
             busy={app.loading}
             onEdit={can(form, "Edit") ? edit : null}

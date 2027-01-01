@@ -1,5 +1,15 @@
 import { postingAccounts } from "../../commonFunctions/chart.js";
+import { sameText } from "../../commonFunctions/text.js";
 import { OPENING_TYPES } from "../../services/mappers.js";
+
+const bankOfAccount = (row, data) =>
+  (data.Banks || []).find(
+    (bank) =>
+      bank["GL code"] === row.Code ||
+      String(bank.accountId || "") === row.Code ||
+      sameText(bank.Name, row.Name) ||
+      sameText(bank["Account title"], row.Name),
+  );
 
 // Dropdown choices of a demo session, and the accounts offered when the server
 // lists no bank. Companies have one choice per currency.
@@ -8,12 +18,16 @@ export const listedChoices = (type, data) =>
     ? data.Companies.flatMap(({ Name, Currencies = [] }) =>
         Currencies.map(({ currency }) => ({ name: Name, currency })),
       )
-    : postingAccounts(data).map((row) => ({
-        name: row.Code,
-        label: row.Name,
-        currency: data.Banks.find((bank) => bank["GL code"] === row.Code)
-          ?.Currency,
-      }));
+    : postingAccounts(data).map((row) => {
+        const bank = bankOfAccount(row, data);
+        return {
+          name: row.Code,
+          label: row.Name,
+          bankId: bank?.id,
+          accountId: bank?.accountId,
+          currency: bank?.Currency,
+        };
+      });
 
 // Returns a message, or "" when the company balance can be saved. The ledger
 // keeps one account per company and currency, so a second opening balance for

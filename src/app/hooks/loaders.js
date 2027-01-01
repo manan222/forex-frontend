@@ -42,6 +42,9 @@ const listCodes = {
   "Form type": "FormType",
   "Payment mode": "PaymentMode",
   "Yes no": "YesNo",
+  Application: "Application",
+  "Trans type": "TransType",
+  "Period status": "PeriodStatus",
 };
 
 // The values of a list, or null when the server has none under this code.
@@ -60,7 +63,12 @@ async function valuesByCode(code) {
 // one it was renamed to: from GenericList for a `workspace` form, else from Lookup.
 // A list that is empty, not created yet or fails to load does not keep the form
 // closed, but the user is told why its dropdown has no choices.
-export async function readLookups(names, onError, workspace = false) {
+export async function readLookups(
+  names,
+  onError,
+  workspace = false,
+  optional = false,
+) {
   let headers = null; // One request, shared by the lists that need it.
   async function renamed(name) {
     headers ||= workspace ? listLookupChoices() : listLookupHeaders();
@@ -80,9 +88,11 @@ export async function readLookups(names, onError, workspace = false) {
         if (lookup) listCodes[name] = code;
       }
       if (!lookup) {
-        const text =
-          " list has no values. Add them on the Lists of values page.";
-        onError(Error("The " + name + text));
+        if (!optional) {
+          const text =
+            " list has no values. Add them on the Lists of values page.";
+          onError(Error("The " + name + text));
+        }
         return { code: usual, lines: [], missing: true };
       }
       // Without line ids the Lists of values page must read the list itself.

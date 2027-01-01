@@ -72,26 +72,34 @@ export async function getOpeningBalance(row, data) {
   );
 }
 
+const sameBank = (choice, bank) =>
+  (choice.bankId && (bank.id === choice.bankId || bank.bankId === choice.bankId)) ||
+  (choice.accountId &&
+    bank.accountId &&
+    Number(bank.accountId) === Number(choice.accountId)) ||
+  sameText(bank.Name, choice.label || choice.name) ||
+  sameText(bank["Account title"], choice.label || choice.name);
+
 // The form takes the currency from the bank. When GetBank leaves it out, it comes
-// from the banks read before, else from the bank itself. The two must share the
-// ledger account or the name, as the id in the list is not described and could be
-// another one.
+// from the banks read before, else from the bank itself.
 async function withBankCurrency(choice, banks = []) {
   if (choice.currency) return choice;
-  const same = (bank) =>
-    choice.accountId && bank.accountId
-      ? bank.accountId === choice.accountId
-      : sameText(bank.Name, choice.label || choice.name);
-  const known = banks.find((bank) => bank.Currency && same(bank));
+  const known = banks.find((bank) => bank.Currency && sameBank(choice, bank));
   if (known) return { ...choice, currency: known.Currency };
   if (!choice.bankId) return choice;
   try {
     const bank = await bankDetails(choice.bankId);
-    return same(bank) ? { ...choice, currency: bank.Currency || "" } : choice;
+    return bank.Currency ? { ...choice, currency: bank.Currency } : choice;
   } catch (err) {
     if (err.status === 401) throw err;
     return choice; // The form says that the currency is missing.
   }
+}
+
+// Currency of the bank chosen on the opening balance form.
+export async function currencyOfOpeningBank(choice, data) {
+  const filled = await withBankCurrency(choice || {}, data.Banks || []);
+  return filled.currency || "";
 }
 
 // Accounts of the Others tab: the first ones, or those that match `search`.

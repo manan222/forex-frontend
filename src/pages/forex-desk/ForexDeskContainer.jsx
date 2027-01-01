@@ -9,6 +9,7 @@ import { notifyError } from "../../components/notify.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { useBusy } from "../../components/useBusy.js";
 import { downloadDeskPDF } from "../../documents/listPDF.js";
+import { currencyCodes } from "../../commonFunctions/currencies.js";
 import { listForexDesks } from "../../services/deltaApi.js";
 import { TransactionList } from "../transactions/components/TransactionList.jsx";
 import { DeskRow, deskColumns, deskExport } from "./components/DeskRow.jsx";
@@ -38,9 +39,7 @@ export function ForexDeskContainer() {
   const [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
     [currency, setCurrency] = useState("");
-  const currencies = [
-    ...new Set(app.deskRows.map((row) => row.currency).filter(Boolean)),
-  ].sort();
+  const currencies = currencyCodes(data, currency);
   // Keep the account of an old ticket, even after it was switched off.
   const offered = (allowed, saved) =>
     data.Banks.filter(

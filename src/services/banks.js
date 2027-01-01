@@ -1,4 +1,5 @@
-import { activeValues } from "../commonFunctions/lists.js";
+import { activeValues, sameList } from "../commonFunctions/lists.js";
+import { sameText } from "../commonFunctions/text.js";
 import { regions } from "./bicRegions.js";
 // The directory supplies routing references only. It cannot verify account ownership.
 export const countries = {
@@ -68,21 +69,72 @@ for (const code of regions) {
         : "USD"),
   ];
 }
-// [code, [name, currency]] of the countries in the Country list, matched by ISO
-// code or by name. `current` stays selectable. Only a demo session, which has no
-// Lookup API, offers all of them when none match.
-export function countriesIn(data, current) {
-  const listed = new Set(
-    activeValues(data, "Country").flatMap((row) => [
-      row.Code.toUpperCase(),
-      row.Value.toUpperCase(),
-    ]),
+const countryAlias = { UK: "GB", USA: "US", UAE: "AE" };
+
+// Two-letter ISO code for a Country list row, from its code or its name.
+export function isoCountry(row = {}) {
+  const code = String(row.Code || "")
+    .trim()
+    .toUpperCase();
+  const name = String(row.Value || "")
+    .trim()
+    .toUpperCase();
+  if (countries[code]) return code;
+  if (countryAlias[code]) return countryAlias[code];
+  const match = Object.entries(countries).find(
+    ([iso, [label]]) =>
+      label.toUpperCase() === name ||
+      label.toUpperCase() === code ||
+      iso === name,
   );
-  const inList = ([code, [name]]) =>
-    listed.has(code) || listed.has(name.toUpperCase());
-  const all = Object.entries(countries);
-  if (!Array.isArray(data.Lookups) && !all.some(inList)) return all;
-  return all.filter((row) => inList(row) || row[0] === current);
+  return match?.[0] || countryAlias[name] || (/^[A-Z]{2}$/.test(code) ? code : "");
+}
+
+// Countries from the Country list of values. `current` stays selectable. A demo
+// session with no matching list still offers the directory countries.
+export function countriesIn(data, current) {
+  const rows = activeValues(data, "Country");
+  const options = [];
+  const seen = new Set();
+  for (const row of rows) {
+    const code =
+      isoCountry(row) ||
+      String(row.Code || "")
+        .trim()
+        .toUpperCase();
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    options.push([
+      code,
+      [
+        row.Value || countries[code]?.[0] || row.Code || code,
+        countries[code]?.[1] || "",
+      ],
+    ]);
+  }
+  if (!options.length && !Array.isArray(data.Lookups))
+    return Object.entries(countries);
+  if (current && !seen.has(current)) {
+    const row = (data["Lists of values"] || []).find(
+      (item) =>
+        sameList(item.List, "Country") &&
+        (sameText(item.Code, current) ||
+          sameText(item.Value, current) ||
+          isoCountry(item) === current),
+    );
+    const name = row?.Value || countries[current]?.[0] || current;
+    options.push([current, [name, countries[current]?.[1] || ""]]);
+  }
+  return options;
+}
+
+// Name and directory currency of a country chosen from the Country list.
+export function countryOf(data, code) {
+  if (!code) return;
+  return (
+    countriesIn(data, code).find(([iso]) => iso === code)?.[1] ||
+    countries[code]
+  );
 }
 export const validBic = (s) =>
   /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(s);

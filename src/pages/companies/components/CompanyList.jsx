@@ -66,11 +66,9 @@ export function CompanyList({ data, busy, onEdit }) {
           onChange={(e) => setCurrency(e.target.value)}
         >
           <option value="">All currencies</option>
-          {currencyCodes(data, currency)
-            .sort()
-            .map((code) => (
-              <option key={code}>{code}</option>
-            ))}
+          {currencyCodes(data, currency).map((code) => (
+            <option key={code}>{code}</option>
+          ))}
         </select>
       </header>
       <div className="scroll list-scroll">

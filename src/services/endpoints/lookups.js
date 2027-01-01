@@ -1,10 +1,12 @@
 import { sameText } from "../../commonFunctions/text.js";
 import {
+  apiGet,
   apiGetAll,
   deleteRecord,
   getRecord,
   postRecord,
   putRecord,
+  unwrap,
 } from "../api.js";
 import {
   lookupLinePayload,
@@ -29,10 +31,30 @@ export async function getLookup(id) {
   };
 }
 
+const lookupTotal = (answer) =>
+  Number(answer?.totalRecords || answer?.data?.totalRecords) || 0;
+
+// GetByCode can answer with one page. Keep reading while the total is larger.
+async function lookupByCodePages(code) {
+  const path = "GenericList/GetByCode/" + encodeURIComponent(code);
+  const first = await apiGet(path);
+  const lookup = mapLookup(unwrap(first) || first);
+  const total = lookupTotal(first);
+  if (!total || total <= lookup.lines.length) return lookup;
+  const pageSize = Math.max(lookup.lines.length, 1);
+  const lines = [...lookup.lines];
+  for (let pageNumber = 2; lines.length < total && pageNumber < 50; pageNumber++) {
+    const next = mapLookup(
+      unwrap(await apiGet(path, { pageNumber, pageSize })) || {},
+    );
+    if (!next.lines.length) break;
+    lines.push(...next.lines);
+  }
+  return { ...lookup, lines };
+}
+
 export async function getLookupByCode(code) {
-  const lookup = mapLookup(
-    await getRecord("GenericList/GetByCode/" + encodeURIComponent(code)),
-  );
+  const lookup = await lookupByCodePages(code);
   // GetByCode can return the lines without the list name. Keep the code asked for,
   // so the Currency dropdown can find its values.
   const list = lookup.code || code;

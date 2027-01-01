@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { applications } from "../../../staticData/data.js";
 import { roleProblem } from "../../../commonFunctions/access.js";
+import { listNamesOf } from "../../../commonFunctions/lists.js";
 import { isActive, withoutMarks } from "../../../components/editableRows.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
@@ -80,7 +81,12 @@ export function RoleForm({ row, data, reports, save, close, readOnly }) {
           <div className="fields three">
             {field("Name", "Role name", { disabled: editing })}
             {field("Application", "Application", {
-              options: applications,
+              options: listNamesOf(
+                data,
+                "Application",
+                v.Application,
+                applications,
+              ),
               onChange: chooseApplication,
             })}
             {field("Description", "Description", { optional: true })}

@@ -3,15 +3,10 @@ import { currencyCodes } from "../../commonFunctions/currencies.js";
 import { sameList } from "../../commonFunctions/lists.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { beneficiaryDetails, remitterNames } from "../../commonFunctions/tt.js";
-import { countries } from "../../services/banks.js";
+import { countries, countriesIn, countryOf } from "../../services/banks.js";
 
-const preferred = ["UGX", "USD", "AED", "EUR", "GBP"];
 export function sendCurrencies(data, current) {
-  const codes = currencyCodes(data, current);
-  return [
-    ...preferred.filter((code) => codes.includes(code)),
-    ...codes.filter((code) => !preferred.includes(code)).sort(),
-  ];
+  return currencyCodes(data, current);
 }
 
 // Cents to text, e.g. "USD 1,000.00".
@@ -67,11 +62,7 @@ export function initialPayment(record, data) {
   return {
     ...record,
     // Server payments store the country name; the form works with its code.
-    destination:
-      (countries[record.destination] && record.destination) ||
-      record.countryCode ||
-      Object.keys(countries).find((code) => countries[code][0] === country) ||
-      "",
+    destination: destinationOf(data, record, country),
     target,
     internalRate: record.internalRate ?? (target === "USD" ? 1 : ""),
   };
@@ -122,8 +113,8 @@ const isListed = (data, code) =>
 
 // Whether a beneficiary is in the country with this code. The server can store
 // the country as a name or as a code.
-export const isIn = (beneficiary, code) =>
-  [countries[code]?.[0], code].some((name) =>
+export const isIn = (beneficiary, code, data) =>
+  [countryOf(data, code)?.[0], countries[code]?.[0], code].some((name) =>
     sameText(name, beneficiary.Country),
   );
 
@@ -138,8 +129,7 @@ const currencyCode = (value) => {
 // country as its code or description, and the currency as the other field.
 export function countryCurrencies(data, destination) {
   if (!destination) return [];
-  const country = countries[destination];
-  const name = country?.[0] || "";
+  const name = countryOf(data, destination)?.[0] || "";
   const rows = (data["Lists of values"] || []).filter((row) =>
     sameList(row.List, "CountryCurrency"),
   );
@@ -160,27 +150,39 @@ export function countryCurrencies(data, destination) {
   return [...new Set(codes)];
 }
 
-// Currencies offered for a destination: CountryCurrency first, then its own
-// currency, USD, and any a saved beneficiary there already uses.
+// Currencies offered for a destination: CountryCurrency when it has rows for
+// that country, otherwise the Currency list. A saved currency stays selectable.
 export function receivingCurrencies(data, destination, current) {
-  if (!countries[destination] && !countryCurrencies(data, destination).length)
-    return [];
+  if (!destination) return [];
   const listed = countryCurrencies(data, destination);
-  const local = countries[destination]?.[1];
+  const offered = listed.length ? listed : currencyCodes(data, current);
   return [
     ...new Set([
-      ...listed,
-      local,
-      listed.length ? "" : "USD",
-      ...data.Beneficiaries.filter((b) => isIn(b, destination)).map(
+      ...offered,
+      ...data.Beneficiaries.filter((b) => isIn(b, destination, data)).map(
         (b) => b.Currency,
       ),
+      current,
     ]),
   ].filter(
     (code) =>
       code &&
       (code === current || listed.includes(code) || isListed(data, code)),
   );
+}
+
+function destinationOf(data, record, countryName) {
+  const options = countriesIn(
+    data,
+    record.destination || record.countryCode || "",
+  );
+  const wanted = [record.destination, record.countryCode, countryName].filter(
+    Boolean,
+  );
+  const match = options.find(([code, [name]]) =>
+    wanted.some((value) => sameText(value, code) || sameText(value, name)),
+  );
+  return match?.[0] || record.countryCode || record.destination || "";
 }
 
 // Apply one field change and clear every value that depended on the old one.

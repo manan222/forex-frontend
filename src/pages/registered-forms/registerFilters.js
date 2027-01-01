@@ -23,7 +23,6 @@ const contains = (row, filters, key) =>
   String(row[key] || "")
     .toLowerCase()
     .includes((filters[key] || "").trim().toLowerCase());
-const active = (row) => row.Status !== "Inactive";
 export const promptOf = (row) => row.Prompt || row.Name || "";
 
 // Rows that match every filter, sorted by prompt. An empty filter matches all.
@@ -36,7 +35,10 @@ export function registerRows(list, filters, descending) {
         contains(row, filters, "Trans type") &&
         (!filters.Application || row.Application === filters.Application) &&
         (!filters.Linked || (row.Linked || "No") === filters.Linked) &&
-        (!filters.Status || (filters.Status === "Yes") === active(row)),
+        (!filters.Status ||
+          (row.Status === "Inactive" ? "Inactive" : "Active") ===
+            filters.Status ||
+          row.Status === filters.Status),
     )
     .sort(
       (a, b) => (descending ? -1 : 1) * promptOf(a).localeCompare(promptOf(b)),

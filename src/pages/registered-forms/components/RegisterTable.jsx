@@ -53,7 +53,14 @@ function RegisterRow({ row, columns, onEdit }) {
 
 // Register of the forms or of the reports, by `type`. Every column has a filter, as
 // on the legacy screen.
-export function RegisterTable({ type, list: all, exportable, busy, onEdit }) {
+export function RegisterTable({
+  type,
+  list: all,
+  data,
+  exportable,
+  busy,
+  onEdit,
+}) {
   const columns = fieldsFor(type);
   const noun = type.toLowerCase() + "s";
   const [filters, setFilters] = useState({}),
@@ -111,6 +118,7 @@ export function RegisterTable({ type, list: all, exportable, busy, onEdit }) {
             <RegisterFilters
               columns={columns}
               filters={filters}
+              data={data}
               onChange={(key, value) => filter({ ...filters, [key]: value })}
             />
           </thead>

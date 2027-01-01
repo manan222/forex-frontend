@@ -61,8 +61,15 @@ export function needsOf(view, part) {
   // Lists for dropdowns on the page itself, or in forms that open without a
   // request of their own. Other forms read their lists when they open.
   needs.dropdowns = [
-    ...([V.companies, V.beneficiaries].includes(view) ? ["Currency"] : []),
+    ...([V.companies, V.beneficiaries, V.forexDesk].includes(view)
+      ? ["Currency"]
+      : []),
     ...(view === V.beneficiaries ? ["Country"] : []),
+    ...(view === V.registeredForms ? ["Yes no", "Status"] : []),
+  ];
+  // Used when the list exists. A missing list keeps the built-in choices.
+  needs.optionalDropdowns = [
+    ...(view === V.registeredForms ? ["Application"] : []),
   ];
   // Expenses and loan receipts are journals of one type.
   needs.entryType = {

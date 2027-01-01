@@ -4,7 +4,7 @@ import {
   beneficiaryDetails,
   price as priceOf,
 } from "../../../commonFunctions/tt.js";
-import { countries } from "../../../services/banks.js";
+import { countryOf } from "../../../services/banks.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
 import { notifySuccess } from "../../../components/notify.js";
@@ -55,12 +55,12 @@ export function TTPayment({
     approved = r.status === "Approved";
   const edit = !r.id || (r.status === "Draft" && can("Payments", "Edit"));
   const authoriser = can("Approvals") && can("Approvals", "Approve");
-  const country = countries[r.destination];
+  const country = countryOf(data, r.destination);
   const senders = senderOptions(data, r.date);
   const beneficiaries = data.Beneficiaries.filter(
       (b) =>
         b.Company === r.company &&
-        isIn(b, r.destination) &&
+        isIn(b, r.destination, data) &&
         b.Currency === r.currency,
     ),
     beneficiary = beneficiaries.find((b) => b.Name === r.beneficiary);

@@ -57,17 +57,26 @@ export function RolesContainer() {
   });
   const create = () =>
     form.open("Add role", async () => {
-      await loadForms();
+      await Promise.all([
+        loadForms(),
+        app.catalogs.lookups([], ["Application"]),
+      ]);
       return {};
     });
   const open = (role) =>
     form.open("Role · " + role.Name, async () => {
-      if (!api || !role.id) return role;
+      if (!api || !role.id) {
+        await app.catalogs.lookups([], ["Application"]);
+        return role;
+      }
       const [remote] = await Promise.all([
         // The list has only the counts of a role's forms and reports.
         detailsOr(getRole(role.id), role, !!role.detailed),
         // A role that is only viewed has no dropdowns to fill.
         !role.locked && can("Roles", "Edit") && loadForms(),
+        !role.locked &&
+          can("Roles", "Edit") &&
+          app.catalogs.lookups([], ["Application"]),
       ]);
       return { ...remote, id: remote.id || role.id, locked: role.locked };
     });
