@@ -249,8 +249,9 @@ export function listNamesOf(data, list, current, fallback = []) {
   return options;
 }
 
-// Returns a message, or "" when the value can be saved. Only codes are unique: a
-// description can repeat, such as a country with several currencies.
+// Returns a message, or "" when the value can be saved. Codes are unique in
+// most lists. CountryCurrency may repeat a code or a description, such as USD
+// for two countries or one country with several currencies.
 export function valueProblem(data, list, value, original) {
   const name = value.Value?.trim();
   if (!list?.trim()) return "Enter a list name.";
@@ -260,7 +261,10 @@ export function valueProblem(data, list, value, original) {
   if (!/^[A-Za-z0-9_-]{1,10}$/.test(code))
     return "Use up to 10 letters, numbers, - or _ for the code.";
   if (
-    valuesOf(data, list).some((x) => x !== original && sameText(x.Code, code))
+    !sameList(list, "CountryCurrency") &&
+    valuesOf(data, list).some(
+      (row) => row !== original && sameText(row.Code, code),
+    )
   )
     return "Code " + code.toUpperCase() + " is already used in " + list + ".";
   if (original?.system && original.Value !== name)

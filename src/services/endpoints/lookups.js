@@ -101,10 +101,23 @@ async function resolveLookupId(header, created) {
   return match?.id || 0;
 }
 
-// The server line of a value: matched by id, else by code.
-const sameLine = (lines, row) =>
-  lines.find((line) => line.lineId && line.lineId === row.lineId) ||
-  lines.find((line) => sameText(line.Code, row.Code));
+// The server line of a value: matched by id, else by code and description, else
+// by code. Taken ids are skipped so CountryCurrency can keep two lines with the
+// same code or the same description.
+const sameLine = (lines, row, taken = new Set()) => {
+  const free = (line) => line.lineId && !taken.has(line.lineId);
+  const match =
+    lines.find((line) => free(line) && line.lineId === row.lineId) ||
+    lines.find(
+      (line) =>
+        free(line) &&
+        sameText(line.Code, row.Code) &&
+        sameText(line.Value, row.Value),
+    ) ||
+    lines.find((line) => free(line) && sameText(line.Code, row.Code));
+  if (match?.lineId) taken.add(match.lineId);
+  return match;
+};
 
 // `usedBy` is the page a new list belongs to. Existing lists keep theirs.
 export async function saveLookupList(list, rows, data, userId, usedBy) {
@@ -134,16 +147,17 @@ export async function saveLookupList(list, rows, data, userId, usedBy) {
   if (id && !lines.length) lines = (await getLookup(id)).lines;
   if (id) {
     let dirty = false;
+    const taken = new Set();
     for (const row of rows) {
       if (row.Status !== "Inactive") continue;
-      const match = sameLine(lines, row);
+      const match = sameLine(lines, row, taken);
       if (match?.lineId) {
         await deleteLookupLine(match.lineId);
         dirty = true;
       }
     }
     for (const row of active) {
-      const match = sameLine(lines, row);
+      const match = sameLine(lines, row, taken);
       if (
         match?.lineId &&
         (match.Code !== row.Code || match.Value !== row.Value)
@@ -154,8 +168,10 @@ export async function saveLookupList(list, rows, data, userId, usedBy) {
     }
     if (dirty) lines = (await getLookup(id)).lines;
   }
+  const taken = new Set();
   const saved = rows.map((row, i) => {
-    const line = row.Status === "Inactive" ? null : sameLine(lines, row);
+    const line =
+      row.Status === "Inactive" ? null : sameLine(lines, row, taken);
     return {
       ...row,
       ...(line || {}),
