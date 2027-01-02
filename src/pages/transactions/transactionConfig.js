@@ -36,6 +36,9 @@ export const money = (r) =>
   (r.amount ?? "") === "" ? "—" : r.currency + " " + fmt(r.amount);
 export const moduleFor = (t) =>
   modules[types.findIndex((a, i) => i >= 2 && a.includes(kinds.indexOf(t)))];
+// Only a draft can be edited, and only with the Edit right of its module.
+export const canEditRow = (row, can) =>
+  !row.other && row.status === "Draft" && can(moduleFor(row.type), "Edit");
 export function nextId(rows) {
   const nums = rows
     .map((r) => +String(r.id || "").replace(/^DF-/, ""))

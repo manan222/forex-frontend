@@ -16,18 +16,10 @@ function grouped(rows, groupBy) {
 }
 
 // Searchable, paged table used by the setup pages.
-// columns: [{ label, render(row) }]. action(row) fills the last cell, and
-// `actionLabel` shows a title above it. With groupBy(row), which returns the name
-// of a group, the rows fold under one heading per group and are not paged.
-export function RecordTable({
-  rows,
-  columns,
-  noun,
-  action,
-  actionLabel,
-  busy,
-  groupBy,
-}) {
+// columns: [{ label, render(row) }]. action(row) fills the Action column. With
+// groupBy(row), which returns the name of a group, the rows fold under one
+// heading per group and are not paged.
+export function RecordTable({ rows, columns, noun, action, busy, groupBy }) {
   const [query, setQuery] = useState(""),
     [folded, setFolded] = useState([]); // Names of the closed groups.
   const list = useListed(rows).filter((row) =>
@@ -94,11 +86,7 @@ export function RecordTable({
               {columns.map(({ label }) => (
                 <th key={label}>{label}</th>
               ))}
-              <th>
-                {actionLabel || (
-                  <span className="visually-hidden">Actions</span>
-                )}
-              </th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>

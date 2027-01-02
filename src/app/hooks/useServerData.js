@@ -16,6 +16,7 @@ import {
   listOpeningBalances,
   listRoles,
   listTTPayments,
+  listTransactions,
   listTransfers,
   listUserReports,
   listUsers,
@@ -49,6 +50,7 @@ const empty = {
   desks: [],
   payments: [],
   transfers: [],
+  transactions: [],
   entries: [],
   userReports: [],
 };
@@ -174,9 +176,7 @@ export function useServerData({
         async () => {
           const extra = needs.optionalDropdowns || [];
           const [required, optional] = await Promise.all([
-            needs.dropdowns.length
-              ? readLookups(needs.dropdowns, onError)
-              : [],
+            needs.dropdowns.length ? readLookups(needs.dropdowns, onError) : [],
             extra.length ? readLookups(extra, onError, false, true) : [],
           ]);
           return [...required, ...optional];
@@ -272,6 +272,12 @@ export function useServerData({
             ),
           ],
         }),
+      ),
+      load(
+        needs.transactions,
+        "transactions",
+        () => listTransactions(""),
+        () => ({}),
       ),
       load(
         needs.journals,

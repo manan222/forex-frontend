@@ -7,6 +7,7 @@ import {
   getFrontDesk,
   getTTPayment,
   getTransfer,
+  listTransactions,
   listTransfers,
   postedJournal,
   readPaymentJournal,
@@ -16,7 +17,7 @@ import {
   saveTransfer,
   saveTTPayment,
 } from "../../services/deltaApi.js";
-import { mergeFrontDesk } from "../../services/mappers.js";
+import { mergeFrontDesk, mergeTTPayments } from "../../services/mappers.js";
 import { notifyError } from "../../components/notify.js";
 import {
   moduleFor,
@@ -36,6 +37,8 @@ const sameRecord = (a, b) =>
   (a.id === b.id ||
     (!!a.apiId && a.apiId === b.apiId) ||
     (!!a.journalId && a.journalId === b.journalId));
+const isTransfer = (row) =>
+  row.type === "Transfer" || row.type === "Bank transfer";
 const isWide = (type) => /^TT|transfer$/i.test(type); // Forms in a wide dialog.
 const journalStatuses = ["Posted", "Approved", "Funding"];
 
@@ -74,7 +77,8 @@ export function useTransactions({
   let source = data.rows;
   if (api && [VIEW.payments, VIEW.approvals].includes(view))
     source = lists.payments;
-  else if (api && [VIEW.dashboard, VIEW.transactions].includes(view))
+  else if (api && view === VIEW.transactions) source = lists.transactions;
+  else if (api && view === VIEW.dashboard)
     source = [...lists.desks, ...lists.payments, ...(lists.transfers || [])];
   // Records saved before these pages read the server are only in this browser.
   else if (api && [VIEW.expenses, VIEW.loanReceipts].includes(view))
@@ -87,12 +91,11 @@ export function useTransactions({
   else if (api && view === VIEW.transfers)
     source = [
       ...(lists.transfers || []),
-      ...data.rows.filter(
-        (row) => row.type === "Bank transfer" && !row.apiId,
-      ),
+      ...data.rows.filter((row) => row.type === "Bank transfer" && !row.apiId),
     ];
   const rows = source.filter(
-    (r) => can(moduleFor(r.type)) || (pendingTT(r) && can("Approvals")),
+    (r) =>
+      r.other || can(moduleFor(r.type)) || (pendingTT(r) && can("Approvals")),
   );
   const pending = (api ? lists.payments : data.rows).filter(pendingTT);
   const deskRows = api
@@ -126,13 +129,11 @@ export function useTransactions({
     if (!row?.type) return row;
     if (!api) return row;
     await readLists(row.type, row);
+    if (row.summary) return readSummary(row);
     if (isBreakdown(row.type) && row.journalId)
       return detailsOr(getEntry(row, latest.current), row, false);
     // Edit and View both read the transfer with its lines before the form opens.
-    if (
-      (row.type === "Transfer" || row.type === "Bank transfer") &&
-      row.apiId
-    )
+    if ((row.type === "Transfer" || row.type === "Bank transfer") && row.apiId)
       return detailsOr(getTransfer(row, latest.current), row, false);
     if (!row.apiId) return row;
     if (isDesk(row.type))
@@ -157,6 +158,41 @@ export function useTransactions({
       sender: row.sender,
       internalRate: row.internalRate,
     };
+    return { ...payment, ...(await authorisedDetails(payment)) };
+  }
+  // The whole record behind a row of Transactions/GetAll. That row lacks too much
+  // to open in its place, so a failed read stops here. The number is compared, as
+  // the same id can belong to another record in another module.
+  async function readSummary({ summary, ...row }) {
+    if (!row.apiId) throw Error("The server gave no id for this transaction.");
+    let details;
+    if (isBreakdown(row.type)) details = await getEntry(row, latest.current);
+    else if (isTransfer(row)) details = await getTransfer(row, latest.current);
+    else if (isDesk(row.type))
+      details = await getFrontDesk(row.apiId, latest.current);
+    else details = await readPayment(row.apiId);
+    const number = isDesk(row.type) ? details.docNum : details.transNum;
+    if (row.transNum && number && !sameText(row.transNum, number))
+      throw Error(
+        row.transNum +
+          " could not be opened: the server returned " +
+          number +
+          " for it.",
+      );
+    return details;
+  }
+  // A TT payment with what only this browser or its journal knows.
+  async function readPayment(apiId) {
+    let remote = await getTTPayment(apiId, latest.current);
+    if (!remote.company && remote.status !== "Draft") {
+      // Its company was not read yet. The id is known only now.
+      await readLists(remote.type, remote);
+      remote = await getTTPayment(apiId, latest.current);
+    }
+    const local = latest.current.rows.filter(
+      (row) => row.type === remote.type && row.apiId === apiId,
+    );
+    const [payment] = mergeTTPayments(local, [remote]);
     return { ...payment, ...(await authorisedDetails(payment)) };
   }
   // An authorised payment from another browser lacks its currency, valuation and
@@ -184,6 +220,7 @@ export function useTransactions({
   ) => load(() => readDetails(row), dialog);
 
   async function open(row) {
+    if (row.other) return show({ trade: row }); // No module to read it from.
     // Nothing to show when the user closed the dialog or the session expired.
     const trade = await readTransaction(row);
     if (trade) show({ trade });
@@ -292,11 +329,37 @@ export function useTransactions({
     }
   }
 
-  // The transaction number of a transfer just saved, for its message.
-  async function savedTransNum(saved, listed) {
+  // The same for the Transactions page, whose one list holds every type.
+  async function refreshTransactions(saved) {
+    try {
+      const listed = await listTransactions(lists.transactionsStatus);
+      setList("transactions", listed);
+      if (!isTransfer(saved)) return saved;
+      const transNum = await savedTransNum(
+        saved,
+        listed.filter(isTransfer),
+        lists.transactions.filter(isTransfer),
+      );
+      return { ...saved, transNum };
+    } catch (err) {
+      if (err.status === 401) throw err;
+      if (saved.apiId || saved.journalId)
+        setList("transactions", withRow(lists.transactions, saved));
+      notifyError(
+        (saved.transNum || "The transaction") +
+          " was saved, but the list was not refreshed. " +
+          err.message,
+      );
+      return saved;
+    }
+  }
+
+  // The transaction number of a transfer just saved, for its message. `known` are
+  // the transfers listed before it was saved.
+  async function savedTransNum(saved, listed, known = lists.transfers || []) {
     if (!saved.apiId) {
       // Create gave no id. Use the row that is new on the list, if only one fits.
-      const before = new Set((lists.transfers || []).map((row) => row.apiId));
+      const before = new Set(known.map((row) => row.apiId));
       const added = listed.filter(
         (row) =>
           !before.has(row.apiId) &&
@@ -381,17 +444,13 @@ export function useTransactions({
       setList("desks", withRow(lists.desks, saved));
     if (api && isBreakdown(saved.type) && saved.journalId)
       setList("entries", withRow(lists.entries, saved));
-    if (
-      api &&
-      (saved.type === "Transfer" || saved.type === "Bank transfer")
-    )
-      saved = await refreshTransfers(saved);
+    if (api && view === VIEW.transactions)
+      saved = await refreshTransactions(saved);
+    else if (api && isTransfer(saved)) saved = await refreshTransfers(saved);
     const name =
       api && (saved.type === "Transfer" || saved.type === "Bank transfer")
         ? saved.transNum ||
-          (saved.type === "Bank transfer"
-            ? "Bank Transfer"
-            : "Journal Voucher")
+          (saved.type === "Bank transfer" ? "Bank Transfer" : "Journal Voucher")
         : saved.id;
     const entry = {
       apiId: saved.journalId,

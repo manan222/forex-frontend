@@ -1,16 +1,18 @@
 import React from "react";
-import { MoreHorizontal } from "lucide-react";
+import { FileText } from "lucide-react";
 import { day, kinds } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
 import { isBreakdown } from "../tradeRules.js";
 import { money, typeIcons } from "../transactionConfig.js";
+import { RowAction } from "./RowAction.jsx";
 
-// `editable` is undefined on pages without Edit and View buttons.
+// One transaction in a listing. `editable` rows show Edit, the others View.
 export function TransactionRow({ row, showParties, editable, onOpen }) {
   const kind = kinds.indexOf(row.type);
-  const Icon = typeIcons[kind];
+  const Icon = typeIcons[kind] || FileText;
   // These have a document number on the server. The id made here is not shown.
   const numbered =
+    row.other ||
     isBreakdown(row.type) ||
     ((row.type === "Transfer" || row.type === "Bank transfer") && row.apiId);
   const reference = numbered ? row.transNum || "—" : row.id;
@@ -43,17 +45,7 @@ export function TransactionRow({ row, showParties, editable, onOpen }) {
       </td>
       <td>{status(row.status)}</td>
       <td>
-        {/* A click on the button reaches the row, which opens the record. */}
-        {editable === undefined ? (
-          <MoreHorizontal />
-        ) : (
-          <button
-            type="button"
-            aria-label={(editable ? "Edit " : "View ") + (row.transNum || row.id)}
-          >
-            {editable ? "Edit" : "View"}
-          </button>
-        )}
+        <RowAction editable={editable} name={row.transNum || row.id} />
       </td>
     </tr>
   );

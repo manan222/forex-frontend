@@ -17,7 +17,7 @@ import {
 import { EntryRow } from "./EntryRow.jsx";
 import { TransactionRow } from "./TransactionRow.jsx";
 
-const columns = ["Transaction", "Reference", "Date", "Amount", "Status", ""];
+const columns = ["Transaction", "Reference", "Date", "Amount", "Status", "Action"];
 const exported = [
   "id",
   "type",
@@ -70,7 +70,7 @@ export function TransactionList({
   const listed = useListed(rows);
   const filtered = (local ? rows : listed).filter(
     (row) =>
-      types[view].includes(kinds.indexOf(row.type)) &&
+      (row.other || types[view].includes(kinds.indexOf(row.type))) &&
       matchesStatus(row) &&
       (!match || match(row)) &&
       Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()),

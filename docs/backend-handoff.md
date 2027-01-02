@@ -164,6 +164,13 @@ The base URL is `VITE_API_BASE_URL` in `.env`, in development and in the build. 
 - For TT payments, the transaction and its journal are separate calls. If the journal call fails, the transaction stays saved and the user sees a warning.
 - Posting a journal voucher, bank transfer or inter-branch transfer calls only `Transfers/Create` or `Transfers/UpdateById/${id}` with `transType` `JV`, `BT` or `BR`. The server writes its journal entry and numbers the transfer `DF-JV-`, `DF-BT-` or `DF-BR-` from that type. The listing filters on the same type with `Transfers/GetAll?transType=`.
 
+### Transactions (`Transactions`)
+
+- The Transactions page reads `Transactions/GetAll` once, with `status` `all`, `draft`, `posted` or `cancelled`. Its tabs are All, Posted, Draft and Cancelled. TT payments that are Pending, Funding or Approved show under All. It no longer reads `ForexDesk`, `TTPayments` and `Transfers` `GetAll`. The Dashboard still does, because its volume chart needs the rates of each record.
+- The list is read again after a transaction is saved on this page.
+- Opening a row reads the whole record from its own module: `ForexDesk`, `TTPayments`, `Transfers` or `Journals` `GetById/${id}`. If that record has another document number than the row, it is not opened.
+- **To confirm:** Swagger does not describe the answer. Each row needs the id of the record in its own module, `transNum` (or `docNum`), `transType`, `transDate`, `currency`, `amount` and `status`. The module id is read from `transId`, `transactionId`, `sourceId`, `refId`, `referenceId`, `recordId` or `headerId`, else from `id`. The type comes from the letters of the number (`DF-FD-`, `DF-TT-`, `DF-JV-`, `DF-BT-`, `DF-BR-`, `DF-EX-`, `DF-LR-`), else from `transType`. A forex row needs `Buy` or `Sell` in its type. A row of another type is listed under the `transType` the server sends, for viewing only, because the app has no module to read it from.
+
 ### Opening balances (`GlOpenBalance`)
 
 - Bank reads `GetAll?glType=Bank`, Companies `GetAll?glType=Company` and Others `GetAll?glType=Others`, 25 rows per request until the last page. The Companies page and Reports read the same lists for their balances. When one list fails, the others still show.

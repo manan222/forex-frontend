@@ -2,6 +2,7 @@ import React from "react";
 import { day, kinds } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
 import { money, typeIcons } from "../transactionConfig.js";
+import { RowAction } from "./RowAction.jsx";
 
 export const entryColumns = [
   "Type",
@@ -47,12 +48,7 @@ export function EntryRow({ row, editable, onOpen }) {
       </td>
       <td>{status(row.status)}</td>
       <td>
-        <button
-          type="button"
-          aria-label={(editable ? "Edit " : "View ") + doc}
-        >
-          {editable ? "Edit" : "View"}
-        </button>
+        <RowAction editable={editable} name={doc} />
       </td>
     </tr>
   );

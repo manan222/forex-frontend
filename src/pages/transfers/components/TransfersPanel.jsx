@@ -5,6 +5,7 @@ import { listTransfers } from "../../../services/deltaApi.js";
 import { modules } from "../../../staticData/data.js";
 import { StatusFilter } from "../../transactions/components/StatusFilter.jsx";
 import { TransactionList } from "../../transactions/components/TransactionList.jsx";
+import { canEditRow } from "../../transactions/transactionConfig.js";
 
 const statuses = ["", "Posted", "Draft", "Cancelled"];
 const kinds = ["JV", "BT", "BR"];
@@ -32,8 +33,6 @@ const exported = [
   "accounts",
   "status",
 ];
-
-const isDraft = (row) => String(row.status || "").toLowerCase() === "draft";
 
 // The Journal Voucher listing. Server rows come from Transfers/GetAll with
 // transferType JV, BT or BR. Bank transfers stay in this browser when they have
@@ -71,8 +70,9 @@ export function TransfersPanel({ kind = "JV", onKind }) {
         open={open}
         headings={columns}
         fields={exported}
-        // Drafts show Edit and open the form. Posted and cancelled rows show View.
-        editable={(row) => isDraft(row)}
+        // A draft shows Edit and opens the form, when the role has the Edit right.
+        // Other rows show View.
+        editable={(row) => canEditRow(row, can)}
         go={go}
         exportable={can(modules[view], "Print")}
         busy={loading || filtering}

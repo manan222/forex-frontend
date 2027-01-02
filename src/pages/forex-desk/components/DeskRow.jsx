@@ -1,6 +1,7 @@
 import React from "react";
 import { day, fmt, kinds } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
+import { RowAction } from "../../transactions/components/RowAction.jsx";
 import { typeIcons } from "../../transactions/transactionConfig.js";
 
 export const deskColumns = [
@@ -61,13 +62,7 @@ export function DeskRow({ row, editable, onOpen }) {
       <td>{accounts.join(" / ") || "—"}</td>
       <td>{status(row.status)}</td>
       <td>
-        {/* A click on the button reaches the row. */}
-        <button
-          type="button"
-          aria-label={(editable ? "Edit " : "View ") + row.id}
-        >
-          {editable ? "Edit" : "View"}
-        </button>
+        <RowAction editable={editable} name={row.id} />
       </td>
     </tr>
   );

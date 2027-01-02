@@ -1,5 +1,6 @@
 import React from "react";
 import { nextId } from "../../pages/transactions/transactionConfig.js";
+import { OtherRecord } from "../../pages/transactions/components/OtherRecord.jsx";
 import { Trade } from "../../pages/transactions/components/Trade.jsx";
 import { TTPayment } from "../../pages/payments/components/TTPayment.jsx";
 import { Transfer } from "../../pages/transfers/components/Transfer.jsx";
@@ -8,6 +9,7 @@ import { useApp } from "../AppContext.js";
 // The form for a transaction: TT payments and double-entry transfers have their
 // own. Older one-rate transfers, saved without debit lines, still use Trade.
 function formFor(record) {
+  if (record.other) return OtherRecord;
   if (record.type === "TT payment") return TTPayment;
   if (record.type === "Bank transfer") {
     const doubleEntry = !record.id || record.debit || record.debits;

@@ -14,6 +14,7 @@ export * from "./mappers/openingBalances.js";
 export * from "./mappers/payments.js";
 export * from "./mappers/roles.js";
 export * from "./mappers/session.js";
+export * from "./mappers/transactions.js";
 export * from "./mappers/transfers.js";
 export * from "./mappers/shared.js";
 export * from "./mappers/users.js";

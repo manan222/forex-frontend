@@ -45,7 +45,6 @@ export function OpeningBalanceList({
         column("Currency"),
       ]}
       noun={noun}
-      actionLabel="Action"
       busy={busy}
       action={(row) =>
         onEdit && (

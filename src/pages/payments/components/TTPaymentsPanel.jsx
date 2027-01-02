@@ -2,6 +2,7 @@ import React from "react";
 import { useApp } from "../../../app/AppContext.js";
 import { modules } from "../../../staticData/data.js";
 import { TransactionList } from "../../transactions/components/TransactionList.jsx";
+import { canEditRow } from "../../transactions/transactionConfig.js";
 import { TTPaymentRow } from "./TTPaymentRow.jsx";
 
 // The TT payment listing, shared by Payments and Approvals. Its columns show what
@@ -43,6 +44,7 @@ export function TTPaymentsPanel() {
       view={view}
       rows={rows}
       open={open}
+      editable={(row) => canEditRow(row, can)}
       go={go}
       headings={columns}
       Row={TTPaymentRow}

@@ -145,9 +145,7 @@ export function RoleForms({ role, free, readOnly, onChange }) {
               ))}
               <th className="c">All</th>
               <th>Status</th>
-              <th>
-                <span className="visually-hidden">Actions</span>
-              </th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>

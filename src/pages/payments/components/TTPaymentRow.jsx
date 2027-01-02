@@ -1,8 +1,8 @@
 import React from "react";
-import { MoreHorizontal } from "lucide-react";
 import { day, fmt, kinds } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
 import { price } from "../../../commonFunctions/tt.js";
+import { RowAction } from "../../transactions/components/RowAction.jsx";
 import { typeIcons } from "../../transactions/transactionConfig.js";
 
 // Amounts the client sends are in `target`, the beneficiary receives `currency`.
@@ -18,8 +18,8 @@ function usdAmount(row) {
     : "—";
 }
 
-// One TT payment in the Payments listing. `editable` is undefined on pages
-// without Edit and View buttons.
+// One TT payment in the Payments listing. `editable` rows show Edit,
+// the others View.
 export function TTPaymentRow({ row, editable, onOpen }) {
   const kind = kinds.indexOf(row.type);
   const Icon = typeIcons[kind];
@@ -45,17 +45,7 @@ export function TTPaymentRow({ row, editable, onOpen }) {
       </td>
       <td>{status(row.status)}</td>
       <td>
-        {/* A click on the button reaches the row, which opens the record. */}
-        {editable === undefined ? (
-          <MoreHorizontal />
-        ) : (
-          <button
-            type="button"
-            aria-label={(editable ? "Edit " : "View ") + (row.transNum || row.id)}
-          >
-            {editable ? "Edit" : "View"}
-          </button>
-        )}
+        <RowAction editable={editable} name={row.transNum || row.id} />
       </td>
     </tr>
   );

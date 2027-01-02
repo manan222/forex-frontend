@@ -56,16 +56,17 @@ export function Transfer({
   searchTransGlCodes,
 }) {
   const transferType =
-    record.transferType ||
-    (record.type === "Bank transfer" ? "BT" : "JV");
+    record.transferType || (record.type === "Bank transfer" ? "BT" : "JV");
   const bank =
     record.type === "Bank transfer" ||
     transferType === "BT" ||
     transferType === "BR";
   const status = String(record.status || "").toLowerCase();
-  // Posted and cancelled open the details card. A draft, and a new transfer,
-  // open the edit form.
-  const posted = status === "posted" || status === "cancelled";
+  const settled = status === "posted" || status === "cancelled";
+  // Settled transfers open the details card, and so does a draft without the
+  // Edit right. Other drafts and a new transfer open the edit form.
+  const existing = !!(record.id || record.apiId);
+  const viewing = settled || (existing && !can("Transfers", "Edit"));
   const { error: saveError, warn, busy, attempt } = useAttempt();
   const baseCurrency = data.baseCurrency || "USD";
   const [extraAccounts, setExtraAccounts] = useState([]);
@@ -99,7 +100,7 @@ export function Transfer({
   const form = useRef(),
     nextKey = useRef(0);
   useLayoutEffect(() => {
-    if (!posted)
+    if (!viewing)
       requestAnimationFrame(() =>
         form.current?.querySelector('input[role="combobox"]')?.focus(),
       );
@@ -197,7 +198,7 @@ export function Transfer({
   }
   let draft,
     message = "";
-  if (!posted) {
+  if (!viewing) {
     try {
       draft = prepare();
       if (!can("Transfers", "Post")) message = "Posting permission required.";
@@ -208,7 +209,7 @@ export function Transfer({
       message = err.message;
     }
   }
-  const preview = bank && (posted ? record : draft);
+  const preview = bank && draft;
 
   // Every setter builds on the latest state: two updates can land before one
   // render (a blur padding an amount, then a pick in another field).
@@ -261,7 +262,7 @@ export function Transfer({
   const cancel = () => save({ ...record, status: "Cancelled" });
   function submit(e) {
     e.preventDefault();
-    if (posted || message) return;
+    if (viewing || message) return;
     const transfer = prepare();
     // Keep each opening balance, so a posted voucher always shows the same.
     const built = voucherLines(transfer);
@@ -299,7 +300,7 @@ export function Transfer({
         onKeyDown={onKeyDown}
         onSubmit={submit}
       >
-        {posted ? (
+        {viewing ? (
           <TransferDetails record={v} baseCurrency={baseCurrency} />
         ) : (
           <>
@@ -373,28 +374,30 @@ export function Transfer({
             />
           </>
         )}
-        {preview && !posted && <BankPostings transfer={preview} />}
+        {preview && <BankPostings transfer={preview} />}
         <UsdTotals
           debit={
-            posted
+            viewing
               ? viewSideUsd(lines.debits, "debit")
               : exactUsdTotal(lines.debits)
           }
           credit={
-            posted
+            viewing
               ? viewSideUsd(lines.credits, "credit")
               : exactUsdTotal(lines.credits)
           }
           currency={baseCurrency}
         />
         <footer>
-          {posted ? (
+          {viewing ? (
             <>
-              <PostedBy
-                status={record.status}
-                actor={record.actor}
-                actedOn={record.actedOn}
-              />
+              {settled && (
+                <PostedBy
+                  status={record.status}
+                  actor={record.actor}
+                  actedOn={record.actedOn}
+                />
+              )}
               {can("Transfers", "Cancel") && (
                 <CancelButton busy={busy} onCancel={() => cancel()} />
               )}
@@ -410,7 +413,7 @@ export function Transfer({
               >
                 Cancel
               </button>
-              {(record.id || record.apiId) && can("Transfers", "Cancel") && (
+              {existing && can("Transfers", "Cancel") && (
                 <CancelButton busy={busy} onCancel={() => cancel()} />
               )}
               <button

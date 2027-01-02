@@ -76,9 +76,7 @@ export function UserRoles({ user, roles, missing, onChange }) {
               <th>Application</th>
               <th>Assigned</th>
               <th>Status</th>
-              <th>
-                <span className="visually-hidden">Actions</span>
-              </th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>

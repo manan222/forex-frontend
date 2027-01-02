@@ -16,9 +16,11 @@ const screens = {
   deskBanks: [V.forexDesk],
   banks: [V.banks],
   reportBanks: [V.reports],
-  desks: [V.dashboard, V.transactions, V.forexDesk, V.reports],
-  payments: [V.dashboard, V.transactions, V.payments, V.approvals, V.reports],
-  transfers: [V.dashboard, V.transactions, V.transfers],
+  desks: [V.dashboard, V.forexDesk, V.reports],
+  payments: [V.dashboard, V.payments, V.approvals, V.reports],
+  transfers: [V.dashboard, V.transfers],
+  // One list of every type. A record is read in full when it opens.
+  transactions: [V.transactions],
   userReports: [V.reports],
   // The ledger behind company balances and reports counts these too.
   openings: [V.openingBalances, V.companies, V.reports],

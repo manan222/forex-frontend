@@ -137,9 +137,7 @@ export function RoleReports({ role, free, nameOf, readOnly, onChange }) {
               <th>Report</th>
               <th>Display name</th>
               <th>Status</th>
-              <th>
-                <span className="visually-hidden">Actions</span>
-              </th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>

@@ -23,7 +23,7 @@ const amountText = (line, side, baseCurrency) => {
   );
 };
 
-// Read-only details of a posted or cancelled transfer. Each line shows the
+// Read-only details of a transfer that cannot be edited. Each line shows the
 // original currency and the same base currency. Debit, credit and difference
 // use that base currency.
 export function TransferDetails({ record, baseCurrency = "USD" }) {

@@ -142,8 +142,12 @@ export function LevelGrid({
         <table className="grid coa-grid">
           <thead>
             <tr>
-              {editable && <th className="act">Action</th>}
-              {extra && <th />}
+              {/* `extra` is a second button column, under the same title. */}
+              {(editable || extra) && (
+                <th className="act" colSpan={editable && extra ? 2 : 1}>
+                  Action
+                </th>
+              )}
               <th>
                 {filters ? (
                   <SortButton
