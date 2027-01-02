@@ -334,6 +334,12 @@ dialog {
   padding: 0 12px;
   font-size: 12.5px;
 }
+/* Beside a primary action in a heading, an outline action keeps its height. */
+.heading .outline {
+  height: 39px;
+  padding: 0 15px;
+  font-size: 13px;
+}
 .outline svg,
 .search svg,
 .comparison svg,
@@ -602,6 +608,15 @@ th {
   :is(td, th):is(:nth-child(5), :nth-child(6), :nth-child(7)) {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+/* Payments list the date first, so their money columns sit two places later
+   than the Forex desk ones. Only Swift charges and the USD value are aligned
+   right; the two currency codes before them read as text. */
+.records.payments :is(td, th):is(:nth-child(5), :nth-child(6)) {
+  text-align: left;
+}
+.records.payments :is(td, th):is(:nth-child(7), :nth-child(8)) {
+  text-align: right;
 }
 .records td:last-child {
   width: 58px;
@@ -986,7 +1001,8 @@ section header select {
   .heading h1 {
     font-size: 21px;
   }
-  .primary {
+  .primary,
+  .heading .outline {
     padding: 0 11px;
     font-size: 12px;
   }

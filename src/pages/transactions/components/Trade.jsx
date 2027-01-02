@@ -4,6 +4,7 @@ import { fmt, kinds } from "../../../staticData/data.js";
 import { Letterhead } from "../../../documents/Letterhead.jsx";
 import { CancelButton } from "../../../components/CancelButton.jsx";
 import { Modal } from "../../../components/Modal.jsx";
+import { PostedBy } from "../../../components/PostedBy.jsx";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { moduleFor } from "../transactionConfig.js";
 import { initialTrade, tradeProblem, tradeShape } from "../tradeRules.js";
@@ -92,6 +93,9 @@ export function Trade({ data, record, commit, can, close, searchAccounts }) {
         )}
         {error && <p role="alert">{error}</p>}
         <footer>
+          {!edit && ["Posted", "Cancelled"].includes(r.status) && (
+            <PostedBy status={r.status} actor={r.actor} actedOn={r.actedOn} />
+          )}
           {!edit && allowed("Print") && (
             <button type="button" onClick={() => window.print()}>
               <Printer />

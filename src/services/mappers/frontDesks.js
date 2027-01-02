@@ -40,6 +40,10 @@ export function mapFrontDesk(raw = {}, data = {}) {
     // Sent back on an update, so the server does not lose them.
     createdBy: raw.createdBy || 0,
     creationDate: raw.creationDate || null,
+    // Who last posted or cancelled it, and when. The name comes resolved from
+    // UpdatedBy, so the users are not read here.
+    actor: raw.userName || "",
+    actedOn: raw.updateDate || "",
   };
 }
 

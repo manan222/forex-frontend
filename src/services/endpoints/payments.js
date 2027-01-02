@@ -1,6 +1,7 @@
 import { apiGetAll, getRecord, postRecord, putRecord } from "../api.js";
 import {
   createTTPaymentPayload,
+  debitCompanyId,
   mapTTPayment,
   updateTTPaymentPayload,
 } from "../mappers/payments.js";
@@ -11,8 +12,12 @@ import { createdId } from "./shared.js";
 // their names can be shown.
 export async function listTTPayments(data, readCompanies) {
   const rows = await apiGetAll("TTPayments/GetAll");
+  // `companyId` is the ledger account of the debit account, so it is resolved to
+  // the company it belongs to before any company is read by id.
   const Companies = readCompanies
-    ? await readCompanies(rows.map((row) => row.companyId))
+    ? await readCompanies(
+        rows.map((row) => debitCompanyId(data, row.companyId)),
+      )
     : data.Companies;
   return rows.map((row) => mapTTPayment(row, { ...data, Companies }));
 }
@@ -37,7 +42,8 @@ async function resolveTTPaymentId(record, created, data) {
   if (id) return id;
   const match = (await listTTPayments(data)).find(
     (row) =>
-      row.id === record.id || (record.docNum && row.id === record.docNum),
+      row.id === record.id ||
+      (record.transNum && row.transNum === record.transNum),
   );
   return match?.apiId || 0;
 }
@@ -63,11 +69,14 @@ export async function saveTTPayment(record, data) {
   return {
     ...record,
     ...filled(remote),
-    id: record.id || remote.id,
+    // The generated TransNum is the payment's number: once the server has given
+    // one it replaces whatever this browser called the record.
+    transNum: remote.transNum || record.transNum || "",
+    id: remote.transNum || record.id || remote.id,
     apiId: apiId || remote.apiId,
     target: record.target,
     targetUnsure: !!record.targetUnsure,
-    sender: record.sender,
+    sender: record.sender || remote.sender,
     internalRate: record.internalRate,
     company: record.company || remote.company,
     beneficiary: record.beneficiary || remote.beneficiary,

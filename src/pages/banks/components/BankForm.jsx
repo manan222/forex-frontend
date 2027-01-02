@@ -1,31 +1,34 @@
 import React, { useState } from "react";
 import { currencyCodes } from "../../../commonFunctions/currencies.js";
-import { lov } from "../../../commonFunctions/lists.js";
+import { isBranchBank, lov } from "../../../commonFunctions/lists.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { RecordForm } from "../../../components/RecordForm.jsx";
+import { SearchSelect } from "../../../components/SearchSelect.jsx";
 import { changeOpening } from "../../opening-balances/openingRate.js";
 import { bankProblem, editableBank, newBank } from "../bankRules.js";
 
-export function BankForm({ row, data, glAccounts, save, close, bankUse }) {
+export function BankForm({ row, data, glAccounts, save, close }) {
   const adding = !row.Name;
   const [v, set] = useState(() =>
-    adding ? newBank(bankUse) : editableBank(row),
+    adding ? newBank(row.Use) : editableBank(row),
   );
-  const field = fieldsOf(v, (key, value) => set(changeOpening(v, key, value)));
-  const glLabel = (code) =>
-    glAccounts.find((account) => account.value === code)?.label || code;
-  // The bank's own account stays selectable when the list leaves it out.
-  const glCodes = [
-    ...new Set([
-      ...glAccounts.map((account) => account.value),
-      ...(v["GL code"] ? [v["GL code"]] : []),
-    ]),
-  ];
+  const kindName = isBranchBank(v) ? "branch account" : "bank account";
+  const change = (key, value) => set(changeOpening(v, key, value));
+  const field = fieldsOf(v, change);
+  // The bank's own account stays selectable when the list leaves it out. The
+  // label already reads "code · name", so it searches on both.
+  const held = v["GL code"];
+  const glChoices = [
+    ...glAccounts,
+    ...(held && !glAccounts.some((account) => account.value === held)
+      ? [{ value: held, label: held }]
+      : []),
+  ].map((account) => ({ name: account.value, display: account.label }));
   return (
     <RecordForm
       wide
-      title={adding ? "Add bank account" : "Edit bank account"}
-      submitLabel={adding ? "Save bank account" : "Save changes"}
+      title={(adding ? "Add " : "Edit ") + kindName}
+      submitLabel={adding ? "Save " + kindName : "Save changes"}
       check={() => bankProblem(v, row, data.Banks, Array.isArray(data.Lookups))}
       save={() => save(v)}
       close={close}
@@ -43,11 +46,22 @@ export function BankForm({ row, data, glAccounts, save, close, bankUse }) {
       })}
       {field("Account title")}
       {field("Account number")}
-      {field("GL code", "GL code", { options: glCodes, formatOption: glLabel })}
+      <SearchSelect
+        label="GL code"
+        placeholder="Select GL code"
+        options={glChoices}
+        value={held || ""}
+        onChange={(code) => change("GL code", code)}
+        required
+      />
       {field("Bank type", "Bank type", {
         ...lov(data, "Bank type", row["Bank type"]),
       })}
-      {field("Use", "Use", lov(data, "Bank use", row.Use))}
+      {/* The add button sets the use, so a new account cannot change tab. */}
+      {field("Use", "Use", {
+        ...lov(data, "Bank use", v.Use),
+        disabled: adding,
+      })}
       {/* Yes offers the bank as the UGX account of a Forex desk ticket. */}
       {field(
         "Settlement account",

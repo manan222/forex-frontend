@@ -30,6 +30,7 @@ import {
   transferNumber,
   withUsdAmount,
 } from "../voucher.js";
+import { PostedBy } from "../../../components/PostedBy.jsx";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { BankPostings } from "./BankPostings.jsx";
 import { viewSideUsd } from "../viewAmounts.js";
@@ -48,7 +49,6 @@ const sides = [
 export function Transfer({
   record,
   data,
-  proposedId,
   close,
   commit,
   can,
@@ -303,8 +303,9 @@ export function Transfer({
           <TransferDetails record={v} baseCurrency={baseCurrency} />
         ) : (
           <>
+            {/* The server numbers a transfer on save, so a new one is blank. */}
             <TransferHeader
-              number={record.apiId ? transferNumber(record) : proposedId}
+              number={record.apiId ? transferNumber(record) : ""}
               date={v.date}
               baseCurrency={baseCurrency}
               transferType={v.transferType || transferType}
@@ -363,14 +364,13 @@ export function Transfer({
                 </React.Fragment>
               );
             })}
-            <div className={bank ? "fields" : undefined}>
-              <Field
-                label="Narration"
-                placeholder="Reference or reason for transfer"
-                value={v.note}
-                onChange={(note) => change({ note })}
-              />
-            </div>
+            {/* A row of its own, so the narration has the whole width. */}
+            <Field
+              label="Narration"
+              placeholder="Reference or reason for transfer"
+              value={v.note}
+              onChange={(note) => change({ note })}
+            />
           </>
         )}
         {preview && !posted && <BankPostings transfer={preview} />}
@@ -390,7 +390,11 @@ export function Transfer({
         <footer>
           {posted ? (
             <>
-              <small>Posted by {record.actor}</small>
+              <PostedBy
+                status={record.status}
+                actor={record.actor}
+                actedOn={record.actedOn}
+              />
               {can("Transfers", "Cancel") && (
                 <CancelButton busy={busy} onCancel={() => cancel()} />
               )}

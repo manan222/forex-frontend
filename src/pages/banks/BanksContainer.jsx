@@ -8,6 +8,11 @@ import {
   listGlAccounts,
   saveBank,
 } from "../../services/deltaApi.js";
+import {
+  bankGroupOf,
+  bankGroups,
+  bankUseFor,
+} from "../../commonFunctions/lists.js";
 import { AddButton } from "../../components/AddButton.jsx";
 import { notifyError } from "../../components/notify.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
@@ -16,9 +21,7 @@ import { demoGlAccounts, nextBankCode } from "./bankRules.js";
 import { BankForm } from "./components/BankForm.jsx";
 import { BankList } from "./components/BankList.jsx";
 
-const bankTabs = ["Bank", "Branch"];
-const bankKind = (bank) =>
-  /branch/i.test(bank.Use || bank.bankUse || "") ? "Branch" : "Bank";
+const bankTabs = bankGroups;
 
 export function BanksContainer() {
   const app = useApp();
@@ -41,10 +44,12 @@ export function BanksContainer() {
       api && orElse(listGlAccounts().then(setServerAccounts), null),
     ]);
 
-  const add = () =>
-    form.open("Add bank account", async () => {
+  // The button decides the use, which the form then shows read-only: a bank
+  // account is TT and a branch account is Desk.
+  const add = (group) =>
+    form.open(`Add ${group.toLowerCase()} account`, async () => {
       await choices();
-      return {};
+      return { Use: bankUseFor(group) };
     });
   const edit = (bank) =>
     form.open("Banks", async () => {
@@ -68,8 +73,12 @@ export function BanksContainer() {
       ? await saveBank({ ...bank, id: opened.id || bank.id }, app.userId)
       : {
           ...bank,
-          "Bank code": bank["Bank code"] || nextBankCode(data.Banks),
+          "Bank code":
+            bank["Bank code"] || nextBankCode(data.Banks, bank.Use),
         };
+    // Show the tab the record belongs to, so one added from the other tab or
+    // given another use on edit stays in sight.
+    setKind(bankGroupOf(saved));
     form.store(opened, saved, "Bank account saved");
   }
 
@@ -77,7 +86,12 @@ export function BanksContainer() {
     <>
       <PageHeading title={title} fast>
         {can("Banks", "Create") && (
-          <AddButton onClick={add}>Add bank account</AddButton>
+          <>
+            <AddButton onClick={() => add("Bank")}>Add bank account</AddButton>
+            <AddButton outline onClick={() => add("Branch")}>
+              Add branch account
+            </AddButton>
+          </>
         )}
       </PageHeading>
       <StatusFilter
@@ -90,7 +104,7 @@ export function BanksContainer() {
           try {
             const remote = await listBanks(next);
             app.setList("Banks", [
-              ...data.Banks.filter((bank) => bankKind(bank) !== next),
+              ...data.Banks.filter((bank) => bankGroupOf(bank) !== next),
               ...remote,
             ]);
           } catch (err) {
@@ -100,7 +114,7 @@ export function BanksContainer() {
       />
       <BankList
         data={data}
-        rows={data.Banks.filter((bank) => bankKind(bank) === kind)}
+        rows={data.Banks.filter((bank) => bankGroupOf(bank) === kind)}
         busy={app.loading}
         onEdit={can("Banks", "Edit") ? edit : null}
       />
@@ -111,7 +125,6 @@ export function BanksContainer() {
           glAccounts={glAccounts}
           save={save}
           close={close}
-          bankUse={kind}
         />
       )}
     </>

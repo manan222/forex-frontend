@@ -1,10 +1,12 @@
 import React from "react";
-import { accountLabel, dateKey, fmt } from "../../../staticData/data.js";
+import { dateKey, fmt } from "../../../staticData/data.js";
+import { baseOf } from "../../../commonFunctions/tt.js";
 import { countriesIn } from "../../../services/banks.js";
 import { DocumentTotals } from "../../../documents/Letterhead.jsx";
 import { Req } from "../../../components/Field.jsx";
 import {
   centsText,
+  debitAccountOf,
   debitAccounts,
   receivingCurrencies,
   sendCurrencies,
@@ -41,10 +43,12 @@ export function TTEntry({
   onDebit,
   onSendAmount,
   onRate,
+  onRemitter,
 }) {
   const country = !!r.destination;
   const sameCurrency = !!r.currency && r.currency === r.target;
   const priced = r.rate && r.amount;
+  const receiving = receivingCurrencies(data, r.destination, r.currency);
   return (
     <>
       <h3 className="tt-heading">Currency &amp; account details</h3>
@@ -52,12 +56,12 @@ export function TTEntry({
         <PlainSelect
           label="Company · debit account"
           placeholder="Select…"
-          value={r.company && r.target ? accountLabel(r.company, r.target) : ""}
+          value={debitAccountOf(data, r)?.value || ""}
           onChange={onDebit}
         >
           {debitAccounts(data, r.target).map((account) => (
             <option key={account.value} value={account.value}>
-              {account.value}
+              {account.label}
             </option>
           ))}
         </PlainSelect>
@@ -77,9 +81,15 @@ export function TTEntry({
           ))}
         </PlainSelect>
         {field("currency", "Receiving currency", {
-          options: receivingCurrencies(data, r.destination, r.currency),
+          options: receiving,
           disabled: !r.destination,
         })}
+        {country && !receiving.length && (
+          <small className="full">
+            No receiving currency is mapped to this country. Add it to the
+            CountryCurrency list of values.
+          </small>
+        )}
         {field("amount", r.target ? "Amount - " + r.target : "Amount", {
           type: "amount",
           decimals: r.target === "JPY" ? 0 : 2,
@@ -108,7 +118,25 @@ export function TTEntry({
           min: 0,
           disabled: !country,
         })}
-        {field("sender", "Remitter · shown as sender", { options: senders })}
+        <PlainSelect
+          label="Remitter · shown as sender"
+          placeholder="Select remitter"
+          value={r.bankAccountId ? String(r.bankAccountId) : ""}
+          onChange={onRemitter}
+        >
+          {senders.map((bank) => (
+            <option key={bank.value} value={bank.value}>
+              {bank.text}
+            </option>
+          ))}
+        </PlainSelect>
+        {!senders.length && (
+          <small className="full">
+            No active {baseOf(data)} bank account with TT use and a ledger
+            account is registered, so there is no remitter to send from. Add one
+            in Banks.
+          </small>
+        )}
         {field("date", "Transaction date", { type: "date", max: dateKey() })}
       </div>
       <div className="quote-result" aria-live="polite">

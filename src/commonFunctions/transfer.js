@@ -1,6 +1,8 @@
 import { chartOf, postingAccounts } from "./chart.js";
 import { currencyCodes } from "./currencies.js";
+import { isBranchBank } from "./lists.js";
 import { openedOn } from "./openedOn.js";
+import { sameText } from "./text.js";
 import { dateKey } from "../staticData/data.js";
 
 // A server bank holds the id of its ledger account. People know the code.
@@ -9,15 +11,22 @@ const glCode = (bank, data) =>
     chartOf(data).find((row) => row.id === bank.accountId)?.Code) ||
   bank["GL code"];
 
-const branchBank = (bank) => /branch/i.test(bank.Use || bank.bankUse || "");
+// The ledger account a bank posts to. A transfer line is saved by account id,
+// so a bank offered without one cannot be posted. A demo bank keeps the code
+// only, so the chart is read the other way round for it.
+const glAccountId = (bank, data) =>
+  bank.accountId ||
+  chartOf(data).find((row) => row.Code === bank["GL code"])?.id;
 
 export function transferAccounts(data, bankOnly = false, transferType = "JV") {
+  // A bank side is chosen by its use: BR moves money between branches, so only
+  // Desk accounts, while BT may use any bank. Bank type is not read, because a
+  // Desk account held as Cash is a valid side of both. A Clearing account is
+  // internal, so it is never a side; GenericList/GetBank leaves it out too.
   const ofType = (bank) => {
     if (!bankOnly) return true;
-    if (bank["Bank type"] !== "Bank") return false;
-    if (transferType === "BR") return branchBank(bank);
-    if (transferType === "BT") return !branchBank(bank);
-    return true;
+    if (sameText(bank["Bank type"], "Clearing")) return false;
+    return transferType === "BR" ? isBranchBank(bank) : true;
   };
   return [
     ...(bankOnly ? [] : data.Companies).map((c) => ({
@@ -30,6 +39,7 @@ export function transferAccounts(data, bankOnly = false, transferType = "JV") {
     })),
     ...data.Banks.filter((b) => b.Status !== "Inactive" && ofType(b)).map(
       (b) => ({
+      id: glAccountId(b, data),
       name: (b.Use === "Desk" ? "Desk" : "Bank") + " · " + b.Name,
       code: bankOnly ? glCode(b, data) : b["Bank code"],
       kind: b.Use === "Desk" ? "Desk" : "Bank",

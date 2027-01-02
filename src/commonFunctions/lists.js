@@ -11,6 +11,21 @@ export const systemValues = {
   "Payment mode": ["Cash", "Cheque", "Credit"],
   Status: ["Active", "Inactive"],
 };
+// Bank use splits the bank listing in two: a Desk bank is a branch and every
+// other use is a bank, so the Bank and Branch tabs together hold every bank.
+// The tabs, the server's BankMaster/GetAll filter and inter-branch transfers
+// all read the split from here. The server numbers these BKR- and BNK-.
+export const branchUse = "Desk";
+export const isBranchBank = (bank) =>
+  sameText(bank?.Use || bank?.bankUse || "", branchUse);
+export const bankGroups = ["Bank", "Branch"];
+export const bankGroupOf = (bank) => (isBranchBank(bank) ? "Branch" : "Bank");
+// The use a new account is given by the button that added it, so the record
+// lands on that tab. A group name is not a use, so it is never stored as one.
+// The form shows this read-only: Add bank account is TT, Add branch account is
+// Desk. Earlier banks saved as Transfer stay on the Bank tab.
+export const bankUseFor = (group) => (group === "Branch" ? branchUse : "TT");
+
 // Starter values that users may change freely.
 export const starterValues = {
   Country: [

@@ -54,6 +54,7 @@ export function TransactionList({
   match,
   toolbar,
   exportPdf,
+  variant = "",
 }) {
   const approvals = view === VIEW.approvals,
     home = view === VIEW.dashboard;
@@ -80,7 +81,8 @@ export function TransactionList({
       className={
         "records" +
         (Row === TransactionRow || Row === EntryRow ? " brief" : "") +
-        (Row === EntryRow ? " entries" : "")
+        (Row === EntryRow ? " entries" : "") +
+        (variant ? " " + variant : "")
       }
     >
       <header>

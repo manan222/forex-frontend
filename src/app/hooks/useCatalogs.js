@@ -10,6 +10,7 @@ import {
   listDeskBanks,
   listEntryAccounts,
   listJournals,
+  listTTBanks,
   listTransGlCodes,
 } from "../../services/deltaApi.js";
 import { sameText } from "../../commonFunctions/text.js";
@@ -96,9 +97,11 @@ export function useCatalogs({ api, workspace, setList }) {
   // steps of a TT payment posts to the bank it chooses.
   const banksFor = (tt, desk, funding) => {
     const known = latest.current.Banks;
-    return desk
-      ? listDeskBanks(known, onError)
-      : listBankChoices(known, { posting: !tt || funding, onError });
+    if (desk) return listDeskBanks(known, onError);
+    // A TT needs the remitter accounts from entry onwards: the payment saves the
+    // chosen bank as FundingBank, so its id has to be known before the first save.
+    if (tt) return listTTBanks(known, { posting: funding, onError });
+    return listBankChoices(known, { posting: true, onError });
   };
   async function companiesFor(tt, companyId) {
     const known = latest.current.Companies;

@@ -1,8 +1,13 @@
 import React, { useState } from "react";
 import {
   authorise,
+  baseOf,
   beneficiaryDetails,
   price as priceOf,
+  remitterBankOf,
+  remitterBanks,
+  remitterChoices,
+  remitterFields,
 } from "../../../commonFunctions/tt.js";
 import { countryOf } from "../../../services/banks.js";
 import { fieldsOf } from "../../../components/Field.jsx";
@@ -20,7 +25,6 @@ import {
   isIn,
   isPeriodOpen,
   receiveAmount,
-  senderOptions,
   shownRate,
   withBeneficiary,
 } from "../ttForm.js";
@@ -56,7 +60,7 @@ export function TTPayment({
   const edit = !r.id || (r.status === "Draft" && can("Payments", "Edit"));
   const authoriser = can("Approvals") && can("Approvals", "Approve");
   const country = countryOf(data, r.destination);
-  const senders = senderOptions(data, r.date);
+  const senders = remitterChoices(data, r.date);
   const beneficiaries = data.Beneficiaries.filter(
       (b) =>
         b.Company === r.company &&
@@ -101,6 +105,15 @@ export function TTPayment({
     setPayment(next);
     warn("");
   }
+  // The dropdown carries the GL account. The payment keeps it, the bank name and
+  // the account title that prints as the sender.
+  function chooseRemitter(accountId) {
+    const bank = remitterBanks(data, r.date).find(
+      (b) => String(b.accountId) === accountId,
+    );
+    setPayment({ ...r, ...remitterFields(bank) });
+    warn("");
+  }
   function changeSendAmount(value) {
     setSendAmount(value);
     setPayment((prev) => ({
@@ -135,8 +148,11 @@ export function TTPayment({
       !eligibleCompanies(data, r.target).some((c) => c.Name === r.company)
     )
       throw Error("Select a registered company and beneficiary.");
-    if (!senders.includes(r.sender))
-      throw Error("Choose an active bank account title for the sender.");
+    const remitter = remitterBankOf(data, r, r.date);
+    if (!remitter)
+      throw Error(
+        "Choose an active " + baseOf(data) + " TT account as the remitter.",
+      );
     if (!r.invoice?.trim()) throw Error("Enter an invoice reference.");
     if (
       r.fee === "" ||
@@ -147,12 +163,14 @@ export function TTPayment({
     return {
       ...r,
       ...beneficiaryDetails(beneficiary),
+      // The remitter is the account that funds the payment as well, so its id
+      // is saved as FundingBank from entry onwards.
+      ...remitterFields(remitter),
       countryCode: r.destination,
       invoice: r.invoice?.trim() || "",
       status,
       targetUnsure: false,
       ttVersion: 2,
-      bank: undefined, // Chosen at the second authorisation.
     };
   }
   function submit(e) {
@@ -253,6 +271,7 @@ export function TTPayment({
               onDebit={chooseDebit}
               onSendAmount={changeSendAmount}
               onRate={changeRate}
+              onRemitter={chooseRemitter}
             />
             <TTRecipient
               payment={r}

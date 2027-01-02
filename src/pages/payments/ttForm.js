@@ -1,9 +1,18 @@
 import { accountLabel, dateKey, fmt } from "../../staticData/data.js";
 import { currencyCodes } from "../../commonFunctions/currencies.js";
-import { sameList } from "../../commonFunctions/lists.js";
+import { activeValues, sameList } from "../../commonFunctions/lists.js";
 import { sameText } from "../../commonFunctions/text.js";
-import { beneficiaryDetails, remitterNames } from "../../commonFunctions/tt.js";
-import { countries, countriesIn, countryOf } from "../../services/banks.js";
+import {
+  beneficiaryDetails,
+  remitterBankOf,
+  remitterFields,
+} from "../../commonFunctions/tt.js";
+import {
+  countries,
+  countriesIn,
+  countryOf,
+  isoCountry,
+} from "../../services/banks.js";
 
 export function sendCurrencies(data, current) {
   return currencyCodes(data, current);
@@ -12,14 +21,6 @@ export function sendCurrencies(data, current) {
 // Cents to text, e.g. "USD 1,000.00".
 export const centsText = (n, currency = "USD") =>
   Number.isFinite(n) ? currency + " " + fmt(n / 100) : "—";
-
-const defaultRemitters = [
-  "Delta Forex Bureau Limited",
-  "Delta Trading Limited",
-];
-export const senderOptions = (data, date) => [
-  ...new Set([...defaultRemitters, ...remitterNames(data, date)]),
-];
 
 export const isPeriodOpen = (data, date) =>
   (data.Calendar[date.slice(0, 7)] || "Open") === "Open";
@@ -94,18 +95,34 @@ const holds = (company, currency) =>
 export const eligibleCompanies = (data, currency) =>
   data.Companies.filter((company) => holds(company, currency));
 
-// One debit account per company and currency.
+// One debit account per company and currency. The dropdown shows
+// "(CCY) Company name" and carries CompanyCurrencies.AccountId as its value, so
+// the client ledger account is chosen outright rather than inferred from a name.
+// A company read without its currency lines has no account id yet; it keeps its
+// label as the value so the dropdown still names the account.
 export const debitAccounts = (data, currency) =>
   (data.Companies || []).flatMap((company) => {
     const wallets = company.Currencies?.length
       ? company.Currencies
       : [{ currency: currency || "USD" }];
-    return wallets.map((wallet) => ({
-      value: accountLabel(company.Name, wallet.currency),
-      company: company.Name,
-      currency: wallet.currency,
-    }));
+    return wallets.map((wallet) => {
+      const label = accountLabel(company.Name, wallet.currency);
+      return {
+        value: wallet.accountId ? String(wallet.accountId) : label,
+        label,
+        accountId: wallet.accountId || 0,
+        company: company.Name,
+        currency: wallet.currency,
+      };
+    });
   });
+
+// The debit account of a payment, by the company and currency it was saved with.
+export const debitAccountOf = (data, record) =>
+  debitAccounts(data, record.target).find(
+    (account) =>
+      account.company === record.company && account.currency === record.target,
+  );
 
 // A server session offers only currencies of the Currency list.
 const isListed = (data, code) =>
@@ -125,50 +142,87 @@ const currencyCode = (value) => {
   return /^[A-Z]{3}$/.test(code) ? code : "";
 };
 
-// Currencies of a country from the CountryCurrency list. A line can store the
-// country as its code or description, and the currency as the other field.
+const upper = (value) =>
+  String(value ?? "")
+    .trim()
+    .toUpperCase();
+
+// Every spelling the Country list holds for a destination: the two-letter code
+// the dropdown works with, the line code as it was entered, and the
+// description. A CountryCurrency line may name the country by any of them, so
+// a Country list that uses its own codes, such as BNG for Bangladesh, still
+// matches a CountryCurrency line that uses the ISO code.
+function countryKeys(data, destination) {
+  const wanted = upper(destination);
+  const keys = new Set([wanted]);
+  for (const row of activeValues(data, "Country")) {
+    if ((isoCountry(row) || upper(row.Code)) !== wanted) continue;
+    if (upper(row.Code)) keys.add(upper(row.Code));
+    if (upper(row.Value)) keys.add(upper(row.Value));
+  }
+  if (countries[wanted]) keys.add(upper(countries[wanted][0]));
+  return keys;
+}
+
+// Split a CountryCurrency line into its country and its currency. The list
+// stores the currency as the line code and the country as the description.
+// A line entered the other way round is still read, because only one side of
+// the pair can be a three-letter currency code.
+function countryCurrencyPair(row) {
+  const code = String(row.Code || "").trim();
+  const value = String(row.Value || "").trim();
+  if (currencyCode(code)) return [value, currencyCode(code)];
+  if (currencyCode(value)) return [code, currencyCode(value)];
+  return ["", ""];
+}
+
+const countryCurrencyRows = (data) =>
+  (data["Lists of values"] || []).filter(
+    (row) => sameList(row.List, "CountryCurrency") && row.Status !== "Inactive",
+  );
+
+// Whether the CountryCurrency list is set up at all. When it holds no rows
+// nothing can be mapped, so the mapping cannot decide the dropdown and the
+// Currency list stands in. A demo session has no such list either.
+export const hasCountryCurrencies = (data) =>
+  countryCurrencyRows(data).length > 0;
+
+// Currencies mapped to a country by the CountryCurrency list, in list order.
 export function countryCurrencies(data, destination) {
   if (!destination) return [];
-  const name = countryOf(data, destination)?.[0] || "";
-  const rows = (data["Lists of values"] || []).filter((row) =>
-    sameList(row.List, "CountryCurrency"),
-  );
+  const keys = countryKeys(data, destination);
   const codes = [];
-  for (const row of rows) {
-    if (row.Status === "Inactive") continue;
-    const code = String(row.Code || "").trim();
-    const value = String(row.Value || "").trim();
-    const countryMatch =
-      sameText(code, destination) ||
-      sameText(value, destination) ||
-      sameText(code, name) ||
-      sameText(value, name);
-    if (!countryMatch) continue;
-    const currency = currencyCode(code) || currencyCode(value);
-    if (currency) codes.push(currency);
+  for (const row of countryCurrencyRows(data)) {
+    const [country, currency] = countryCurrencyPair(row);
+    if (currency && keys.has(upper(country))) codes.push(currency);
   }
   return [...new Set(codes)];
 }
 
-// Currencies offered for a destination: CountryCurrency when it has rows for
-// that country, otherwise the Currency list. A saved currency stays selectable.
+// Currencies offered for a destination. Once the CountryCurrency list exists it
+// decides the dropdown on its own: a country it does not map offers nothing, so
+// the form cannot send a currency the bureau does not pay out there. Only the
+// currency already on a saved payment is kept beyond the mapping, so an
+// existing record stays editable. Without the list, which is the case in a demo
+// session and on a server where it has not been filled in, the Currency list
+// and the currencies of the beneficiaries in that country stand in, otherwise
+// no payment could be entered at all.
 export function receivingCurrencies(data, destination, current) {
   if (!destination) return [];
-  const listed = countryCurrencies(data, destination);
-  const offered = listed.length ? listed : currencyCodes(data, current);
+  if (hasCountryCurrencies(data)) {
+    const listed = countryCurrencies(data, destination);
+    if (!listed.length) return current ? [current] : [];
+    return current && !listed.includes(current) ? [...listed, current] : listed;
+  }
   return [
     ...new Set([
-      ...offered,
+      ...currencyCodes(data, current),
       ...data.Beneficiaries.filter((b) => isIn(b, destination, data)).map(
         (b) => b.Currency,
       ),
       current,
     ]),
-  ].filter(
-    (code) =>
-      code &&
-      (code === current || listed.includes(code) || isListed(data, code)),
-  );
+  ].filter((code) => code && (code === current || isListed(data, code)));
 }
 
 function destinationOf(data, record, countryName) {
@@ -193,8 +247,10 @@ export function changePayment(payment, key, value, data) {
     const offered = receivingCurrencies(data, value);
     next.currency = offered[0] || "";
   }
-  if (key === "date" && !senderOptions(data, value).includes(payment.sender))
-    next.sender = "";
+  // An account not yet open on a new transaction date cannot remit it. The
+  // remitter is chosen by its GL account, so that is what is checked.
+  if (key === "date" && !remitterBankOf(data, payment, value))
+    Object.assign(next, remitterFields(null));
   if (["destination", "company", "currency"].includes(key))
     next.beneficiary = "";
   // Choosing the currency of a saved payment that has none keeps its amounts.

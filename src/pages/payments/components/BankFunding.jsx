@@ -1,12 +1,14 @@
 import React from "react";
 import { LockKeyhole } from "lucide-react";
 import { day } from "../../../staticData/data.js";
-import { activeBanks } from "../../../commonFunctions/tt.js";
+import { baseOf, remitterBankOf } from "../../../commonFunctions/tt.js";
 import { centsText } from "../ttForm.js";
 
-// Second authorisation: which USD bank pays, at what rate and charge.
+// Second authorisation: the rate and charge of the bank that pays. The account
+// itself is the remitter chosen at entry and kept in FundingBank, so it is not
+// chosen again here, only shown.
 export function BankFunding({ payment: r, data, price, fund, field }) {
-  const banks = activeBanks(data);
+  const remitter = remitterBankOf(data, r, r.date);
   return (
     <div className="internal">
       <h3>
@@ -18,14 +20,17 @@ export function BankFunding({ payment: r, data, price, fund, field }) {
         {r.firstOn && " · " + day(r.firstOn)} · Client debit{" "}
         {centsText(price.usdTotal)}
       </small>
-      {!banks.length && (
+      {!remitter && (
         <p role="alert">
-          Create an active USD bank with TT use in Banks before authorising
-          funding.
+          The remitter on this payment is no longer an active {baseOf(data)} TT
+          account, so it cannot be funded. Check it in Banks.
         </p>
       )}
       <div className="fields">
-        {field("bank", "Funding bank", { options: banks.map((b) => b.Name) })}
+        <label>
+          Funding bank · remitter
+          <input readOnly value={r.bank || r.sender || "—"} />
+        </label>
         {r.currency !== "USD" ? (
           field("bankRate", "Bank rate · " + r.currency + " per USD", {
             type: "number",

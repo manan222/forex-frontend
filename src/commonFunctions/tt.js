@@ -7,32 +7,63 @@ export const pendingTT = (r) =>
 // The server's bank list can leave out all but the currency. What it does not
 // say does not exclude a bank.
 const isOrUnknown = (value, wanted) => value === undefined || value === wanted;
-export const activeBanks = (data) =>
-  data.Banks.filter(
-    (b) =>
-      b.Currency === "USD" &&
-      isOrUnknown(b.Status, "Active") &&
-      isOrUnknown(b["Bank type"], "Bank") &&
-      isOrUnknown(b.Use, "TT"),
-  );
-export function remitterNames(data, date) {
-  return [
-    ...new Set(
-      (data.Banks || [])
-        .filter((b) => {
-          const type = String(b["Bank type"] || "Bank").toLowerCase();
-          const opened = openedOn(b, data);
-          return (
-            b.Status !== "Inactive" &&
-            type === "bank" &&
-            (!opened || opened <= date)
-          );
-        })
-        .map((b) => (b["Account title"] || b.Name || "").trim())
-        .filter(Boolean),
-    ),
-  ].sort();
+// The accounting base currency of the workspace, which TT banks are held in.
+export const baseOf = (data) => data.baseCurrency || "USD";
+
+// The bank account title shown as the sender on a TT.
+export const remitterTitle = (bank = {}) =>
+  String(bank["Account title"] || bank.Name || "").trim();
+
+// The bank accounts a TT may be sent from: active TT accounts held in the
+// workspace base currency and open on the transaction date. This is both the
+// remitter shown as the sender and the bank that funds the payment, which are
+// one and the same account, kept in TTPayments.FundingBank.
+export function remitterBanks(data, date) {
+  const base = baseOf(data);
+  return (data.Banks || [])
+    .filter((b) => {
+      const opened = openedOn(b, data);
+      return (
+        b.Currency === base &&
+        isOrUnknown(b.Status, "Active") &&
+        isOrUnknown(b["Bank type"], "Bank") &&
+        isOrUnknown(b.Use, "TT") &&
+        (!date || !opened || opened <= date) &&
+        b.Name &&
+        // The dropdown carries the GL account as its value and the payment saves
+        // it, so an account with no ledger account could not be saved at all.
+        b.accountId
+      );
+    })
+    .sort((a, b) => String(a.Name).localeCompare(String(b.Name)));
 }
+
+// Remitter choices: the bank name is shown and the GL account is the value that
+// becomes TTPayments.FundingBank.
+export const remitterChoices = (data, date) =>
+  remitterBanks(data, date).map((bank) => ({
+    value: String(bank.accountId),
+    text: bank.Name,
+  }));
+
+// The chosen remitter, by the GL account kept on the payment, else by the bank
+// name or the title on its face. An account switched off since is not found.
+export const remitterBankOf = (data, record, date) =>
+  remitterBanks(data, date).find(
+    (b) =>
+      (record.bankAccountId && b.accountId === Number(record.bankAccountId)) ||
+      (record.bank && b.Name === record.bank) ||
+      (record.sender && remitterTitle(b) === record.sender),
+  );
+
+// Everything a payment keeps about its remitter: the bank name shown in the
+// dropdown, the GL account saved as FundingBank, and the account title, which
+// is what prints as the sender on the TT.
+export const remitterFields = (bank) => ({
+  sender: bank ? remitterTitle(bank) : "",
+  bank: bank?.Name || "",
+  bankAccountId: bank?.accountId || 0,
+});
 const round = (n) => Math.round((Number(n) + Number.EPSILON) * 100);
 const valid = (n) => Number.isSafeInteger(n) && n > 0;
 export function price(r) {
@@ -103,7 +134,6 @@ export function authorise(record, inputs, data, actor) {
       ...record,
       ...(!record.recipientBank ? beneficiaryDetails(b) : {}),
       ttVersion: 2,
-      bank: undefined,
       internalRate: record.target === "USD" ? 1 : +inputs.internalRate,
     };
     const p = price(pay);
@@ -120,11 +150,19 @@ export function authorise(record, inputs, data, actor) {
     return { ...pay, status: "Funding", firstBy: actor, firstOn: now };
   }
   if (record.status !== "Funding") throw Error("First authorisation required.");
-  const bank = activeBanks(data).find((b) => b.Name === inputs.bank);
-  if (!bank || openedOn(bank, data) > now)
-    throw Error("Select an active USD funding account.");
+  // The remitter chosen at entry is the account that funds the payment, so the
+  // second authoriser does not pick a bank. It is checked again here, because
+  // the account can have been switched off since the payment was entered.
+  const bank = remitterBankOf(data, record, now);
+  if (!bank)
+    throw Error(
+      "The remitter is no longer an active " +
+        baseOf(data) +
+        " TT account. Reopen the payment and choose another.",
+    );
   const funded = {
     ...record,
+    ...remitterFields(bank),
     // The server keeps neither of these. Without a journal to read them from,
     // the second authoriser enters the valuation again.
     firstOn: record.firstOn || record.date,
@@ -132,7 +170,6 @@ export function authorise(record, inputs, data, actor) {
       record.target === "USD"
         ? 1
         : +(record.internalRate || inputs.internalRate),
-    bank: bank.Name,
     bankRate: record.currency === "USD" ? 1 : +inputs.bankRate,
     bankFee: +inputs.bankFee,
   };

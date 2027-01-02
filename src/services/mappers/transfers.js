@@ -207,7 +207,10 @@ export function mapTransfer(raw = {}, data = {}) {
       .filter(Boolean)
       .join(" / "),
     transferLines: lines,
+    // Who last posted or cancelled it, and when. UpdatedBy / UpdateDate on the
+    // server; the name comes resolved, so the users are not read here.
     actor: field(raw, "userName", "actor") || "",
+    actedOn: field(raw, "updateDate", "actedOn") || "",
   };
 }
 

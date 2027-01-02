@@ -1,6 +1,12 @@
 import { dateKey } from "../../staticData/data.js";
+import { isBranchBank } from "../../commonFunctions/lists.js";
 import { openedOn } from "../../commonFunctions/openedOn.js";
 import { sameText } from "../../commonFunctions/text.js";
+
+// A bank the desk may use. GetBank and the desk lists can leave the use out, so
+// an unknown use is not held against a bank; a known one has to be Desk.
+const isDeskBank = (bank) =>
+  !String(bank.Use ?? "").trim() || isBranchBank(bank);
 
 export const AREA = "Forex desk";
 
@@ -16,10 +22,17 @@ export const settlementKey = (record) =>
   String(record.localBankId || record.localBank || foreignKey(record));
 
 // A ticket has a foreign account (fBankID) and a settlement account in shillings
-// (sBankID). The server lists each kind; a demo session goes by the bank's Use.
+// (sBankID). Only a Desk bank can be either. GetForeignBanks says which banks it
+// listed through `Foreign`, and a demo session has no such list, so the use
+// decides there. A bank whose use is known and is not Desk is never offered,
+// whatever an earlier list said: the flag alone let a TT bank through once the
+// desk list was merged over by another loader.
 export const isForeign = (bank) =>
-  bank.Currency !== "UGX" && (bank.Foreign ?? bank.Use === "Desk");
-export const isSettlement = (bank) => bank["Settlement account"] === "Yes";
+  bank.Currency !== "UGX" &&
+  isDeskBank(bank) &&
+  (bank.Foreign ?? isBranchBank(bank));
+export const isSettlement = (bank) =>
+  isDeskBank(bank) && bank["Settlement account"] === "Yes";
 
 export const isPeriodOpen = (data, date) =>
   (data.Calendar[date.slice(0, 7)] || "Open") === "Open";

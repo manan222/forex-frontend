@@ -1,4 +1,5 @@
 import { apiGet, unwrap } from "../api.js";
+import { field } from "../mappers/shared.js";
 
 // Every name the API uses for an id, in the order they are tried.
 const idKeys = [
@@ -15,13 +16,17 @@ const idKeys = [
   "lineId",
 ];
 
-// The id in the answer to a Create call, or 0 when it holds none.
+// The id in the answer to a Create call, or 0 when it holds none. The new
+// record can be wrapped: Transfers/Create answers { transfer, lines }, other
+// routes { company }, { role } or { bank }. Without the id here the browser
+// cannot tell its own copy from the saved one, and the listing shows both.
 export function createdId(created) {
   if (typeof created === "number") return created || 0;
   const row =
     created?.data && !Array.isArray(created.data) ? created.data : created;
-  const record = row?.company || row?.role || row?.bank || row;
-  return idKeys.map((key) => record?.[key]).find(Boolean) || 0;
+  const record =
+    field(row, "company", "role", "bank", "transfer", "header") || row;
+  return idKeys.map((key) => field(record, key)).find(Boolean) || 0;
 }
 
 const rowsIn = (value) =>

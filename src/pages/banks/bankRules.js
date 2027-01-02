@@ -1,4 +1,5 @@
 import { postingAccounts } from "../../commonFunctions/chart.js";
+import { isBranchBank } from "../../commonFunctions/lists.js";
 import { othersOf } from "../../commonFunctions/others.js";
 import { sameText } from "../../commonFunctions/text.js";
 import { dateKey } from "../../staticData/data.js";
@@ -7,7 +8,7 @@ import {
   openingRate,
 } from "../opening-balances/openingRate.js";
 
-export const newBank = (use = "Bank") => ({
+export const newBank = (use = "TT") => ({
   Currency: "USD",
   "Bank type": "Bank",
   Use: use,
@@ -37,11 +38,14 @@ export const demoGlAccounts = (data) =>
   }));
 
 // Next code in the demo workspace. In a server session mapBank makes it.
-export function nextBankCode(banks) {
-  const numbers = banks.map(
-    (bank) => Number(/(\d+)$/.exec(bank["Bank code"] || "")?.[1]) || 0,
-  );
-  return "BNK-" + String(Math.max(0, ...numbers) + 1).padStart(3, "0");
+// The demo workspace numbers a bank the way the server does: BKR- for a branch
+// (Desk) and BNK- for a bank, each counted within its own prefix.
+export function nextBankCode(banks, use) {
+  const prefix = isBranchBank({ Use: use }) ? "BKR-" : "BNK-";
+  const numbers = banks
+    .filter((bank) => String(bank["Bank code"] || "").startsWith(prefix))
+    .map((bank) => Number(/(\d+)$/.exec(bank["Bank code"])?.[1]) || 0);
+  return prefix + String(Math.max(0, ...numbers) + 1).padStart(3, "0");
 }
 
 const unique = ["Account number", "GL code", "Name"];

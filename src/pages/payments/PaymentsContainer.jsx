@@ -2,8 +2,8 @@ import React from "react";
 import { useApp } from "../../app/AppContext.js";
 import { PageHeading } from "../../components/PageHeading.jsx";
 import { NewTransactionButton } from "../transactions/components/NewTransactionButton.jsx";
-import { TransactionsPanel } from "../transactions/components/TransactionsPanel.jsx";
 import { TTGuide } from "./components/TTGuide.jsx";
+import { TTPaymentsPanel } from "./components/TTPaymentsPanel.jsx";
 
 export function PaymentsContainer() {
   const { title } = useApp();
@@ -13,7 +13,7 @@ export function PaymentsContainer() {
         <NewTransactionButton label="New TT payment" />
       </PageHeading>
       <TTGuide />
-      <TransactionsPanel />
+      <TTPaymentsPanel />
     </>
   );
 }

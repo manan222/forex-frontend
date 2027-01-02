@@ -7,6 +7,9 @@ export function mapCompanyCurrency(raw = {}) {
   const credit = Number(raw.credit) || 0;
   return {
     currencyId: raw.currencyId || raw.id || 0,
+    // The ledger account the server created for this currency. Read only: it is
+    // never sent back, so saving a company cannot change it.
+    accountId: Number(field(raw, "accountId", "glAccountId")) || 0,
     currency,
     balance: raw.balance ?? debit - credit,
     debit,
@@ -17,8 +20,10 @@ export function mapCompanyCurrency(raw = {}) {
 }
 
 // Companies from GenericList/GetCompanies, which has one row per company and
-// currency: { currencyId, accountName, currencyName }. `id` is 0 while the rows
-// carry no companyId; a currencyId must never be used for it.
+// currency: { companyId, accountId, accountName, currencyName, currencyId }.
+// `id` is 0 while the rows carry no companyId; a currencyId must never be used
+// for it. `accountId` is the ledger account of that company and currency, which
+// the debit account dropdown carries as its value.
 export function mapCompanyChoices(rows) {
   const companies = new Map();
   for (const raw of rows) {
@@ -30,7 +35,8 @@ export function mapCompanyChoices(rows) {
     const currency = field(raw, "currencyName", "currency");
     if (currency)
       companies.get(key).Currencies.push({
-        currencyId: field(raw, "currencyId") || 0,
+        currencyId: Number(field(raw, "currencyId")) || 0,
+        accountId: Number(field(raw, "accountId", "glAccountId")) || 0,
         currency,
       });
   }

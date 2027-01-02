@@ -59,6 +59,9 @@ export function mapEntry(raw, data, type) {
         }))
       : undefined,
     journalLines: journal.lines,
+    // Who last posted or cancelled it, and when, as on a transfer.
+    actor: field(raw, "userName", "actor") || "",
+    actedOn: field(raw, "updateDate", "actedOn") || "",
   };
 }
 

@@ -5,6 +5,7 @@ import {
   mapBankChoice,
   mapGlAccount,
 } from "../mappers/banks.js";
+import { bankGroups } from "../../commonFunctions/lists.js";
 import { listRows, readList } from "./shared.js";
 
 export async function listBanks(bankUse) {
@@ -17,9 +18,11 @@ export async function listBanks(bankUse) {
   ).map(mapBank);
 }
 
-// Banks and branches, each from its own GetAll query.
+// Banks and branches, each from its own GetAll query. The two groups do not
+// overlap, so the dedupe below only guards against a server that ignores the
+// filter and answers both with the whole listing.
 export async function listAllBanks() {
-  const groups = await Promise.all(["Bank", "Branch"].map(listBanks));
+  const groups = await Promise.all(bankGroups.map(listBanks));
   const seen = new Set();
   return groups.flat().filter((bank) => {
     const key = bank.id || bank.Name;
@@ -105,6 +108,30 @@ export async function listBankChoices(known, { posting = false, onError }) {
     }),
   );
   return full.filter((bank) => bank.Name);
+}
+
+// Banks for a TT payment. GetBank names every bank the form may have to show,
+// and GetRemitterBanks adds the accounts a TT may be sent from with their id,
+// currency, use and account title, which GetBank leaves out. Without those the
+// remitter could not be filtered or saved as FundingBank.
+export async function listTTBanks(known, { posting = false, onError } = {}) {
+  const [all, remitters] = await Promise.all([
+    listBankChoices(known, { posting, onError }),
+    readList("GenericList/GetRemitterBanks", onError).then((rows) =>
+      rows.map(mapBankChoice),
+    ),
+  ]);
+  const banks = new Map();
+  for (const bank of all) if (bank.Name) banks.set(bank.id || bank.Name, bank);
+  // A remitter row is the fresher one: it comes straight from BankMaster.
+  for (const bank of remitters) {
+    if (!bank.id || !bank.Name) continue;
+    const older = sameBank(all, bank) || banks.get(bank.Name);
+    if (older?.Name && banks.has(older.id || older.Name))
+      banks.delete(older.id || older.Name);
+    banks.set(bank.id, completed(bank, older));
+  }
+  return [...banks.values()];
 }
 
 // Banks for the Forex desk, from GenericList only. GetForeignBanks and

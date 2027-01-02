@@ -1,16 +1,45 @@
 import { asApiDate, asApiDateTime, asDate, field, named } from "./shared.js";
+import { remitterTitle } from "../../commonFunctions/tt.js";
+
+// TTPayments.CompanyId holds the CompanyCurrencies.AccountId of the debit
+// account, which names the company and the currency the client pays in at once.
+// A payment saved before that holds the plain company id, so a value matching no
+// currency line is read the old way and upgraded the next time it is saved.
+export function debitAccountFrom(data, value) {
+  const id = Number(value) || 0;
+  if (!id) return {};
+  for (const company of data.Companies || [])
+    for (const wallet of company.Currencies || [])
+      if (wallet.accountId === id)
+        return { company, currency: wallet.currency, accountId: id };
+  const legacy = (data.Companies || []).find((row) => row.id === id);
+  return legacy ? { company: legacy, companyId: id } : { companyId: id };
+}
+
+// The company id of a payment as the server sent it, for the endpoints that read
+// a company by id. Never the account id, which is not a company.
+export const debitCompanyId = (data, value) => {
+  const debit = debitAccountFrom(data, value);
+  return debit.company?.id || debit.companyId || 0;
+};
 
 export function mapTTPayment(raw = {}, data = {}) {
-  const company = named(data.Companies, raw.companyId);
+  const debit = debitAccountFrom(data, raw.companyId);
+  const company = debit.company;
   const beneficiary = named(data.Beneficiaries, raw.beneficiaryId);
-  const bank = named(data.Banks, raw.fundingBank);
+  // FundingBank holds the GL account of the remitter, not the BankMaster id.
+  const bank = named(data.Banks, raw.fundingBank, "accountId");
   return {
     type: "TT payment",
     apiId: raw.id,
-    id: raw.docNum || raw.transNum || (raw.id ? "TT-" + raw.id : ""),
+    // The server generates TransNum (DF-TT-000000001) when the payment is created.
+    transNum: raw.transNum || "",
+    id: raw.transNum || (raw.id ? "TT-" + raw.id : ""),
     date: asDate(field(raw, "transDate")),
     mode: raw.paymentMode || "",
-    companyId: raw.companyId || 0,
+    // The real Companies.CompanyId, never the account id.
+    companyId: company?.id || debit.companyId || 0,
+    debitAccountId: debit.accountId || 0,
     company: company?.Name || raw.company || "",
     beneficiaryId: raw.beneficiaryId || 0,
     beneficiary: beneficiary?.Name || raw.beneficiary || "",
@@ -23,18 +52,25 @@ export function mapTTPayment(raw = {}, data = {}) {
     fee: raw.swiftCharges ?? "",
     invoice: raw.invoiceRef || "",
     approvedOn: asDate(raw.approvalDate) || "",
-    bankId: raw.fundingBank || 0,
+    // FundingBank is the remitter: the GL account of the bank shown in the
+    // dropdown, which also funds the payment. The TT prints its account title.
+    bankAccountId: raw.fundingBank || 0,
     bank: bank?.Name || "",
+    sender: bank ? remitterTitle(bank) : "",
     bankRate: raw.bankRate ?? "",
     bankFee: raw.bankSwiftCharges ?? "",
     status: raw.status || "Draft",
     operatingUnit: raw.operatingUnit || "",
     ttVersion: 2,
-    // The server has no field for the currency the client pays in. A company with
-    // one account leaves no doubt; otherwise this is a guess that has to be
+    // The debit account names the currency the client pays in, so it is known
+    // outright. Only a payment saved before that, which holds a plain company id,
+    // still has to guess: one account leaves no doubt, otherwise the currency is
     // confirmed before anything is posted.
-    target: company?.Currencies?.[0]?.currency || "UGX",
-    targetUnsure: company?.Currencies?.length !== 1,
+    target:
+      debit.currency || company?.Currencies?.[0]?.currency || "UGX",
+    targetUnsure: debit.currency
+      ? false
+      : company?.Currencies?.length !== 1,
   };
 }
 
@@ -45,7 +81,13 @@ export function ttPaymentPayload(record, data = {}) {
   const beneficiary = (data.Beneficiaries || []).find(
     (row) => row.Name === record.beneficiary && row.Company === record.company,
   );
-  const bank = (data.Banks || []).find((row) => row.Name === record.bank);
+  // The remitter is saved as FundingBank. It is looked up by the name chosen in
+  // the form first, then by the title that prints as the sender.
+  const banks = data.Banks || [];
+  const bank =
+    banks.find((row) => row.Name === record.bank) ||
+    (record.sender &&
+      banks.find((row) => remitterTitle(row) === record.sender));
   // The chosen names come first: the ids on an edited record can be old.
   const companyId = company?.id || record.companyId || 0;
   if (!companyId)
@@ -54,13 +96,30 @@ export function ttPaymentPayload(record, data = {}) {
         record.company +
         ", so it cannot be saved.",
     );
+  // CompanyId carries the ledger account of the chosen company and send
+  // currency. The account of that pair comes first, so a payment read with an
+  // older company id is saved with the account from then on.
+  const debitAccountId =
+    (company?.Currencies || []).find((row) => row.currency === record.target)
+      ?.accountId ||
+    Number(record.debitAccountId) ||
+    0;
+  if (!debitAccountId)
+    throw Error(
+      "There is no ledger account for " +
+        record.company +
+        " in " +
+        record.target +
+        ", so this cannot be saved. Add that currency to the company.",
+    );
   return {
     id: record.apiId || 0,
-    docNum: String(record.id || ""),
-    transNum: String(record.id || ""),
+    // TransNum is generated and owned by the server: it is sent back as it was read,
+    // never made here, and the server ignores it on both create and update.
+    transNum: record.transNum || "",
     transDate: asApiDate(record.date) || asDate(record.date),
     paymentMode: record.mode || "",
-    companyId,
+    companyId: debitAccountId,
     receivingCountry: record.recipientCountry || record.destination || "",
     receivingCurrency: record.currency || "",
     receivingAmount: Number(record.amount) || 0,
@@ -70,7 +129,7 @@ export function ttPaymentPayload(record, data = {}) {
     beneficiaryId: beneficiary?.id || record.beneficiaryId || 0,
     invoiceRef: record.invoice || "",
     approvalDate: record.approvedOn ? asApiDateTime(record.approvedOn) : null,
-    fundingBank: bank?.id || record.bankId || 0,
+    fundingBank: bank?.accountId || Number(record.bankAccountId) || 0,
     bankRate: Number(record.bankRate) || 0,
     bankSwiftCharges: Number(record.bankFee) || 0,
     status: record.status || "Draft",
@@ -108,11 +167,14 @@ export function mergeTTPayments(localRows, remote, data = {}) {
     next.push({
       ...match,
       ...mapped,
-      id: match?.id || mapped.id,
+      // A server TransNum is the payment's number and wins over this browser's name for it.
+      transNum: mapped.transNum || match?.transNum || "",
+      id: mapped.transNum || match?.id || mapped.id,
       company: mapped.company || match?.company || "",
       beneficiary: mapped.beneficiary || match?.beneficiary || "",
       ...targetOf(match, mapped),
-      sender: match?.sender || mapped.sender,
+      // The server keeps the remitter now, so it wins over this browser's copy.
+      sender: mapped.sender || match?.sender,
       internalRate: match?.internalRate ?? mapped.internalRate,
       recipientBank: match?.recipientBank || mapped.recipientBank,
       swift: match?.swift || mapped.swift,

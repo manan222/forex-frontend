@@ -177,7 +177,8 @@ export function SearchSelect({
                 aria-selected={index === i}
                 onClick={() => pick(option)}
               >
-                {option.display || option.name} <small>{option.code}</small>
+                {option.display || option.name}
+                {option.code && <small>{option.code}</small>}
               </div>
             ))}
           </div>
