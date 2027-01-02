@@ -2,15 +2,15 @@ import React from "react";
 import { Modal } from "../../components/Modal.jsx";
 import { useApp } from "../AppContext.js";
 import { ChangePassword } from "./ChangePassword.jsx";
+import { ExchangeRates } from "./ExchangeRates.jsx";
 import { NewTransaction } from "./NewTransaction.jsx";
 import { Profile } from "./Profile.jsx";
-import { SampleRates } from "./SampleRates.jsx";
 import { WorkspaceSearch } from "./WorkspaceSearch.jsx";
 
 // Dialogs any page can open by name with show("search"), show("rates") …
 const dialogs = {
   new: ["New transaction", NewTransaction],
-  rates: ["Exchange rates", SampleRates],
+  rates: ["Exchange rates", ExchangeRates],
   profile: ["Demo workspace", Profile],
   search: ["Search workspace", WorkspaceSearch],
 };

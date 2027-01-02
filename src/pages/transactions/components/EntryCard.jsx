@@ -1,7 +1,7 @@
 import React from "react";
 import { day, fmt } from "../../../staticData/data.js";
-import { status } from "../../../components/Status.jsx";
 import { money } from "../transactionConfig.js";
+import { RecordCard } from "./RecordCard.jsx";
 
 // Read-only card of an expense or loan receipt. `baseCents` is its value in US
 // cents.
@@ -21,24 +21,9 @@ export function EntryCard({ record, baseCents }) {
     ],
     ["Base amount", foreign && baseCents > 0 && "USD " + fmt(baseCents / 100)],
     ["Description", record.note],
-  ].filter(([, value]) => value);
+  ];
   return (
-    <section className="entry-card" aria-label="Transaction details">
-      <header>
-        <div>
-          <small>Amount</small>
-          <strong>{money(record)}</strong>
-        </div>
-        {status(record.status)}
-      </header>
-      <dl>
-        {facts.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+    <RecordCard amount={money(record)} state={record.status} facts={facts}>
       {lines.length > 0 && (
         <>
           <h3>Account breakdown</h3>
@@ -54,6 +39,6 @@ export function EntryCard({ record, baseCents }) {
           </ul>
         </>
       )}
-    </section>
+    </RecordCard>
   );
 }

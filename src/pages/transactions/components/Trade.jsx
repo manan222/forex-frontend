@@ -9,6 +9,7 @@ import { useAttempt } from "../../../components/useAttempt.js";
 import { moduleFor } from "../transactionConfig.js";
 import { initialTrade, tradeProblem, tradeShape } from "../tradeRules.js";
 import { EntryCard } from "./EntryCard.jsx";
+import { ForexCard } from "./ForexCard.jsx";
 import { TradeDetails } from "./TradeDetails.jsx";
 import { TradeFields } from "./TradeFields.jsx";
 
@@ -67,9 +68,14 @@ export function Trade({ data, record, commit, can, close, searchAccounts }) {
           />
         ) : (
           <>
-            <Letterhead label="Transaction record · Demo" printOnly={summed} />
+            <Letterhead
+              label="Transaction record · Demo"
+              printOnly={summed || fx}
+            />
             {summed ? (
               <EntryCard record={r} baseCents={baseCents} />
+            ) : fx ? (
+              <ForexCard record={r} />
             ) : (
               <TradeDetails record={r} exchange={exchange} />
             )}
@@ -83,7 +89,7 @@ export function Trade({ data, record, commit, can, close, searchAccounts }) {
             </strong>
           </div>
         )}
-        {exchange && (
+        {exchange && (edit || !fx) && (
           <div className="summary">
             {fx ? "UGX equivalent" : "Settlement including charges"}
             <strong>

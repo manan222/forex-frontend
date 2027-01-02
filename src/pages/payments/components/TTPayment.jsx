@@ -9,6 +9,7 @@ import {
   remitterChoices,
   remitterFields,
 } from "../../../commonFunctions/tt.js";
+import { isIn } from "../../../commonFunctions/countryCurrencies.js";
 import { countryOf } from "../../../services/banks.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import { Modal } from "../../../components/Modal.jsx";
@@ -22,7 +23,6 @@ import {
   eligibleCompanies,
   initialPayment,
   initialSendAmount,
-  isIn,
   isPeriodOpen,
   receiveAmount,
   shownRate,

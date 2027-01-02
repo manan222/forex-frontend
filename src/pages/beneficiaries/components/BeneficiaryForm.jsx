@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { currencyCodes } from "../../../commonFunctions/currencies.js";
+import { accountCurrencies } from "../../../commonFunctions/countryCurrencies.js";
 import { fieldsOf } from "../../../components/Field.jsx";
 import {
   beneficiaryProblem,
@@ -11,6 +11,8 @@ import { useBankSearch } from "../useBankSearch.js";
 import { useAttempt } from "../../../components/useAttempt.js";
 import { BankDetails } from "./BankDetails.jsx";
 import { BankSearch } from "./BankSearch.jsx";
+
+const savedDetails = "Saved details";
 
 function sourceOf(bank) {
   if (bank.live) return "Directory match";
@@ -43,9 +45,19 @@ export function BeneficiaryForm({
     query: record?.SWIFT || "",
   });
   // Where the bank details came from. Empty until a bank is chosen.
-  const [source, setSource] = useState(record ? "Saved details" : "");
+  const [source, setSource] = useState(record ? savedDetails : "");
   const { error, warn, busy, attempt } = useAttempt();
   const searchBox = useRef();
+
+  // Only the currencies of the bank's country. A saved beneficiary keeps its own
+  // until another bank is chosen.
+  const bankCountry = v["Country code"] || v.SWIFT?.slice(4, 6) || "";
+  const savedCurrency = source === savedDetails ? record?.Currency : "";
+  const currencies = accountCurrencies(
+    data,
+    bankCountry,
+    receiving || savedCurrency,
+  );
 
   const shownCountry = source ? v["Country code"] : bankSearch.country;
 
@@ -59,7 +71,10 @@ export function BeneficiaryForm({
   function selectBank(bank) {
     if (!bank.live && !bank.missing) return; // Still looking it up.
     const { missing, live, ...details } = bank;
-    set({ ...v, ...details });
+    // A country with one currency needs no choice.
+    const offered = accountCurrencies(data, details["Country code"]);
+    const Currency = receiving || (offered.length === 1 ? offered[0] : "");
+    set({ ...v, ...details, Currency });
     bankSearch.choose(bank.SWIFT);
     setSource(sourceOf(bank));
     warn("");
@@ -136,13 +151,19 @@ export function BeneficiaryForm({
           <h3 className="tt-heading">Beneficiary details</h3>
           <div className="fields">
             {field("Currency", "Account currency", {
-              options: currencyCodes(data, v.Currency),
+              options: currencies,
               disabled: !!receiving,
             })}
             {field("Name", "Beneficiary name")}
             <div className="full">
               {field("Account number", "Account Number/IBAN")}
             </div>
+            {!currencies.length && (
+              <small className="full">
+                No currency is mapped to this country. Add it to the
+                CountryCurrency list of values.
+              </small>
+            )}
           </div>
         </>
       )}

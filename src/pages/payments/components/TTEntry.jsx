@@ -1,14 +1,15 @@
 import React from "react";
 import { dateKey, fmt } from "../../../staticData/data.js";
+import { receivingCurrencies } from "../../../commonFunctions/countryCurrencies.js";
 import { baseOf } from "../../../commonFunctions/tt.js";
 import { countriesIn } from "../../../services/banks.js";
 import { DocumentTotals } from "../../../documents/Letterhead.jsx";
 import { Req } from "../../../components/Field.jsx";
+import { ReferenceRate } from "../../../components/ReferenceRate.jsx";
 import {
   centsText,
   debitAccountOf,
   debitAccounts,
-  receivingCurrencies,
   sendCurrencies,
   shownRate,
 } from "../ttForm.js";
@@ -138,6 +139,15 @@ export function TTEntry({
           </small>
         )}
         {field("date", "Transaction date", { type: "date", max: dateKey() })}
+        {country && (
+          <ReferenceRate
+            from={r.target}
+            to={r.currency}
+            date={r.date}
+            value={shownRate(r)}
+            onUse={onRate}
+          />
+        )}
       </div>
       <div className="quote-result" aria-live="polite">
         <DocumentTotals

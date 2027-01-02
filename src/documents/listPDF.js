@@ -19,9 +19,9 @@ export async function downloadDeskPDF(rows) {
   );
   const { doc, text, box, page, cells, footer, rule } = layout;
   const headings = [
+    "Type",
     "Doc no.",
     "Date",
-    "Type",
     "CCY",
     "Amount",
     "Rate",
@@ -29,7 +29,7 @@ export async function downloadDeskPDF(rows) {
     "Account",
     "Status",
   ];
-  const widths = [62, 58, 36, 36, 62, 52, 62, 95, 52];
+  const widths = [56, 62, 58, 32, 62, 52, 62, 79, 52];
   let y = 128;
   function columns() {
     box(y, 22, navy, 3);
@@ -47,9 +47,9 @@ export async function downloadDeskPDF(rows) {
     cells(
       y + 12,
       [
+        row.type,
         row.id || "—",
         row.date ? day(row.date) : "—",
-        row.type === "Forex sell" ? "Sell" : "Buy",
         row.currency || "—",
         fmt(row.amount || 0),
         Number(row.rate || 0).toLocaleString("en-US", {

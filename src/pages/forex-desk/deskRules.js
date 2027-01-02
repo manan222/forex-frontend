@@ -12,7 +12,7 @@ export const AREA = "Forex desk";
 
 export const sideText = (sell, currency) =>
   "We " + (sell ? "sell " : "buy ") + currency;
-export const isSell = (record) => record.type === "Forex sell";
+const isSell = (record) => record.type === "Forex sell";
 
 // Banks can share a name, so an account is known by its id. Demo banks have none.
 export const bankKey = (bank) => String(bank.id || bank.Name || "");

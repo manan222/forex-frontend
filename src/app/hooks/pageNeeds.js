@@ -64,7 +64,7 @@ export function needsOf(view, part) {
     ...([V.companies, V.beneficiaries, V.forexDesk].includes(view)
       ? ["Currency"]
       : []),
-    ...(view === V.beneficiaries ? ["Country"] : []),
+    ...(view === V.beneficiaries ? ["Country", "CountryCurrency"] : []),
     ...(view === V.registeredForms ? ["Yes no", "Status"] : []),
   ];
   // Used when the list exists. A missing list keeps the built-in choices.

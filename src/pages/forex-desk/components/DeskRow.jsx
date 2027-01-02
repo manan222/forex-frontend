@@ -1,12 +1,12 @@
 import React from "react";
-import { day, fmt } from "../../../staticData/data.js";
+import { day, fmt, kinds } from "../../../staticData/data.js";
 import { status } from "../../../components/Status.jsx";
-import { isSell } from "../deskRules.js";
+import { typeIcons } from "../../transactions/transactionConfig.js";
 
 export const deskColumns = [
+  "Trans type",
   "Doc no.",
   "Date",
-  "Trans type",
   "Currency",
   "Amount",
   "Rate",
@@ -17,9 +17,9 @@ export const deskColumns = [
 ];
 // The same columns in the exported file.
 export const deskExport = [
+  "type",
   "id",
   "date",
-  "type",
   "currency",
   "amount",
   "rate",
@@ -32,14 +32,24 @@ export const deskExport = [
 const settlementOf = (row) =>
   row.settlement || Number(row.amount) * Number(row.rate);
 
-// One ticket in the listing. A click anywhere on it opens the ticket.
+// One ticket in the listing. A click anywhere on it opens the ticket: a draft in
+// the form, a posted or cancelled one in the details card.
 export function DeskRow({ row, editable, onOpen }) {
   const accounts = [...new Set([row.bank, row.localBank].filter(Boolean))];
+  const kind = kinds.indexOf(row.type);
+  const Icon = typeIcons[kind];
   return (
     <tr onClick={() => onOpen(row)}>
+      <td>
+        <button type="button" className="rowlink">
+          <span className={"symbol s" + kind}>
+            <Icon />
+          </span>
+          {row.type}
+        </button>
+      </td>
       <td>{row.id}</td>
       <td>{row.date ? day(row.date) : "—"}</td>
-      <td>{isSell(row) ? "Sell" : "Buy"}</td>
       <td>{row.currency}</td>
       <td>
         <b>{fmt(row.amount || 0)}</b>

@@ -70,22 +70,28 @@ export async function readLookups(
   optional = false,
 ) {
   let headers = null; // One request, shared by the lists that need it.
-  async function renamed(name) {
+  async function headerOf(name) {
     headers ||= workspace ? listLookupChoices() : listLookupHeaders();
     const rows = await headers;
     return (
       rows.find((row) => sameText(row.code, name)) ||
       rows.find((row) => sameList(row.code, name))
-    )?.code;
+    );
   }
   async function read(name) {
     const usual = listCodes[name] || name;
     try {
       let lookup = await valuesByCode(usual);
       if (!lookup) {
-        const code = await renamed(name);
+        const header = await headerOf(name);
+        const code = header?.code;
         if (code && code !== usual) lookup = await valuesByCode(code);
         if (lookup) listCodes[name] = code;
+        // GenericList can have no values for a list that Lookup does hold.
+        else if (header?.id && !workspace) {
+          const saved = await getLookup(header.id);
+          if (saved.lines.length) lookup = { ...saved, code };
+        }
       }
       if (!lookup) {
         if (!optional) {
